@@ -210,7 +210,7 @@
     return { id: prefix + '-policy', kind: 'checkout-policy-links', settings: policy() };
   }
 
-  /** Tall Product Card — M1 T1. */
+  /** Tall Product Card — M5 refine (reuse only; leaf logo asset still placeholder). */
   function buildTall(prefix, downsell) {
     return [
       header(prefix, {
@@ -240,9 +240,14 @@
       product(prefix, downsell, {
         card_layout: 'stacked',
         image_size: 100,
-        offer_pitch: 'Add this exclusive upgrade to your order',
+        image_ratio: 'portrait',
+        show_variant: false,
+        show_quantity: true,
+        offer_pitch: downsell ? 'Add this exclusive upgrade to your order' : 'Add this exclusive upgrade to your order',
         offer_limit: '(limited time only!)',
         trust_line: 'ONE TIME FEE - NO SUBSCRIPTION - FREE SHIPPING',
+        accept_text: downsell ? 'Yes! Add This Offer · {amount}' : 'Yes! Upgrade My Order!',
+        decline_text: downsell ? 'No thanks, complete my order' : 'No thanks, I\'ll pass',
       }),
       policyLinks(prefix),
     ];
@@ -556,7 +561,12 @@
     ];
   }
 
-  /** Classic — M1 T5 种子占位（非整页 1:1）. */
+  /**
+   * Classic — M5 structure close via reuse (Static / Media with text / Trustpilot / one Offer).
+   * Blocked without NEW shared config (recorded for PM): Trustpilot histogram layout,
+   * Offer CTA-lite chrome, pitch {title}/{amount} tokens, trust_line between Yes/No,
+   * second Offer section (offer-product is singleton core).
+   */
   function buildClassic(prefix, downsell) {
     return [
       header(prefix, {
@@ -577,18 +587,100 @@
         text_color: '#FFFFFF',
         background_color: '#FFFFFF',
       }),
-      intro(prefix, downsell, {
-        heading: downsell ? 'Wait... Your Order is Not Complete!' : 'Wait... Your Order is Not Complete!',
-        content: '<p>Classic long-form / ratings / multi-CTA land in M5. This seed locks progress + logo only.</p>',
+      staticSec(prefix, 'qualified', {
+        content_style: 'notice',
+        icon: 'none',
+        text_alignment: 'center',
+        background_color: '#ECFDF5',
+        border_color: '#A7F3D0',
+        text_color: '#065F46',
+        border_radius: 6,
+        heading: '',
+        content: '<p style="font-weight:700;margin:0">Congratulations! YOU HAVE QUALIFIED FOR A SPECIAL OFFER!</p>',
+        custom_css: '.cksc-text{opacity:1;font-size:13px}',
+      }),
+      staticSec(prefix, 'wait-head', {
+        content_style: 'plain',
+        icon: 'none',
+        text_alignment: 'center',
+        text_color: '#DC2626',
+        heading: '',
+        content: '<p style="font-size:30px;line-height:1.2;font-weight:800;margin:0">Wait... Your Order Is Not Complete!</p>',
+        custom_css: '.cksc-plain .cksc-text{font-size:inherit;line-height:inherit;opacity:1}',
       }),
       product(prefix, downsell, {
-        card_layout: 'stacked',
-        offer_pitch: 'Add this exclusive upgrade to your order',
-        offer_limit: '(limited time only!)',
-        trust_line: 'FREE SHIPPING',
+        card_layout: 'side',
+        image_size: 46,
+        show_variant: false,
+        show_quantity: false,
+        offer_pitch: 'One-Time-Only Special Offer',
+        offer_limit: 'Regular price struck through in the card · your price shown live',
+        trust_line: '90 Day Money Back Guarantee',
         accept_text: 'Yes, Add To Order',
         decline_text: 'No, I don\'t like this offer',
+        extra: { show_payment_note: false },
       }),
+      // Below Offer: must use zone "offer" (progress zone always paints above the product card).
+      staticSec(prefix, 'shipping-boost', {
+        zone: 'offer',
+        content_style: 'notice',
+        icon: 'truck',
+        text_alignment: 'center',
+        background_color: '#ECFDF5',
+        border_color: '#6EE7B7',
+        text_color: '#065F46',
+        border_radius: 8,
+        heading: '',
+        content: '<p style="font-weight:700;margin:0">ADDITIONAL 0% OFF PLUS FREE SHIPPING!</p>',
+        custom_css: '.cksc-box{justify-content:center}.cksc-text{opacity:1}',
+      }),
+      mediaText(prefix, 'why-more', {
+        image: SEED_IMG.product,
+        image_width: 42,
+        image_position: 'left',
+        heading: 'Why Buy More?',
+        content: '<p>Stock up while this checkout-only price is unlocked. Customers who add a second unit keep results consistent longer.</p>',
+        button_text: 'Yes, Add To Order',
+        button_url: '#',
+        button_style: 'primary',
+      }, { zone: 'offer' }),
+      staticSec(prefix, 'special', {
+        zone: 'offer',
+        content_style: 'plain',
+        icon: 'none',
+        text_alignment: 'left',
+        text_color: '#111827',
+        heading: 'What Makes This Offer So Special?',
+        content: '<p>✓ Strengthens everyday performance<br>✓ Simple to use with your order<br>✓ Premium materials<br>✓ Easy to keep on hand<br>✓ Backed by our guarantee</p>',
+      }),
+      {
+        id: prefix + '-social',
+        kind: 'checkout-trustpilot',
+        zone: 'offer',
+        settings: {
+          rating_label: '4.9 Average · 200,000+ Happy Customers',
+          overall_rating: 4.9,
+          show_trustpilot: true,
+          trustpilot_text: 'Trustpilot',
+          background_color: '#FFFFFF',
+          border_color: '#E5E7EB',
+          border_radius: 10,
+        },
+        blocks: [
+          { id: prefix + '-social-r1', kind: 'review', hidden: false, settings: { star_rating: 5, review_title: 'Worth adding', review_content: 'Took the offer during checkout and it arrived with my order. Quality is excellent.', reviewer_name: 'Alex P.', review_date: 'May 2026', verified_text: 'Verified customer' } },
+          { id: prefix + '-social-r2', kind: 'review', hidden: false, settings: { star_rating: 5, review_title: 'Fast and easy', review_content: 'One-click upgrade, no re-entering payment. Would do it again.', reviewer_name: 'Jordan K.', review_date: 'Apr 2026', verified_text: 'Verified customer' } },
+        ],
+      },
+      mediaText(prefix, 'bottom-oto', {
+        image: SEED_IMG.side,
+        image_width: 40,
+        image_position: 'left',
+        heading: 'One-Time-Only Special Offer',
+        content: '<p>Lock this price before you leave — it will not appear on the storefront later.</p>',
+        button_text: 'Yes, Add To Order',
+        button_url: '#',
+        button_style: 'primary',
+      }, { zone: 'offer' }),
       policyLinks(prefix),
     ];
   }
@@ -769,7 +861,7 @@
       previewType: 'upsell',
       accent: '#2f6fed',
       layout: 'solo',
-      fidelity: 'm1',
+      fidelity: 'm5',
       cover: 'upsell-1',
       ord: 110,
       build: buildTall,
@@ -859,7 +951,7 @@
       previewType: 'upsell',
       accent: '#047857',
       layout: 'solo',
-      fidelity: 'm1',
+      fidelity: 'm5',
       cover: 'upsell-1',
       ord: 170,
       build: buildClassic,
