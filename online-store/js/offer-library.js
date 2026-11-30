@@ -409,7 +409,7 @@
     ];
   }
 
-  /** Bold Warning — M1 T7 扁条 + 深色底；警示头 1:1 仍 M3. */
+  /** Bold Warning — M3 close: urgency banner (WARNING + WAIT) + proof/scarcity Static + Offer. */
   function buildBoldWarning(prefix, downsell) {
     return [
       header(prefix, { hidden: true, show_confirmation_block: false, logo_alignment: 'center' }),
@@ -425,24 +425,81 @@
         text_color: '#FFFFFF',
         background_color: '#0F172A',
       }),
-      {
-        id: prefix + '-banner',
-        kind: 'checkout-static-content',
-        zone: 'progress',
-        settings: {
-          content_style: 'card', icon: 'warning', text_alignment: 'center',
-          background_color: '#FEF2F2', border_color: '#FECACA',
-          heading: 'WARNING',
-          content: '<p><strong>This one-time offer disappears when you leave this page.</strong></p>',
-        },
-      },
+      staticSec(prefix, 'warn-title', {
+        content_style: 'plain',
+        icon: 'none',
+        text_alignment: 'center',
+        text_color: '#DC2626',
+        heading: '',
+        content: downsell
+          ? '<p style="font-size:22px;font-weight:800;margin:0;letter-spacing:.02em">WARNING: Last Chance — Protect Your Order ⚠️</p>'
+          : '<p style="font-size:22px;font-weight:800;margin:0;letter-spacing:.02em">WARNING: Don’t Skip This Step — Protect Your Investment ⚠️</p>',
+        custom_css: '.cksc-plain .cksc-text{font-size:inherit;line-height:inherit;opacity:1}',
+      }),
+      staticSec(prefix, 'wait-pill', {
+        content_style: 'notice',
+        icon: 'none',
+        text_alignment: 'center',
+        background_color: '#2563EB',
+        border_color: '#1D4ED8',
+        text_color: '#FFFFFF',
+        border_radius: 24,
+        heading: '',
+        content: downsell
+          ? '<p style="font-weight:700;margin:0">WAIT! Your Order Is Still Incomplete</p>'
+          : '<p style="font-weight:700;margin:0">WAIT! Your Order Is Not Complete Yet</p>',
+        custom_css: '.cksc-box{justify-content:center;padding:10px 18px}.cksc-text{opacity:1;font-size:14px}',
+      }),
+      staticSec(prefix, 'warn-sub', {
+        content_style: 'plain',
+        icon: 'none',
+        text_alignment: 'center',
+        text_color: '#111827',
+        heading: '',
+        content: downsell
+          ? '<p>Here’s why customers who take this smaller add-on see better results</p>'
+          : '<p>Here’s Why Customers Who Add This Upgrade See Better Results</p>',
+      }),
+      mediaText(prefix, 'hero', {
+        image: SEED_IMG.hero,
+        image_width: 55,
+        image_position: 'left',
+        heading: '',
+        content: '',
+        button_text: '',
+      }, { spacing: 'none' }),
+      staticSec(prefix, 'congrats', {
+        content_style: 'notice',
+        icon: 'check',
+        text_alignment: 'left',
+        background_color: '#ECFDF5',
+        border_color: '#86EFAC',
+        text_color: '#14532D',
+        border_radius: 10,
+        heading: '🎉 Congratulations on Your Purchase! 🎉',
+        content: '<p>✓ Maximize results with this add-on<br>✓ Premium quality you can trust<br>✓ Satisfaction guaranteed</p>',
+      }),
+      staticSec(prefix, 'scarcity', {
+        content_style: 'notice',
+        icon: 'warning',
+        text_alignment: 'left',
+        background_color: '#FEF2F2',
+        border_color: '#FCA5A5',
+        text_color: '#7F1D1D',
+        border_radius: 10,
+        heading: 'Don’t Miss This One-Time Offer',
+        content: downsell
+          ? '<p>× This smaller price may not return<br>× Stock is limited for this checkout window<br>× Leaving now forfeits the discount</p>'
+          : '<p>× Paying full price later<br>× This exclusive discount will not be available again<br>× Limited stock for this offer window</p>',
+      }),
       product(prefix, downsell, {
-        card_layout: 'stacked',
-        offer_pitch: 'Last chance — lock in this price now',
-        offer_limit: 'Offer ends when you continue',
-        trust_line: 'Protected purchase · Free returns',
-        accept_text: 'Yes — I want this offer · {amount}',
-        decline_text: 'No thanks, continue without it',
+        card_layout: 'side',
+        image_size: 42,
+        offer_pitch: downsell ? 'Add this final offer to your order' : 'Add this upgrade to your order',
+        offer_limit: 'One-time checkout price',
+        trust_line: '90-Day Guarantee · Free shipping',
+        accept_text: 'Yes! Add to Order!',
+        decline_text: 'No thank you, I understand this may be my only chance to get this price.',
       }),
       policyLinks(prefix),
     ];
