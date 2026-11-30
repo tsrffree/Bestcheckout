@@ -695,7 +695,8 @@
     if (host.exitTo) ED.exitTo = host.exitTo;
     applyBcHostTemplate(host.tpl, host.saved);
     closeBuilder(); ensureStyles();
-    const b = h('<div class="os-builder i18n-skip' + (ED.fullPreview ? ' os-full-preview' : '') + '" id="os-builder"></div>');
+    // Editor chrome follows admin 中/EN (bsio_lang). Buyer preview canvas stays i18n-skip.
+    const b = h('<div class="os-builder' + (ED.fullPreview ? ' os-full-preview' : '') + '" id="os-builder"></div>');
     b.appendChild(topBar());
     const body = h('<div class="os-body"></div>');
     body.appendChild(leftPanel());
@@ -706,12 +707,40 @@
     wireTop(); wireLeft(); wireCanvas();
     if (ED.leftMode === 'settings' || ED.selection.kind === 'theme-settings') wireSettings(); else wireRight();
     applyHighlight();
+    applyEditorI18n();
     if (ED._canvasScroll != null) {
       const sc = document.getElementById('os-cscroll'); if (sc) sc.scrollTop = ED._canvasScroll;
       ED._canvasScroll = null;
     } else scrollToSelected();
   }
   function closeBuilder() { const ex = document.getElementById('os-builder'); if (ex) ex.remove(); closePops(); }
+  // Checkout pages / Purchase flows decoration chrome follows admin 中·EN; canvas stays skipped.
+  function applyEditorI18n() {
+    if (!window.I18N || !window.I18N.apply) return;
+    const b = document.getElementById('os-builder'); if (b) window.I18N.apply(b);
+  }
+  // Same bsio_lang toggle as shell hdr-right — editor is fullscreen (z-index 140) so shell toggle is covered.
+  function editorLang() {
+    try { return localStorage.getItem('bsio_lang') || (window.I18N && window.I18N.lang) || 'zh'; } catch (e) { return 'zh'; }
+  }
+  function editorLangToggleHtml() {
+    const lang = editorLang();
+    return '<div class="i18n-toggle i18n-skip os-lang-toggle" role="group" aria-label="Language">' +
+      '<button type="button" data-os-lang="zh" class="' + (lang === 'zh' ? 'on' : '') + '">中</button>' +
+      '<button type="button" data-os-lang="en" class="' + (lang === 'en' ? 'on' : '') + '">EN</button>' +
+    '</div>';
+  }
+  function wireEditorLangToggle(root) {
+    const wrap = (root || document).querySelector('.os-lang-toggle'); if (!wrap) return;
+    wrap.querySelectorAll('[data-os-lang]').forEach((btn) => {
+      btn.onclick = () => {
+        const next = btn.getAttribute('data-os-lang');
+        if (!next || next === editorLang()) return;
+        if (window.I18N && typeof window.I18N.set === 'function') window.I18N.set(next);
+        else { try { localStorage.setItem('bsio_lang', next); } catch (e) {} location.reload(); }
+      };
+    });
+  }
 
   // -------------------------------------------------------------- TOP BAR
   function topBar() {
@@ -751,6 +780,7 @@
         '</button>' +
       '</div>' +
       '<div class="os-top-r">' +
+        editorLangToggleHtml() +
         '<div class="os-dev" aria-label="Preview device">' +
           '<button class="' + (ED.device === 'desktop' ? 'active' : '') + '" data-dev="desktop" title="Desktop preview">' + monitorIco + '</button>' +
           '<button class="' + (ED.device === 'mobile' ? 'active' : '') + '" data-dev="mobile" title="Mobile preview">' + phoneIco + '</button>' +
@@ -801,6 +831,7 @@
   }
   function wireTop() {
     const b = document.getElementById('os-builder');
+    wireEditorLangToggle(b);
     const backBtn = b.querySelector('#t-back');
     if (backBtn) backBtn.onclick = () => attemptLeave(() => { location.hash = (ED && ED.exitTo) || '#/online-store'; });
     b.querySelectorAll('[data-rail]').forEach((x) => x.onclick = () => {
@@ -918,7 +949,8 @@
   function checkoutRow(s) {
     const sel = ED.selection; const def = SECTIONS[s.kind];
     const active = sel.kind === 'section' && sel.sectionId === s.id;
-    const hasBlocks = def && def.blocks; const open = ED.sectionExpand[s.id] !== false;
+    const hasBlocks = def && def.blocks && !(isOfferPage() && def.offerFlat);
+    const open = ED.sectionExpand[s.id] !== false;
     const addable = isCheckoutAddable(s.kind);
     if (addable) {
       // Addable component (commerce or content). Draggable + hide / delete, and — for
@@ -1062,6 +1094,7 @@
   }
   function blockAddInfo(s) {
     const def = SECTIONS[s.kind]; if (!def || !def.blocks) return null;
+    if (isOfferPage() && def.offerFlat) return null;
     if (def.blocks.kinds) return 'Add block';
     const max = def.blocks.max || 99; if ((s.blocks || []).length >= max) return null;
     return 'Add ' + ((def.blocks.name || 'block').toLowerCase());
@@ -1075,11 +1108,11 @@
   }
   function alignBadge(kind) {
     const tag = alignTag(kind);
-    return tag ? '<span class="os-align-tag os-align-' + tag + '">' + tag + '</span>' : '';
+    return tag ? '<span class="os-align-tag os-align-' + tag + ' i18n-skip">' + tag + '</span>' : '';
   }
   function fieldAlignBadge(f) {
     const tag = f && (f.align === 'update' || f.align === 'new') ? f.align : '';
-    return tag ? '<span class="os-align-tag os-align-' + tag + '">' + tag + '</span>' : '';
+    return tag ? '<span class="os-align-tag os-align-' + tag + ' i18n-skip">' + tag + '</span>' : '';
   }
   function sectionLabel(s) {
     const def = SECTIONS[s.kind];
@@ -1148,7 +1181,7 @@
     c.innerHTML = '<div class="os-canvas-bar"><span data-preview-bar-text>' + esc(previewBarText()) + '</span>' +
       (ED.fullPreview ? '<button type="button" data-exit-full-preview>Exit full-width preview <kbd>Esc</kbd></button>' : '') + '</div>' +
       (hint ? '<div class="os-scope-hint">' + I.info + '<span>' + esc(hint) + '</span></div>' : '') +
-      '<div class="os-canvas-scroll" id="os-cscroll"><div class="os-frame ' + ED.device + '" id="os-frame">' + canvasHtml() + '</div></div>';
+      '<div class="os-canvas-scroll" id="os-cscroll"><div class="os-frame i18n-skip ' + ED.device + '" id="os-frame">' + canvasHtml() + '</div></div>';
     return c;
   }
   function previewBarText() {
@@ -1629,7 +1662,7 @@
       const inst = ED.theme[sel.kind]; const def = SECTIONS[inst.kind];
       const label = sel.kind === 'announcement' ? 'Announcement bar' : sel.kind[0].toUpperCase() + sel.kind.slice(1);
       return panelHead(label) +
-        '<div class="os-right-scroll" id="os-form">' + (def ? schemaForm(def.schema, inst.settings, '', schemaCtx()) : noSettings()) + '</div>';
+        '<div class="' + formScrollClass(def && def.schema) + '" id="os-form">' + (def ? schemaForm(def.schema, inst.settings, '', schemaCtx()) : noSettings()) + '</div>';
     }
     if (sel.kind === 'section') {
       const s = pageSections().find((x) => x.id === sel.sectionId);
@@ -1637,16 +1670,24 @@
       const def = SECTIONS[s.kind];
       const rm = isCheckout() ? '' : '<button class="os-remove" data-remove-sec="' + s.id + '">' + I.trash + ' Remove section</button>';
       return panelHead(def ? def.name : s.kind) +
-        '<div class="os-right-scroll" id="os-form">' + (def ? schemaForm(def.schema, panelSettings(s), '', schemaCtx(s.id)) : noSettings()) + rm + '</div>';
+        '<div class="' + formScrollClass(def && def.schema) + '" id="os-form">' + (def ? schemaForm(def.schema, panelSettings(s), '', schemaCtx(s.id)) : noSettings()) + rm + '</div>';
     }
     if (sel.kind === 'block') {
       const s = pageSections().find((x) => x.id === sel.sectionId) || globalBySel(sel.sectionId);
+      const def0 = s && SECTIONS[s.kind];
+      // Offer flat widgets (e.g. Countdown) hide the block tree — open the section panel instead.
+      if (s && isOfferPage() && def0 && def0.offerFlat) {
+        ED.selection = { kind: 'section', sectionId: s.id };
+        const rm = isCheckout() ? '' : '<button class="os-remove" data-remove-sec="' + s.id + '">' + I.trash + ' Remove section</button>';
+        return panelHead(def0.name || s.kind) +
+          '<div class="' + formScrollClass(def0.schema) + '" id="os-form">' + schemaForm(def0.schema, panelSettings(s), '', schemaCtx(s.id)) + rm + '</div>';
+      }
       const bl = s && (s.blocks || []).find((x) => x.id === sel.blockId);
       if (!s || !bl) return emptyRight('Block not found.');
       const def = SECTIONS[s.kind]; const bd = blockDef(def, bl.kind);
       const rm = isCheckout() ? '' : '<button class="os-remove" data-remove-blk="' + sel.sectionId + ':' + bl.id + '">' + I.trash + ' Remove block</button>';
       return panelHead(bd ? bd.name : 'Block') +
-        '<div class="os-right-scroll" id="os-form">' + (bd && bd.fields && bd.fields.length ? schemaForm(bd.fields, bl.settings, '') : noSettings()) + rm + '</div>';
+        '<div class="' + formScrollClass(bd && bd.fields) + '" id="os-form">' + (bd && bd.fields && bd.fields.length ? schemaForm(bd.fields, bl.settings, '') : noSettings()) + rm + '</div>';
     }
     return emptyRight('Select a section or block to edit.');
   }
@@ -1669,12 +1710,37 @@
   }
   function emptyRight(msg) { return panelHead('Settings') + '<div class="os-empty-right">' + esc(msg) + '</div>'; }
   function noSettings() { return '<div class="os-info">This section has no settings.</div>'; }
+  function formScrollClass(schema) {
+    const hasSub = (schema || []).some((f) => f && f.sub);
+    return 'os-right-scroll' + (hasSub ? '' : ' os-flat-fields');
+  }
 
   // ==========================================================================
   //  SCHEMA FORM (15 control types) — drives section/block/settings panels
   // ==========================================================================
   function schemaForm(schema, values, prefix, ctx) {
-    return (schema || []).map((f) => fieldHtml(f, values, ctx)).join('');
+    // Consecutive fields with the same `layout:'grid2'` + `grid` id render as a 2×2 (or N-cell)
+    // pair grid — used by Countdown Duration / Timer labels (live + competitor interaction).
+    const list = schema || [];
+    const out = [];
+    let i = 0;
+    while (i < list.length) {
+      const f = list[i];
+      if (f && f.layout === 'grid2' && f.grid) {
+        const gid = f.grid;
+        const cells = [];
+        while (i < list.length && list[i] && list[i].layout === 'grid2' && list[i].grid === gid) {
+          cells.push(list[i]);
+          i++;
+        }
+        out.push('<div class="os-quad" data-grid="' + esc(gid) + '">' +
+          cells.map((c) => fieldHtml(c, values, ctx)).join('') + '</div>');
+        continue;
+      }
+      out.push(fieldHtml(f, values, ctx));
+      i++;
+    }
+    return out.join('');
   }
   // `ctx` (optional) carries page context to visibleWhen so a shared component can hide a
   // field per surface/page — e.g. the Header's Cart config is hidden on the Thank you page.
@@ -3627,7 +3693,7 @@
   //  REFRESHERS
   // ==========================================================================
   function rerender() { renderBuilder(ED.meta.handle); }
-  function refreshTop() { const b = document.getElementById('os-builder'); if (!b) return; const old = b.querySelector('.os-chrome') || b.querySelector('.os-top'); const nw = topBar(); old.replaceWith(nw); wireTop(); }
+  function refreshTop() { const b = document.getElementById('os-builder'); if (!b) return; const old = b.querySelector('.os-chrome') || b.querySelector('.os-top'); const nw = topBar(); old.replaceWith(nw); wireTop(); applyEditorI18n(); }
   function refreshPreviewBarLabel() {
     const bar = document.querySelector('[data-preview-bar-text]');
     if (bar && ED && !ED.previewOnly) bar.textContent = previewBarText();
@@ -3640,6 +3706,7 @@
     const oldSc = old.querySelector('.os-left-scroll'); const sy = oldSc ? oldSc.scrollTop : 0;
     const nw = leftPanel(); old.replaceWith(nw); wireLeft();
     const newSc = nw.querySelector('.os-left-scroll'); if (newSc) newSc.scrollTop = sy;
+    applyEditorI18n();
   }
   function rightSelKey() { const s = ED.selection; if (ED.leftMode === 'settings' || s.kind === 'theme-settings') return 'settings'; return [s.kind, s.sectionId || '', s.blockId || ''].join(':'); }
   function refreshRight() {
@@ -3651,13 +3718,14 @@
     if (ED.leftMode === 'settings' || ED.selection.kind === 'theme-settings') wireSettings(); else wireRight();
     const newSc = nw.querySelector('.os-right-scroll'); if (newSc && sameSel) newSc.scrollTop = sy;
     ED._rightKey = rightSelKey();
+    applyEditorI18n();
   }
   function refreshCanvas() {
     const fr = document.getElementById('os-frame'); if (!fr) return;
     let markup;
     try { markup = canvasHtml(); }
     catch (e) { if (ED.previewOnly) { renderStandalonePreview(); return; } throw e; }
-    fr.className = (ED.previewOnly ? 'os-preview-frame ' : '') + 'os-frame ' + ED.device;
+    fr.className = (ED.previewOnly ? 'os-preview-frame ' : '') + 'os-frame i18n-skip ' + ED.device;
     fr.innerHTML = markup;
     wireCanvas(); applyHighlight();
     const bar = document.querySelector('[data-preview-bar-text]'); if (bar) bar.textContent = previewBarText();
@@ -3855,6 +3923,7 @@
 
   /* builder shell */
   .os-builder{position:fixed;inset:0;z-index:140;background:var(--page);display:flex;flex-direction:column;font-size:14px;color:var(--ink)}
+  .os-lang-toggle{margin-right:8px;flex:none}
   .os-chrome{flex-shrink:0}
   .os-appbar{box-sizing:border-box;display:flex;align-items:center;gap:8px;height:40px;padding:12px 24px;background:#0f172a;color:#b7bbbf;font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-size:12px;line-height:1;white-space:nowrap}
   .os-appbar strong{color:#e2e8f0;font-size:12px;font-weight:700}
@@ -4074,15 +4143,30 @@
 
   /* fields */
   .os-fld{margin-bottom:12px}
+  .os-quad{display:grid;grid-template-columns:1fr 1fr;gap:12px 12px;margin-bottom:12px}
+  .os-quad > .os-fld{margin-bottom:0}
   .os-fld-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:14px;min-height:32px}
   .os-flabel{display:flex;align-items:center;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;font-size:12px;font-weight:400;line-height:1.3;color:#111827;margin-bottom:6px}
   .os-fld-row .os-flabel{margin-bottom:0}
   .os-req{color:var(--err);margin-left:2px}
   .os-fval{margin-left:auto;font-size:11px;color:var(--ink-muted);font-variant-numeric:tabular-nums}
   .os-fhint{font-size:12px;color:#8a93a1;margin-top:4px;line-height:1.5}
-  .os-sub{font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;font-size:11px;font-weight:700;letter-spacing:0;line-height:1.3;text-transform:uppercase;color:#9ca3af;margin:16px 0 8px;padding:0;border:0}
-  .os-right-scroll > .os-sub:first-child{margin-top:0}
-  .os-info{font-size:12px;color:#8a93a1;line-height:1.55;background:var(--panel);border-radius:8px;padding:9px 11px;margin-bottom:10px}
+  /* Section dividers — inset hairline between groups (Upsell.com Timer rail).
+     Panel head already draws the top rule; do not stack another on the first sub / after tip. */
+  .os-sub{font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;font-size:11px;font-weight:700;letter-spacing:0;line-height:1.3;text-transform:uppercase;color:#9ca3af;margin:16px 0 8px;padding:12px 0 0;border:0;border-top:1px solid #e1e3e5}
+  .os-right-scroll > .os-sub:first-child,
+  .os-right-scroll > .os-info + .os-sub{
+    margin-top:0;padding-top:0;border-top:0
+  }
+  .os-info{font-size:12px;color:#8a93a1;line-height:1.55;background:var(--panel);border-radius:8px;padding:9px 11px;margin:0 0 12px}
+  /* Flat schemas (no section subs): inset rule between each top-level setting. */
+  .os-right-scroll.os-flat-fields > .os-fld + .os-fld,
+  .os-right-scroll.os-flat-fields > .os-fld + .os-quad,
+  .os-right-scroll.os-flat-fields > .os-quad + .os-fld,
+  .os-right-scroll.os-flat-fields > .os-fld-row + .os-fld,
+  .os-right-scroll.os-flat-fields > .os-fld + .os-fld-row{
+    margin-top:12px;padding-top:12px;border-top:1px solid #e1e3e5
+  }
   .os-align-tag{display:inline-flex;align-items:center;justify-content:center;flex:none;height:16px;padding:0 7px;border-radius:999px;background:#22c55e;color:#fff;font-size:10px;font-weight:700;letter-spacing:.02em;line-height:1;margin-left:6px;vertical-align:middle}
   .os-align-tag.os-align-new{background:#22c55e}
   .os-align-tag.os-align-update{background:#2563eb}

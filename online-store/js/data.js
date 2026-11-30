@@ -488,7 +488,7 @@
   // but most are Section + Block components with their own block lists.
   const CHECKOUT_CONTENT = [
     { kind: 'announcement-bar', name: 'Announcement Bar', desc: 'Top promo / free-shipping bar (reused from Online Store)' },
-    { kind: 'checkout-countdown', name: 'Countdown', desc: 'Static urgency / reservation timer', align: 'update' },
+    { kind: 'checkout-countdown', name: 'Countdown', desc: 'Urgency timer with text, clock frames, and progress bar', align: 'update' },
     { kind: 'checkout-payment-icons', name: 'Payment Icons', desc: 'Accepted-payment brand badges' },
     { kind: 'checkout-trust-badges', name: 'Trust badges', desc: 'Guarantee / security / shipping badges' },
     { kind: 'checkout-trustpilot', name: 'Trustpilot Review', desc: 'Trustpilot-style rating & reviews (static)' },
@@ -661,7 +661,7 @@
     ] },
     { label: 'Promotion & urgency', entries: [
       { kind: 'announcement-bar', name: 'Announcement Bar', desc: 'Top promo / free-shipping bar' },
-      { kind: 'checkout-countdown', name: 'Countdown', desc: 'Static urgency / reservation timer', align: 'update' },
+      { kind: 'checkout-countdown', name: 'Countdown', desc: 'Urgency timer with text, clock frames, and progress bar', align: 'update' },
     ] },
     { label: 'Content & structure', entries: [
       { kind: 'checkout-static-content', name: 'Static content', desc: 'Notice / rich-text content block' },
@@ -693,6 +693,9 @@
         : e.kind === 'checkout-footer' ? 'bottom'
         : e.kind === 'checkout-countdown' || e.kind === 'checkout-static-content' ? 'progress'
         : 'offer',
+      desc: e.kind === 'checkout-countdown'
+        ? 'Urgency timer banner for the one-time offer'
+        : e.desc,
     })) }));
 
   // The recommendation preview resolves product + variant references from this catalog. It intentionally
@@ -844,8 +847,17 @@
         : '<p>Due to extremely high demand, this product can sometimes go out of stock.</p><p>Your current order is already confirmed and being prepared for shipment.</p><p><strong>Add an extra supply now with this exclusive post-purchase discount.</strong></p>',
     } },
     { id: prefix + '-countdown', kind: 'checkout-countdown', zone: 'progress', settings: {
-      style: 'alert', icon: 'none', prefix_text: downsell ? 'Last chance \u2014 this offer ends in' : 'But hurry, this offer ends in',
-      duration: 5, text_alignment: 'center', background_color: '#FFF0F2', text_color: '#6E3038', border_color: '#F3CDD2',
+      start_timer: 'every_load',
+      duration_days: 0, duration_hours: 0, duration_minutes: 10, duration_seconds: 0,
+      timer_text: downsell ? 'Last chance — this offer ends in:' : 'We will reserve your order for',
+      label_days: 'Days', label_hours: 'Hours', label_minutes: 'Minutes', label_seconds: 'Seconds',
+      icon: 'warning', custom_icon: '',
+      background_color: '#FEF2F2', text_color: '#7F1D1D', border_color: '#FFE7E7',
+      text_position: 'left', text_alignment: 'center',
+      timer_layout: 'horizontal',
+      show_expired_message: true, expired_bg_color: '#D72C0D', expired_custom_fg: '#FFFFFF',
+      expired_border_color: '#D72C0D', expired_message: 'Offer expired',
+      preview_expired: false,
     } },
     { id: prefix + '-product', kind: 'checkout-offer-product', settings: {
       accept_text: downsell ? 'Add this offer · {amount}' : 'Add to my order · {amount}',
