@@ -186,12 +186,12 @@
   function ensureSections() {
     if (_sectionsP) return _sectionsP;
     const kinds = ['announcement-bar', 'header', 'footer', 'collection-banner', 'collection-list', 'collection-page', 'list-collections',
-      'checkout-header', 'checkout-offer-header', 'checkout-offer-progress', 'checkout-offer-product',
+      'checkout-header', 'checkout-offer-header', 'checkout-offer-progress', 'checkout-offer-video', 'checkout-offer-product',
       'checkout-express', 'checkout-contact', 'checkout-shipping-info', 'checkout-shipping-method',
       'checkout-payment', 'checkout-cta', 'checkout-order-summary', 'checkout-order-summary-bar', 'checkout-policy-links',
       'checkout-product-upsell', 'checkout-shipping-insurance', 'checkout-vip-club',
       'checkout-countdown', 'checkout-payment-icons', 'checkout-trust-badges', 'checkout-trustpilot',
-      'checkout-review-card', 'checkout-testimonials', 'checkout-fb-comments', 'checkout-static-content', 'checkout-footer',
+      'checkout-review-card', 'checkout-testimonials', 'checkout-fb-comments', 'checkout-static-content', 'media-with-text', 'checkout-footer',
       'thankyou-order-status', 'thankyou-order-details', 'thankyou-continue-shopping', 'thankyou-contact-us',
       'checkout-urgency', 'checkout-trust', 'checkout-summary', 'checkout-postpurchase', 'checkout-tracking',
       'checkout-rating', 'checkout-confirm', 'checkout-bundle', 'checkout-endorsement', 'checkout-addon', 'checkout-guarantee'];
@@ -319,11 +319,17 @@
     return out;
   }
   function defForKind(kind) { return SECTIONS[kind]; }
-  function schemaDefaults(schema) { const o = {}; (schema || []).forEach((f) => { if (f.key && !f.previewOnly) o[f.key] = f.default; }); return o; }
+  function resolveSchema(schema) {
+    if (typeof schema === 'function') {
+      try { schema = schema(); } catch (e) { schema = []; }
+    }
+    return Array.isArray(schema) ? schema : [];
+  }
+  function schemaDefaults(schema) { const o = {}; resolveSchema(schema).forEach((f) => { if (f.key && !f.previewOnly) o[f.key] = f.default; }); return o; }
   function sectionDefaults(def) { return Object.assign({}, def ? schemaDefaults(def.schema) : {}, (def && def.defaults) ? def.defaults() : {}); }
   function blockDefaults(bd) { return Object.assign({}, bd ? schemaDefaults(bd.fields) : {}, (bd && bd.defaults) ? bd.defaults() : {}); }
   function normalizeSectionSettings(def, settings) {
-    (def && def.schema || []).forEach((field) => {
+    resolveSchema(def && def.schema).forEach((field) => {
       if (field.control === 'ordered_variants' && Array.isArray(settings[field.key])) {
         settings[field.key] = settings[field.key].map((ref) => {
           const info = variantRefInfo(ref); return info && info.ref;
@@ -401,10 +407,13 @@
       ckTemplates[pt] = { list: (D.CHECKOUT_TEMPLATE_SETS[pt] || []).map((s) => ({
         id: s.id, name: s.name, isDefault: !!s.isDefault, basedOn: s.basedOn,
         previewOrderScenario: s.previewOrderScenario,
-        sections: (ckBase[pt] || []).map(matSection),
+        library: !!s.library,
+        fidelity: s.fidelity || '',
+        sections: (s.sections && s.sections.length ? s.sections : (ckBase[pt] || [])).map(matSection),
       })) };
     });
-    theme.checkout = { postPurchaseEnabled: false, settings: buildCkSettingsDefaults(), templates: ckTemplates };
+    // Post-purchase pages are always editable in Theme Editor (live has no on/off switch here).
+    theme.checkout = { postPurchaseEnabled: true, settings: buildCkSettingsDefaults(), templates: ckTemplates };
     return theme;
   }
 
@@ -461,6 +470,31 @@
   // Active insertion-zone/catalog set. Offer pages reuse Checkout content/trust components
   // but intentionally exclude the three cart-mutating commerce boosters.
   const isOfferPage = () => isUpsell() || isDownsell();
+  // Page-structure skeleton (live Checkout + Thank you): section hide/delete/re-add,
+  // not zone-draggable. Order Summary is all-or-nothing — section present ⇒ blocks locked.
+  const CK_STRUCTURE_KINDS = [
+    'checkout-header', 'checkout-order-summary-bar', 'checkout-express', 'checkout-contact',
+    'checkout-shipping-info', 'checkout-shipping-method', 'checkout-payment', 'checkout-cta',
+    'checkout-order-summary', 'checkout-policy-links',
+  ];
+  const TY_STRUCTURE_KINDS = [
+    'checkout-header', 'thankyou-order-status', 'thankyou-order-details',
+    'thankyou-contact-us', 'thankyou-continue-shopping', 'checkout-order-summary',
+    'checkout-policy-links',
+  ];
+  const structureKinds = () => isThankyou() ? TY_STRUCTURE_KINDS : CK_STRUCTURE_KINDS;
+  const isCheckoutStructure = (kind) => !isOfferPage() && structureKinds().indexOf(kind) >= 0;
+  const isOrderSummaryLockedBlocks = (kind) => kind === 'checkout-order-summary';
+  // Live: structure / offer-core / addable sections can be removed; Order Summary blocks cannot.
+  const canRemoveSection = (s) => {
+    if (!s) return false;
+    if (!isCheckout()) return true;
+    return isCheckoutAddable(s.kind) || isCheckoutStructure(s.kind) || isOfferCore(s.kind);
+  };
+  // Upsell/Downsell page-structure sections: unlocked (hide/delete/re-add). Canvas still
+  // places them by kind, so they are not zone-draggable like content components.
+  const OFFER_CORE_KINDS = ['checkout-offer-header', 'checkout-offer-progress', 'checkout-offer-product', 'checkout-policy-links'];
+  const isOfferCore = (kind) => isOfferPage() && OFFER_CORE_KINDS.indexOf(kind) >= 0;
   const ckZones = () => isThankyou() ? (D.THANKYOU_ZONES || [])
     : isOfferPage() ? (D.OFFER_ZONES || [])
     : (D.CHECKOUT_ZONES || []);
@@ -571,7 +605,8 @@
   const isThankyou = () => isCheckout() && ED.checkoutPage === 'thankyou';
   const isUpsell = () => isCheckout() && ED.checkoutPage === 'upsell';
   const isDownsell = () => isCheckout() && ED.checkoutPage === 'downsell';
-  const postPurchaseEnabled = () => !!(ED && ED.theme && ED.theme.checkout && ED.theme.checkout.postPurchaseEnabled);
+  // Live Theme Editor has no Upsell/Downsell on/off switch — pages are always reachable.
+  const postPurchaseEnabled = () => true;
   const ckPageLabel = (pt) => (D.CHECKOUT_PAGES.find((p) => p.value === pt) || {}).label || pt;
   const pageSections = () => isCheckout() ? curCkTpl().sections : curTpl().sections;
   const pageLabel = () => isCheckout() ? ckPageLabel(ED.checkoutPage) : ((D.PAGE_OPTIONS.find((p) => p.value === ED.currentPage) || {}).label || ED.currentPage);
@@ -659,16 +694,38 @@
     if (!ED || !isCheckout()) return;
     const page = ED.checkoutPage;
     const list = ((ED.theme.checkout.templates[page] || {}).list) || [];
+    if (tpl) {
+      const match = list.find((t) => t.id === tpl);
+      if (match) {
+        ED.ckTplSel[page] = tpl;
+      } else {
+        const lib = window.BC_OFFER_LIBRARY;
+        const libSeeds = lib && lib.sectionsFor ? lib.sectionsFor(tpl, page) : null;
+        const cur = list.find((t) => t.id === ckTplIdOf(page)) || list[0];
+        if (libSeeds && libSeeds.length && cur) {
+          cur.sections = libSeeds.map(matSection);
+        } else if (D.CHECKOUT_TEMPLATES && D.CHECKOUT_TEMPLATES[tpl] && tpl !== 'standard' && cur) {
+          cur.sections = D.CHECKOUT_TEMPLATES[tpl].seeds.map(matSection);
+        }
+      }
+    }
     const cur = list.find((t) => t.id === ckTplIdOf(page)) || list[0];
     if (!cur) return;
-    if (tpl && D.CHECKOUT_TEMPLATES && D.CHECKOUT_TEMPLATES[tpl] && tpl !== 'standard') {
-      cur.sections = D.CHECKOUT_TEMPLATES[tpl].seeds.map(matSection);
-    }
     if (saved) {
       let store; try { store = JSON.parse(localStorage.getItem('bsio_bc_templates') || '{}'); } catch (e) { store = {}; }
       const ptKey = page === 'thankyou' ? 'thankyou' : page;
       const tp = ((store[ptKey] || []).filter((x) => x.id === saved)[0]);
-      if (tp && tp.sections) cur.sections = tp.sections.map(matSection);
+      if (tp && tp.sections) {
+        cur.sections = tp.sections.map(matSection);
+      } else if (tp && tp.sourceTpl) {
+        const lib = window.BC_OFFER_LIBRARY;
+        const seeds = lib && lib.sectionsFor ? lib.sectionsFor(tp.sourceTpl, ptKey) : null;
+        if (seeds && seeds.length) cur.sections = seeds.map(matSection);
+        else {
+          const match = list.find((t) => t.id === tp.sourceTpl);
+          if (match && match.sections) cur.sections = clone(match.sections);
+        }
+      }
     }
   }
   function renderBuilder(handle, surface, page, host) {
@@ -694,26 +751,44 @@
     }
     if (host.exitTo) ED.exitTo = host.exitTo;
     applyBcHostTemplate(host.tpl, host.saved);
+    if (host.device === 'mobile' || host.device === 'desktop') ED.device = host.device;
+    if (host.buyerPreview) {
+      ED.fullPreview = true;
+      ED.previewOnly = false;
+      ED.buyerEmbed = true;
+      ED.selection = { kind: 'none' };
+    } else {
+      ED.buyerEmbed = false;
+    }
     closeBuilder(); ensureStyles();
+    document.documentElement.classList.toggle('bc-buyer-embed', !!ED.buyerEmbed);
     // Editor chrome follows admin 中/EN (bsio_lang). Buyer preview canvas stays i18n-skip.
-    const b = h('<div class="os-builder' + (ED.fullPreview ? ' os-full-preview' : '') + '" id="os-builder"></div>');
-    b.appendChild(topBar());
+    const b = h('<div class="os-builder' + (ED.fullPreview ? ' os-full-preview' : '') + (ED.buyerEmbed ? ' os-buyer-embed' : '') + '" id="os-builder"></div>');
+    if (!ED.buyerEmbed) b.appendChild(topBar());
     const body = h('<div class="os-body"></div>');
-    body.appendChild(leftPanel());
+    if (!ED.buyerEmbed) body.appendChild(leftPanel());
     body.appendChild(centerPanel());
-    body.appendChild(rightPanel());
+    if (!ED.buyerEmbed) body.appendChild(rightPanel());
     b.appendChild(body);
     document.body.appendChild(b);
-    wireTop(); wireLeft(); wireCanvas();
-    if (ED.leftMode === 'settings' || ED.selection.kind === 'theme-settings') wireSettings(); else wireRight();
-    applyHighlight();
-    applyEditorI18n();
+    if (ED.buyerEmbed) {
+      wireCanvas();
+    } else {
+      wireTop(); wireLeft(); wireCanvas();
+      if (ED.leftMode === 'settings' || ED.selection.kind === 'theme-settings') wireSettings(); else wireRight();
+      applyHighlight();
+      applyEditorI18n();
+    }
     if (ED._canvasScroll != null) {
       const sc = document.getElementById('os-cscroll'); if (sc) sc.scrollTop = ED._canvasScroll;
       ED._canvasScroll = null;
-    } else scrollToSelected();
+    } else if (!ED.buyerEmbed) scrollToSelected();
   }
-  function closeBuilder() { const ex = document.getElementById('os-builder'); if (ex) ex.remove(); closePops(); }
+  function closeBuilder() {
+    const ex = document.getElementById('os-builder'); if (ex) ex.remove();
+    document.documentElement.classList.remove('bc-buyer-embed');
+    closePops();
+  }
   // Checkout pages / Purchase flows decoration chrome follows admin 中·EN; canvas stays skipped.
   function applyEditorI18n() {
     if (!window.I18N || !window.I18N.apply) return;
@@ -814,18 +889,30 @@
     if (po.multi) { const t = curTpl(); return po.label + ' · ' + ((t && t.name) || 'Default'); }
     return po.label || ED.currentPage;
   }
-  // Small page-type glyphs for the selector (kept inline; not part of the shared I set).
+  // Page-type glyphs for the selector — Checkout/Upsell/Downsell/Thank you match live
+  // (filled cart / framed rising chart / same chart flipped / check-in-circle).
   function pageIco(v) {
     const s = (p) => '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + p + '</svg>';
+    const fill = (vb, body, flip) => '<svg width="16" height="16" viewBox="' + vb + '" fill="currentColor"' +
+      (flip ? ' style="transform:scaleY(-1)"' : '') + '>' + body + '</svg>';
     if (v === 'home') return s('<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/>');
     if (v === 'product') return s('<path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0l-7-7A2 2 0 0 1 3 12.2V5a2 2 0 0 1 2-2h7.2a2 2 0 0 1 1.4.6l7 7a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.2"/>');
     if (v === 'collection') return s('<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>');
     if (v === 'collections') return s('<path d="M8 6h13"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M3 6h.01M3 12h.01M3 18h.01"/>');
-    if (v === 'checkout') return I.cart;
-    if (v === 'upsell') return s('<path d="M3 17l6-6 4 4 8-8"/><path d="M17 7h4v4"/>');
-    if (v === 'downsell') return s('<path d="M3 7l6 6 4-4 8 8"/><path d="M17 17h4v-4"/>');
-    if (v === 'thankyou') return s('<path d="M20 6 9 17l-5-5"/>');
-    if (v === '__checkout__') return I.cart;
+    // Live cart (checkout) / framed rising offer chart (upsell; downsell = flip) / check circle.
+    if (v === 'checkout' || v === '__checkout__') return fill('0 0 13.8123 12.25',
+      '<path d="M1.59375 0C1.82318 0 2.02297.156323 2.07861.378906L2.45264 1.875H13.3125C13.4665 1.875 13.6118 1.94602 13.7065 2.06738C13.8013 2.18871 13.8347 2.34677 13.7974 2.49609L12.2349 8.74609C12.1792 8.96868 11.9794 9.125 11.75 9.125H3.625C3.39557 9.125 3.19578 8.96868 3.14014 8.74609L1.20361 1H.5C.223858 1 0 .776142 0 .5S.223858 0 .5 0h1.09375ZM4.01514 8.125H11.3599L12.6724 2.875H2.70264L4.01514 8.125Z"/>' +
+      '<path d="M4.0625 10.8125c0-.2416-.19588-.4375-.4375-.4375s-.4375.1959-.4375.4375.19588.4375.4375.4375.4375-.1959.4375-.4375ZM5.0625 10.8125C5.0625 11.6064 4.41891 12.25 3.625 12.25S2.1875 11.6064 2.1875 10.8125 2.83109 9.375 3.625 9.375s1.4375.6436 1.4375 1.4375Z"/>' +
+      '<path d="M12.1875 10.8125c0-.2416-.1959-.4375-.4375-.4375s-.4375.1959-.4375.4375.1959.4375.4375.4375.4375-.1959.4375-.4375ZM13.1875 10.8125C13.1875 11.6064 12.5439 12.25 11.75 12.25S10.3125 11.6064 10.3125 10.8125 10.9561 9.375 11.75 9.375s1.4375.6436 1.4375 1.4375Z"/>' +
+      '<path d="M8.9375 5c.27614 0 .5.22386.5.5s-.22386.5-.5.5h-2.5c-.27614 0-.5-.22386-.5-.5s.22386-.5.5-.5h2.5Z"/>');
+    if (v === 'upsell' || v === 'downsell') return fill('0 0 13.0667 12.25',
+      '<path d="M12 1.4375C12 1.19587 11.7911 1 11.5333 1H1.53333C1.2756 1 1.06667 1.19588 1.06667 1.4375V10.8125C1.06667 11.0541 1.2756 11.25 1.53333 11.25H11.5333C11.7911 11.25 12 11.0541 12 10.8125V1.4375ZM13.0667 10.8125C13.0667 11.6064 12.3802 12.25 11.5333 12.25H1.53333C.686504 12.25 0 11.6064 0 10.8125V1.4375C0 .643592.686498 0 1.53333 0H11.5333C12.3802 0 13.0667.643597 13.0667 1.4375V10.8125Z"/>' +
+      '<path d="M9.4888 3.89697c.20789-.19558.5455-.19585.7542-.00097.2086.19489.2094.51141.0015.70703L6.73932 7.90137c-.09987.09398-.23557.14677-.37708.14697-.14145.00016-.27694-.05235-.37708-.146L4.89922 6.88672 3.39036 8.30176c-.20828.19526-.54588.19526-.75416 0-.20824-.19527-.20827-.51178 0-.70703L4.52161 5.82715l.04063-.03467c.2093-.15999.51824-.14848.71354.03418L6.36016 6.84082 9.4888 3.89697Z"/>' +
+      '<path d="M9.33333 6.75V4.75H7.2c-.29455 0-.53333-.22386-.53333-.5s.23878-.5.53333-.5h2.66667c.29453 0 .53333.22386.53333.5v2.5c0 .27614-.2388.5-.53333.5-.29456 0-.53334-.22386-.53334-.5Z"/>',
+      v === 'downsell');
+    if (v === 'thankyou') return fill('0 0 13 13',
+      '<path d="M12 6.5C12 4.98097 11.3856 3.60726 10.3892 2.61084C9.39275 1.61444 8.01904 1 6.5 1C4.98096 1 3.60726 1.61444 2.61084 2.61084C1.61444 3.60726 1 4.98096 1 6.5C1 8.01904 1.61444 9.39275 2.61084 10.3892C3.60726 11.3856 4.98097 12 6.5 12V13l-.16797-.002C4.71533 12.957 3.2452 12.3257 2.12939 11.3115l-.22558-.2153C.764344 9.95672.0457894 8.39616.00195312 6.66797L0 6.5C0 4.81726.639316 3.28373 1.68848 2.12939l.21533-.22558C3.08009.727543 4.70509 0 6.5 0l.16797.00195312C8.39616.0457894 9.95672.764344 11.0962 1.90381C12.2725 3.08009 13 4.70509 13 6.5l-.002.16797c-.0438 1.72819-.7623 3.28875-1.9018 4.42823l-.2256.2153C9.71628 12.3607 8.18274 13 6.5 13v-1c1.51904 0 2.89275-.6144 3.8892-1.6108C11.3856 9.39275 12 8.01904 12 6.5Z"/>' +
+      '<path d="M9.39648 4.14648c.19527-.19526.51177-.19526.70702 0 .1953.19527.1953.51177 0 .70704L6.10352 8.85352c-.19527.19526-.51177.19526-.70704 0L3.39648 6.85352c-.19526-.19527-.19526-.51177 0-.70704.19527-.19526.51177-.19526.70704 0L5.75 7.79297l3.64648-3.64649Z"/>');
     if (v === '__online__') return s('<path d="M3 9l1.5-5h15L21 9"/><path d="M4 9v11h16V9"/><path d="M9 20v-6h6v6"/>');
     return I.layers;
   }
@@ -951,20 +1038,26 @@
     const active = sel.kind === 'section' && sel.sectionId === s.id;
     const hasBlocks = def && def.blocks && !(isOfferPage() && def.offerFlat);
     const open = ED.sectionExpand[s.id] !== false;
-    const addable = isCheckoutAddable(s.kind);
+    const offerCore = isOfferCore(s.kind);
+    const structure = isCheckoutStructure(s.kind);
+    const addable = isCheckoutAddable(s.kind) || offerCore || structure;
     if (addable) {
       // Addable component (commerce or content). Draggable + hide / delete, and — for
       // content components that carry blocks — expandable with its block list + Add block.
       // Footer is pinned to the page bottom (PRD §5.3): selectable/hideable but not draggable.
+      // Offer / Checkout structure sections are unlocked (hide/delete/re-add) but not zone-draggable.
+      // Order Summary: section hide/delete; child blocks stay locked (all-or-nothing).
       const fixed = !!(def && def.fixedBottom);
       const pinnedTop = !!(def && def.pinnedTop);
-      const pinned = fixed || pinnedTop || !!(def && def.pinned);
+      const pinned = fixed || pinnedTop || !!(def && def.pinned) || offerCore || structure;
       const lockTitle = fixed ? 'Pinned to page bottom' : (pinnedTop ? 'Top area only \u2014 can\u2019t be moved' : 'Bottom area only \u2014 can\u2019t be moved');
+      const showPinLock = pinned && !offerCore && !structure;
       let h2 = '<div class="os-row sec' + (active ? ' active' : '') + (s.hidden ? ' hid' : '') + '"' + (pinned ? '' : ' draggable="true"') + ' data-sel-sec="' + s.id + '">' +
         treeLead(treeCaret(hasBlocks, open, s.id), ICON(def ? def.icon : 'layers'), !pinned) +
         '<span class="os-tr-name">' + esc(sectionLabel(s)) + alignBadge(s.kind) + '</span>' +
-        rowActions(s.hidden, true) + (pinned ? '<span class="os-tr-lock" title="' + lockTitle + '">' + I.lock + '</span>' : '') + '</div>';
+        rowActions(s.hidden, true) + (showPinLock ? '<span class="os-tr-lock" title="' + lockTitle + '">' + I.lock + '</span>' : '') + '</div>';
       if (hasBlocks && open) {
+        const lockedBlocks = isOrderSummaryLockedBlocks(s.kind);
         // Some sections (e.g. Footer) render blocks grouped by kind into fixed regions rather than
         // in raw array order. Sort the tree display by that region order so it matches the preview.
         let blist = s.blocks || [];
@@ -974,22 +1067,27 @@
         }
         blist.forEach((bl) => {
           const bActive = sel.kind === 'block' && sel.sectionId === s.id && sel.blockId === bl.id;
-          h2 += '<div class="os-row blk' + (bActive ? ' active' : '') + (bl.hidden ? ' hid' : '') + '" draggable="true" data-sel-blk="' + s.id + ':' + bl.id + '">' +
-            treeBlkLead(ICON('layers'), true) + '<span class="os-tr-name">' + esc(blockLabel(s, bl)) + '</span>' +
-            rowActions(bl.hidden, true) + '</div>';
+          if (lockedBlocks) {
+            h2 += '<div class="os-row blk locked' + (bActive ? ' active' : '') + '" data-sel-blk="' + s.id + ':' + bl.id + '">' +
+              treeBlkLead(ICON('layers')) + '<span class="os-tr-name">' + esc(blockLabel(s, bl)) + '</span>' +
+              '<span class="os-tr-lock" title="Required with Order Summary">' + I.lock + '</span></div>';
+          } else {
+            h2 += '<div class="os-row blk' + (bActive ? ' active' : '') + (bl.hidden ? ' hid' : '') + '" draggable="true" data-sel-blk="' + s.id + ':' + bl.id + '">' +
+              treeBlkLead(ICON('layers'), true) + '<span class="os-tr-name">' + esc(blockLabel(s, bl)) + '</span>' +
+              rowActions(bl.hidden, true) + '</div>';
+          }
         });
-        const bd = blockAddInfo(s);
-        if (bd) h2 += '<div class="os-tree-add sub" data-add-blk="' + s.id + '">' + I.plus + ' ' + esc(bd) + '</div>';
+        if (!lockedBlocks) {
+          const bd = blockAddInfo(s);
+          if (bd) h2 += '<div class="os-tree-add sub" data-add-blk="' + s.id + '">' + I.plus + ' ' + esc(bd) + '</div>';
+        }
       }
       return h2;
     }
-    // Required/core components are locked (no drag/delete/hide). The only core exception
-    // that still gets a hide control is Policy Links, matching the live editor.
-    const hideable = s.kind === 'checkout-policy-links';
+    // Any leftover non-structure / non-addable row stays locked.
     let html = '<div class="os-row sec locked' + (active ? ' active' : '') + (s.hidden ? ' hid' : '') + '" data-sel-sec="' + s.id + '">' +
       treeLead(treeCaret(hasBlocks, open, s.id), ICON(def ? def.icon : 'layers')) +
       '<span class="os-tr-name">' + esc(sectionLabel(s)) + alignBadge(s.kind) + '</span>' +
-      (hideable ? rowActions(s.hidden, false) : '') +
       '<span class="os-tr-lock" title="Required component">' + I.lock + '</span></div>';
     if (hasBlocks && open) {
       (s.blocks || []).forEach((bl) => {
@@ -1177,6 +1275,10 @@
   // -------------------------------------------------------------- CENTER (preview canvas)
   function centerPanel() {
     const c = h('<div class="os-center"></div>');
+    if (ED.buyerEmbed) {
+      c.innerHTML = '<div class="os-canvas-scroll" id="os-cscroll"><div class="os-frame i18n-skip ' + ED.device + '" id="os-frame">' + canvasHtml() + '</div></div>';
+      return c;
+    }
     const hint = ED.fullPreview ? '' : usageScopeHint();
     c.innerHTML = '<div class="os-canvas-bar"><span data-preview-bar-text>' + esc(previewBarText()) + '</span>' +
       (ED.fullPreview ? '<button type="button" data-exit-full-preview>Exit full-width preview <kbd>Esc</kbd></button>' : '') + '</div>' +
@@ -1487,15 +1589,18 @@
       zoneHtml('progress') +
       wrap(byKind('checkout-offer-product')) +
       zoneHtml('offer');
-    const main = '<div class="ckoffer-wrap" style="max-width:' + (L.page_max_width_pc || 980) + 'px;padding:' +
-      (L.section_spacing || 24) + 'px ' + (mob ? (L.mobile_page_padding || 18) : 28) + 'px">' +
-      '<div class="ckoffer-main" style="gap:' + (L.section_spacing || 24) + 'px">' + mainInner + '</div></div>';
+    const padX = mob ? (L.mobile_page_padding || 16) : 28;
+    const padY = mob ? 16 : (L.section_spacing || 24);
+    const mainMax = mob ? '100%' : ((L.page_max_width_pc || 980) + 'px');
+    const main = '<div class="ckoffer-wrap" style="max-width:' + mainMax + ';width:100%;box-sizing:border-box;padding:' +
+      padY + 'px ' + padX + 'px">' +
+      '<div class="ckoffer-main" style="gap:' + (mob ? 16 : (L.section_spacing || 24)) + 'px">' + mainInner + '</div></div>';
 
     const policy = wrap(byKind('checkout-policy-links'));
-    const policyHtml = policy ? '<div class="ckoffer-policy" style="max-width:' + (L.page_max_width_pc || 980) + 'px">' + policy + '</div>' : '';
+    const policyHtml = policy ? '<div class="ckoffer-policy" style="max-width:' + mainMax + ';width:100%;box-sizing:border-box">' + policy + '</div>' : '';
     const bottomInner = policyHtml + zoneHtml('policytop') + zoneHtml('bottom');
     const bottomHtml = bottomInner ? '<div class="ckbottom">' + bottomInner + '</div>' : '';
-    return '<div class="ckpage ckoffer-page ' + ED.checkoutPage + ' ' + (mob ? 'mob' : '') + '" style="' + vars + '">' +
+    return '<div class="ckpage ckoffer-page ' + ED.checkoutPage + ' ' + (mob ? 'mob' : '') + '" style="' + vars + ';width:100%;max-width:100%;box-sizing:border-box">' +
       announceHtml + header + main + bottomHtml + '</div>';
   }
   const CK_FONT = (v) => (!v || v === 'Default') ? "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" : ("'" + v + "', system-ui, sans-serif");
@@ -1668,7 +1773,8 @@
       const s = pageSections().find((x) => x.id === sel.sectionId);
       if (!s) return emptyRight('Section not found.');
       const def = SECTIONS[s.kind];
-      const rm = isCheckout() ? '' : '<button class="os-remove" data-remove-sec="' + s.id + '">' + I.trash + ' Remove section</button>';
+      const rm = canRemoveSection(s)
+        ? '<button class="os-remove" data-remove-sec="' + s.id + '">' + I.trash + ' Remove section</button>' : '';
       return panelHead(def ? def.name : s.kind) +
         '<div class="' + formScrollClass(def && def.schema) + '" id="os-form">' + (def ? schemaForm(def.schema, panelSettings(s), '', schemaCtx(s.id)) : noSettings()) + rm + '</div>';
     }
@@ -1678,16 +1784,19 @@
       // Offer flat widgets (e.g. Countdown) hide the block tree — open the section panel instead.
       if (s && isOfferPage() && def0 && def0.offerFlat) {
         ED.selection = { kind: 'section', sectionId: s.id };
-        const rm = isCheckout() ? '' : '<button class="os-remove" data-remove-sec="' + s.id + '">' + I.trash + ' Remove section</button>';
+        const rm = canRemoveSection(s)
+          ? '<button class="os-remove" data-remove-sec="' + s.id + '">' + I.trash + ' Remove section</button>' : '';
         return panelHead(def0.name || s.kind) +
           '<div class="' + formScrollClass(def0.schema) + '" id="os-form">' + schemaForm(def0.schema, panelSettings(s), '', schemaCtx(s.id)) + rm + '</div>';
       }
       const bl = s && (s.blocks || []).find((x) => x.id === sel.blockId);
       if (!s || !bl) return emptyRight('Block not found.');
       const def = SECTIONS[s.kind]; const bd = blockDef(def, bl.kind);
-      const rm = isCheckout() ? '' : '<button class="os-remove" data-remove-blk="' + sel.sectionId + ':' + bl.id + '">' + I.trash + ' Remove block</button>';
+      // Order Summary blocks stay all-or-nothing; other checkout blocks can be removed like live.
+      const rmBlk = (!isCheckout() || (isCheckoutAddable(s.kind) && !isOrderSummaryLockedBlocks(s.kind)))
+        ? '<button class="os-remove" data-remove-blk="' + sel.sectionId + ':' + bl.id + '">' + I.trash + ' Remove block</button>' : '';
       return panelHead(bd ? bd.name : 'Block') +
-        '<div class="' + formScrollClass(bd && bd.fields) + '" id="os-form">' + (bd && bd.fields && bd.fields.length ? schemaForm(bd.fields, bl.settings, '') : noSettings()) + rm + '</div>';
+        '<div class="' + formScrollClass(bd && bd.fields) + '" id="os-form">' + (bd && bd.fields && bd.fields.length ? schemaForm(bd.fields, bl.settings, '') : noSettings()) + rmBlk + '</div>';
     }
     return emptyRight('Select a section or block to edit.');
   }
@@ -1711,7 +1820,7 @@
   function emptyRight(msg) { return panelHead('Settings') + '<div class="os-empty-right">' + esc(msg) + '</div>'; }
   function noSettings() { return '<div class="os-info">This section has no settings.</div>'; }
   function formScrollClass(schema) {
-    const hasSub = (schema || []).some((f) => f && f.sub);
+    const hasSub = resolveSchema(schema).some((f) => f && f.sub);
     return 'os-right-scroll' + (hasSub ? '' : ' os-flat-fields');
   }
 
@@ -1721,7 +1830,7 @@
   function schemaForm(schema, values, prefix, ctx) {
     // Consecutive fields with the same `layout:'grid2'` + `grid` id render as a 2×2 (or N-cell)
     // pair grid — used by Countdown Duration / Timer labels (live + competitor interaction).
-    const list = schema || [];
+    const list = resolveSchema(schema);
     const out = [];
     let i = 0;
     while (i < list.length) {
@@ -1745,6 +1854,14 @@
   // `ctx` (optional) carries page context to visibleWhen so a shared component can hide a
   // field per surface/page — e.g. the Header's Cart config is hidden on the Thank you page.
   function visible(f, values, ctx) { return !f.visibleWhen || !!f.visibleWhen(values, ctx); }
+  function fieldLabelText(f, values) {
+    if (typeof f.label === 'function') return f.label(values || {});
+    if (f.countMax != null) {
+      const n = Array.isArray((values || {})[f.key]) ? values[f.key].length : 0;
+      return (f.label || '') + ' (' + n + '/' + f.countMax + ')';
+    }
+    return f.label || '';
+  }
   function fieldHtml(f, values, ctx) {
     if (f.sub) return visible(f, values, ctx) ? '<div class="os-sub">' + esc(f.sub) + fieldAlignBadge(f) + '</div>' : '';
     if (f.info && !f.key) return visible(f, values, ctx) ? '<div class="os-info">' + esc(f.info) + '</div>' : '';
@@ -1752,10 +1869,11 @@
     if (!f.key && typeof f.render === 'function') return f.render(values, ctx);
     const val = values[f.key];
     const hint = f.info ? '<div class="os-fhint">' + esc(f.info) + '</div>' : '';
+    const label = fieldLabelText(f, values);
     if (f.control === 'toggle') {
-      return '<div class="os-fld os-fld-row"><label class="os-flabel">' + esc(f.label) + req(f) + fieldAlignBadge(f) + '</label>' + control(f, val, values, ctx) + '</div>' + hint;
+      return '<div class="os-fld os-fld-row"><label class="os-flabel">' + esc(label) + req(f) + fieldAlignBadge(f) + '</label>' + control(f, val, values, ctx) + '</div>' + hint;
     }
-    return '<div class="os-fld"><label class="os-flabel">' + esc(f.label) + req(f) + fieldAlignBadge(f) + '</label>' + control(f, val, values, ctx) + hint + '</div>';
+    return '<div class="os-fld"><label class="os-flabel">' + esc(label) + req(f) + fieldAlignBadge(f) + '</label>' + control(f, val, values, ctx) + hint + '</div>';
   }
   function req(f) { return f.required ? '<span class="os-req">*</span>' : ''; }
   function fmtRange(f, v) { v = (v == null ? f.default : v); return v + (f.unit || ''); }
@@ -2087,9 +2205,10 @@
   function orderedVariantsControl(f, val, dk) {
     const refs = Array.isArray(val) ? val : [];
     const rows = refs.map((ref) => variantRowHtml(ref, true)).join('');
-    return '<div class="os-oplist" ' + dk + ' data-max="' + (f.max || 10) + '">' +
-      (rows ? '<div class="os-op-rows" data-op-rows>' + rows + '</div>' : '<div class="os-op-empty">No product variants selected</div>') +
-      '<button type="button" class="os-op-select" data-op-pick>' + (rows ? 'Change variants' : 'Select variants') + '</button></div>';
+    // Live Offer picker: always "Change variants" with a leading +, max counted by variants.
+    return '<div class="os-oplist" ' + dk + ' data-max="' + (f.max || 10) + '" data-max-by="variants">' +
+      (rows ? '<div class="os-op-rows" data-op-rows>' + rows + '</div>' : '') +
+      '<button type="button" class="os-op-select os-op-select-plus" data-op-pick>' + I.plus + '<span>Change variants</span></button></div>';
   }
   function productMappingsControl(f, val, dk) {
     const mappings = Array.isArray(val) ? val : [];
@@ -2442,13 +2561,24 @@
   function confirmDelete(rowEl) {
     let what = 'section', go;
     if (rowEl.hasAttribute('data-sel-sec')) { const id = rowEl.getAttribute('data-sel-sec'); go = () => removeSection(id); }
-    else if (rowEl.hasAttribute('data-sel-blk')) { what = 'block'; const p = rowEl.getAttribute('data-sel-blk').split(':'); go = () => removeBlock(p[0], p[1]); }
+    else if (rowEl.hasAttribute('data-sel-blk')) {
+      what = 'block';
+      const p = rowEl.getAttribute('data-sel-blk').split(':');
+      const sec = pageSections().find((x) => x.id === p[0]);
+      // Order Summary is all-or-nothing — refuse per-block delete even if UI is bypassed.
+      if (sec && isOrderSummaryLockedBlocks(sec.kind)) return;
+      go = () => removeBlock(p[0], p[1]);
+    }
     else return;
     openConfirm({ title: 'Delete ' + what + '?', body: 'This ' + what + ' and its settings will be removed from the page. This can be undone with Discard before you save.', okText: 'Delete', danger: true, onOk: go });
   }
   function removeSection(id) {
     const arr = pageSections(); const i = arr.findIndex((x) => x.id === id); if (i < 0) return;
-    arr.splice(i, 1); if (ED.selection.kind === 'section' && ED.selection.sectionId === id) ED.selection = { kind: 'header' };
+    arr.splice(i, 1);
+    if (ED.selection.kind === 'section' && ED.selection.sectionId === id) {
+      const next = arr[0];
+      ED.selection = next ? { kind: 'section', sectionId: next.id } : (isOfferPage() ? { kind: 'section', sectionId: '' } : { kind: 'header' });
+    }
     markDirty(); refreshTree(); refreshRight(); refreshCanvas(); toast('Section removed');
   }
   function removeBlock(secId, blkId) {
@@ -2501,12 +2631,29 @@
 
   // Add a Checkout component. Full modal (same UX as the Online Store "Add section" modal):
   // search + MECE category list + live preview + Add button. Components are grouped by
-  // function/use-case via D.CHECKOUT_CATALOG. Singletons already on the page show as "Added".
-  // The chosen component lands in its first allowed zone and can be dragged elsewhere.
+  // function/use-case via D.CHECKOUT_CATALOG. One-shot kinds already on the page are omitted
+  // from the list (not shown as greyed “Added”). Reappear after the merchant deletes them.
   function ckComponentStatus(kind) {
     if (!SECTIONS[kind]) return 'soon';
     if (isSingletonKind(kind) && pageSections().some((s) => s.kind === kind)) return 'added';
+    // Offer / Checkout page-structure sections: one of each; re-add after delete via Add section.
+    if ((isOfferCore(kind) || isCheckoutStructure(kind)) && pageSections().some((s) => s.kind === kind)) return 'added';
     return 'ok';
+  }
+  function structureInsertIndex(arr, kind, order) {
+    const my = order.indexOf(kind);
+    for (let i = 0; i < arr.length; i++) {
+      const r = order.indexOf(arr[i].kind);
+      if (r > my) return i;
+    }
+    const fi = arr.findIndex((x) => x.kind === 'checkout-footer');
+    return fi < 0 ? arr.length : fi;
+  }
+  function offerCoreInsertIndex(arr, kind) {
+    return structureInsertIndex(arr, kind, OFFER_CORE_KINDS);
+  }
+  function checkoutStructureInsertIndex(arr, kind) {
+    return structureInsertIndex(arr, kind, structureKinds());
   }
   function openAddCheckoutComponent(anchor) {
     closePops();
@@ -2528,8 +2675,7 @@
       pop.querySelectorAll('.os-addrow').forEach((x) => x.classList.remove('hover')); rw.classList.add('hover');
       const kind = rw.getAttribute('data-add-kind'); const st = rw.getAttribute('data-status'); const name = rw.getAttribute('data-name');
       let cta;
-      if (st === 'added') cta = '<div class="os-soon-note">Only one allowed — already added.</div>';
-      else if (st === 'soon') cta = '<div class="os-soon-note">Coming in a later release.</div>';
+      if (st === 'soon') cta = '<div class="os-soon-note">Coming in a later release.</div>';
       else cta = '<button class="btn btn-primary" data-add-go="' + esc(kind) + '">Add ' + esc(name) + '</button>';
       pop.querySelector('#os-ckaddprev').innerHTML = '<div class="os-addprev-art">' + ICON(SECTIONS[kind] ? SECTIONS[kind].icon : 'image') + '</div>' +
         '<div class="os-addprev-name">' + esc(name) + '</div>' +
@@ -2539,13 +2685,19 @@
     const renderAdd = (q) => {
       q = (q || '').toLowerCase();
       let html = '';
+      let listed = 0, availListed = 0;
       cat.forEach((g) => {
-        const ents = g.entries.filter((e) => !q || (e.name + ' ' + e.desc).toLowerCase().indexOf(q) >= 0);
+        // Hide one-shot kinds that are already on the page; keep Soon entries visible.
+        const ents = g.entries.filter((e) => {
+          if (q && (e.name + ' ' + e.desc).toLowerCase().indexOf(q) < 0) return false;
+          return ckComponentStatus(e.kind) !== 'added';
+        });
         if (!ents.length) return;
         html += '<div class="os-addgrp">' + esc(g.label) + '</div>';
         ents.forEach((e) => {
           const st = ckComponentStatus(e.kind); const dis = st !== 'ok';
-          const badge = st === 'added' ? ' <span class="os-soon">Added</span>' : (st === 'soon' ? ' <span class="os-soon">Soon</span>' : '');
+          listed++; if (st === 'ok') availListed++;
+          const badge = st === 'soon' ? ' <span class="os-soon">Soon</span>' : '';
           html += '<div class="os-addrow' + (dis ? ' soon' : '') + '" data-add-kind="' + esc(e.kind) + '" data-name="' + esc(e.name) + '" data-desc="' + esc(e.desc) + '" data-status="' + st + '">' +
             '<div class="os-add-ico">' + ICON(SECTIONS[e.kind] ? SECTIONS[e.kind].icon : 'layers') + '</div>' +
             '<div style="min-width:0"><div class="os-add-name">' + esc(e.name) + alignBadge(e.kind) + badge + '</div>' +
@@ -2553,8 +2705,7 @@
         });
       });
       const list = pop.querySelector('#os-ckaddlist'); list.innerHTML = html || '<div class="os-info" style="padding:12px">No sections match.</div>';
-      let total = 0, avail = 0; cat.forEach((g) => g.entries.forEach((e) => { total++; if (SECTIONS[e.kind]) avail++; }));
-      pop.querySelector('#os-ckaddcount').textContent = avail + ' of ' + total + ' section types available · more coming soon';
+      pop.querySelector('#os-ckaddcount').textContent = availListed + ' of ' + listed + ' section types available · more coming soon';
       list.querySelectorAll('.os-addrow').forEach((rw) => {
         rw.onmouseenter = () => showPrev(rw);
         rw.onclick = () => { if (rw.classList.contains('soon')) return; addCheckoutComponent(rw.getAttribute('data-add-kind')); closePops(); };
@@ -2568,6 +2719,23 @@
   function addCheckoutComponent(kind, zoneId) {
     const def = SECTIONS[kind]; if (!def) { toast('“' + kind + '” isn’t available yet', 'err'); return; }
     if (isSingletonKind(kind) && pageSections().some((s) => s.kind === kind)) { toast('Only one ' + def.name + ' allowed', 'err'); return; }
+    // Offer / Checkout / Thank-you page-structure sections are placed by kind (not zone).
+    // Order Summary re-add seeds its full locked block set (Thank you omits coupon).
+    if (isOfferCore(kind) || isCheckoutStructure(kind)) {
+      if (pageSections().some((s) => s.kind === kind)) { toast('Only one ' + def.name + ' allowed', 'err'); return; }
+      const seed = { kind: kind };
+      if (kind === 'checkout-order-summary' && isThankyou()) {
+        seed.blocks = ['cart-lines', 'subtotal', 'discount', 'shipping', 'total'].map((bk) => ({ kind: bk }));
+      }
+      const inst = matSection(seed);
+      const arr = pageSections();
+      const at = isOfferCore(kind) ? offerCoreInsertIndex(arr, kind) : checkoutStructureInsertIndex(arr, kind);
+      arr.splice(at, 0, inst);
+      ED.selection = { kind: 'section', sectionId: inst.id };
+      markDirty(); refreshTree(); refreshRight(); refreshCanvas();
+      toast('Added ' + def.name);
+      return;
+    }
     // Default zone (page-aware): an explicit request wins, else the CURRENT page's catalog
     // entry `defaultZone` (Thank-you defines its own per PRD §9.5), else the section's shared
     // `def.defaultZone` (Checkout's source of truth), else the first zone that allows it. The
@@ -2589,7 +2757,28 @@
         ? { heading: 'One last offer', content: 'Your order is confirmed. Add this final special offer before continuing to your order confirmation.' }
         : { heading: 'Your order is confirmed', content: 'Add this exclusive offer without re-entering your payment or delivery details.' };
     }
+    if (isOfferPage() && kind === 'media-with-text') {
+      seed.settings = { show_block_numbers: false, spacing: 'small', section_heading: '', section_subheading: '' };
+    }
     const inst = matSection(seed);
+    if (isOfferPage() && kind === 'media-with-text' && inst.blocks && inst.blocks[0]) {
+      inst.blocks = [{
+        id: inst.blocks[0].id,
+        kind: 'image',
+        hidden: false,
+        settings: {
+          image: (D.SAMPLE && D.SAMPLE.IMG && (D.SAMPLE.IMG.iwt || D.SAMPLE.IMG.hero)) || '',
+          image_width: 40,
+          image_position: 'left',
+          subheading: '',
+          heading: '',
+          content: '<p>Pair this with your order for <mark style="background:#FFE566;padding:0 2px">premium quality and lasting results</mark>.</p>',
+          button_text: '',
+          button_url: '',
+          button_style: 'text',
+        },
+      }];
+    }
     const arr = pageSections();
     arr.splice(ckInsertIndex(arr, zone, kind), 0, inst);
     ED.selection = { kind: 'section', sectionId: inst.id };
@@ -2854,10 +3043,18 @@
         input.indeterminate = count > 0 && count < refs.length;
         input.onchange = () => {
           if (input.checked) {
-            if (!selectedProductIds().has(productId) && maxItems && selectedProductIds().size >= maxItems) {
-              input.checked = false; toast('You can select up to ' + maxItems + ' products.', 'err'); return;
+            const toAdd = refs.filter((ref) => !sel.has(ref));
+            if (maxItems && sel.size + toAdd.length > maxItems) {
+              if (sel.size >= maxItems) {
+                input.checked = false;
+                toast('You can select up to ' + maxItems + ' product variants.', 'err');
+                return;
+              }
+              toAdd.slice(0, maxItems - sel.size).forEach((ref) => sel.add(ref));
+            } else {
+              refs.forEach((ref) => sel.add(ref));
             }
-            refs.forEach((ref) => sel.add(ref)); expanded.add(productId);
+            expanded.add(productId);
           } else {
             refs.forEach((ref) => sel.delete(ref)); expanded.delete(productId);
           }
@@ -2868,8 +3065,10 @@
         input.onchange = () => {
           const ref = input.getAttribute('data-variant-ref');
           const productId = input.getAttribute('data-product-id');
-          if (input.checked && !selectedProductIds().has(productId) && maxItems && selectedProductIds().size >= maxItems) {
-            input.checked = false; toast('You can select up to ' + maxItems + ' products.', 'err'); return;
+          if (input.checked && maxItems && !sel.has(ref) && sel.size >= maxItems) {
+            input.checked = false;
+            toast('You can select up to ' + maxItems + ' product variants.', 'err');
+            return;
           }
           input.checked ? sel.add(ref) : sel.delete(ref);
           if (selectedProductIds().has(productId)) expanded.add(productId); else expanded.delete(productId);
@@ -2887,7 +3086,11 @@
     draw();
     const qEl = pop.querySelector('#vpk-q');
     qEl.oninput = () => { query = qEl.value; draw(); };
-    pop.querySelector('[data-ok]').onclick = () => { closePops(); onPick(Array.from(sel)); };
+    pop.querySelector('[data-ok]').onclick = () => {
+      closePops();
+      const picked = Array.from(sel);
+      onPick(maxItems ? picked.slice(0, maxItems) : picked);
+    };
     const rect = anchor.getBoundingClientRect();
     const width = Math.min(Math.max(Math.round(rect.width), 520), window.innerWidth - 24);
     pop.style.width = width + 'px';
@@ -2977,8 +3180,9 @@
 
   // -------------------------------------------------------------- page / template selector
   // Shopify-style popover: page types at root (multi types drill into a template submenu with
-  // Create template); a "Checkout theme" jump; and, on the checkout
-  // surface, the Checkout / Thank you pages with a back link to the online store.
+  // Create template). Online-store surface still offers a jump into Checkout theme; the
+  // reverse "Online store theme" entry is omitted — BestCheckout's four page types stay
+  // inside the checkout editor.
   function openPageSelector(anchor, forceRoot, forceLevel) {
     closePops();
     const layer = h('<div class="pop-layer"></div>');
@@ -3002,28 +3206,13 @@
       return ((env === 'ck') ? ED.ckTplSel[pt] : ED.tplSel[pt]) || (defaultOf(g) || {}).id;
     };
 
-    // A page-type row (drills into its template list when multi).
+    // A page-type row (drills into its template list when multi). Live has no Upsell/Downsell on/off switch.
     function rowType(p) {
       const on = (env === 'ck') ? (isCheckout() && p.value === ED.checkoutPage) : (!isCheckout() && p.value === ED.currentPage);
-      const optionalOffer = env === 'ck' && (p.value === 'upsell' || p.value === 'downsell');
-      const state = optionalOffer
-        ? '<span class="os-pg-status ' + (postPurchaseEnabled() ? 'enabled' : 'off') + '">' + (postPurchaseEnabled() ? 'Enabled' : 'Off') + '</span>' : '';
       return '<div class="os-pg-row' + (on ? ' on' : '') + '" data-type="' + esc(p.value) + '">' +
         '<span class="os-pg-ico">' + pageIco(p.value) + '</span>' +
         '<span class="os-pg-name">' + esc(p.label) + '</span>' +
-        state +
         (p.multi ? '<span class="os-pg-arrow">' + I.chevR + '</span>' : '') + '</div>';
-    }
-    function flowControlHtml() {
-      if (env !== 'ck') return '';
-      const enabled = postPurchaseEnabled();
-      return '<div class="os-pg-flow">' +
-        '<div class="os-pg-flow-copy"><strong>Upsell &amp; Downsell</strong><small>' +
-          (enabled ? 'Both pages are active after checkout' : 'Both pages are skipped after checkout') +
-        '</small></div>' +
-        '<button type="button" class="os-pg-switch' + (enabled ? ' on' : '') + '" data-post-toggle aria-pressed="' + enabled + '" aria-label="' +
-          (enabled ? 'Turn off Upsell and Downsell' : 'Turn on Upsell and Downsell') + '"><span></span></button>' +
-      '</div><div class="os-pg-sep"></div>';
     }
     // A template row. `nested` indents it under a page-type header in search results.
     function rowTpl(pt, t, nested) {
@@ -3065,14 +3254,16 @@
         if (q) return searchHtml(q);
         let html = '<div class="os-pkpop-list">';
         rootTypes().forEach((p) => { html += rowType(p); });
-        html += '<div class="os-pg-sep"></div>';
-        html += (env === 'ck') ? jumpRow('os', pageIco('__online__'), 'Online store theme') : jumpRow('ck', I.cart, 'Checkout theme');
+        // Checkout surface: four page types only (no jump back to Online store theme).
+        if (env !== 'ck') {
+          html += '<div class="os-pg-sep"></div>';
+          html += jumpRow('ck', pageIco('checkout'), 'Checkout theme');
+        }
         html += '</div>';
         return html;
       }
       // Template list for `level`. Shopify-style: no per-row edit menu — just switch/create.
       const g = groupOf(level); let html = '<div class="os-pkpop-list">';
-      if (env === 'ck' && (level === 'upsell' || level === 'downsell')) html += flowControlHtml();
       (g ? g.list : []).forEach((t) => { html += rowTpl(level, t, false); });
       html += '<div class="os-pg-create" data-create="' + esc(level) + '">' + I.plus + ' Create template</div>';
       html += '</div>';
@@ -3097,11 +3288,6 @@
     pop.addEventListener('input', (e) => { if (e.target && e.target.id === 'pg-q') { query = e.target.value; drawBody(); } });
     pop.addEventListener('click', (e) => {
       if (e.target.closest('[data-back]')) { level = 'root'; query = ''; draw(); return; }
-      if (e.target.closest('[data-post-toggle]')) {
-        ED.theme.checkout.postPurchaseEnabled = !postPurchaseEnabled();
-        const reopenLevel = level;
-        markDirty(); reopenSelectorAtLevel(reopenLevel); return;
-      }
       const jump = e.target.closest('[data-jump]');
       // Jump = enter the OTHER editor environment, then reopen this popover on its
       // first-level menu (§5.1/§5.2) — no drilling into a specific template list.
@@ -3353,7 +3539,7 @@
     const checkInst = (inst, label) => {
       if (inst.hidden) return; const def = SECTIONS[inst.kind]; if (!def) return;
       if (!customOnly) {
-        (def.schema || []).forEach((f) => { if (f.key && f.required && isMissing(inst.settings[f.key])) out.push({ where: label, msg: f.label + ' is required' }); });
+        resolveSchema(def.schema).forEach((f) => { if (f.key && f.required && isMissing(inst.settings[f.key])) out.push({ where: label, msg: f.label + ' is required' }); });
       }
       if (typeof def.validate === 'function') {
         (def.validate(inst.settings) || []).forEach((msg) => out.push({ where: label, msg: msg }));
@@ -3875,13 +4061,30 @@
       const q = new URLSearchParams((rawRest.split('?')[1] || location.hash.split('?')[1] || ''));
       const tpl = q.get('tpl');
       const saved = q.get('saved');
+      const buyerPreview = q.get('buyerPreview') === '1';
+      const device = q.get('device') === 'mobile' ? 'mobile' : (q.get('device') === 'desktop' ? 'desktop' : '');
       const requestedExit = q.get('return');
       const exitTo = requestedExit && /^#\/(?:pages|flows(?:\/[^/?]+)?)$/.test(requestedExit)
         ? requestedExit
         : (q.get('from') === 'bestcheckout' ? '#/pages' : null);
       const surface = (CK_TYPES.indexOf(page) >= 0) ? 'checkout' : 'online-store';
       ensureSections().then(() => {
-        if (generation === routeGeneration) renderBuilder(handle, surface, page || (surface === 'checkout' ? 'checkout' : ''), { exitTo: exitTo, tpl: tpl, saved: saved });
+        if (generation !== routeGeneration) return;
+        try {
+          renderBuilder(handle, surface, page || (surface === 'checkout' ? 'checkout' : ''), { exitTo: exitTo, tpl: tpl, saved: saved, buyerPreview: buyerPreview, device: device });
+        } catch (err) {
+          console.error('[online-store] renderBuilder failed', err);
+          if (root) {
+            root.innerHTML = '<div class="view-wrap"><div class="placeholder">Theme editor failed to open. ' +
+              esc((err && err.message) || 'Unknown error') + '</div></div>';
+          }
+        }
+      }).catch((err) => {
+        console.error('[online-store] ensureSections failed', err);
+        if (root) {
+          root.innerHTML = '<div class="view-wrap"><div class="placeholder">Theme sections failed to load. ' +
+            esc((err && err.message) || 'Unknown error') + '</div></div>';
+        }
       });
     }
     else renderList();
@@ -3984,12 +4187,6 @@
   .os-pg-ico{display:inline-flex;color:var(--ink-muted);flex:none}
   .os-pg-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .os-pg-arrow{display:inline-flex;color:var(--ink-muted);flex:none}
-  .os-pg-status{flex:none;padding:2px 7px;border-radius:999px;font-size:10.5px;font-weight:600;line-height:1.4}
-  .os-pg-status.enabled{background:#e8f7ee;color:#18713d}.os-pg-status.off{background:#eef0f3;color:#6b7280}
-  .os-pg-flow{display:flex;align-items:center;gap:12px;padding:9px 10px}
-  .os-pg-flow-copy{display:flex;flex:1;min-width:0;flex-direction:column;gap:2px}.os-pg-flow-copy strong{font-size:12.5px;color:var(--ink)}.os-pg-flow-copy small{font-size:10.5px;color:var(--ink-muted);line-height:1.35}
-  .os-pg-switch{position:relative;width:36px;height:20px;padding:0;border:0;border-radius:999px;background:#c8cdd5;cursor:pointer;transition:background .15s;flex:none}
-  .os-pg-switch span{position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25);transition:transform .15s}.os-pg-switch.on{background:var(--brand)}.os-pg-switch.on span{transform:translateX(16px)}
   .os-pg-tplinfo{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
   .os-pg-tplinfo .os-pg-name{flex:none}
   .os-pg-sub{font-size:12px;color:var(--ink-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -4047,10 +4244,24 @@
   .os-builder.os-full-preview .os-left,.os-builder.os-full-preview .os-right{display:none}
   .os-builder.os-full-preview .os-canvas-scroll{padding:12px}
   .os-builder.os-full-preview .os-frame.desktop{max-width:none;box-shadow:none;border-radius:0}
-  .os-builder.os-full-preview .os-frame.mobile{max-width:390px}
+  .os-builder.os-full-preview .os-frame.mobile{max-width:440px}
   .os-builder.os-full-preview .os-sec{cursor:default;outline-color:transparent!important}
   .os-builder.os-full-preview .os-sec-tag{display:none}
   .os-builder.os-full-preview .os-block-sel{outline:none}
+  .os-builder.os-buyer-embed{background:#fff;width:100%;max-width:100%;overflow:hidden}
+  .os-builder.os-buyer-embed .os-top,.os-builder.os-buyer-embed .os-chrome,.os-builder.os-buyer-embed .os-canvas-bar,.os-builder.os-buyer-embed .os-scope-hint{display:none!important}
+  .os-builder.os-buyer-embed .os-body{grid-template-columns:1fr;width:100%;max-width:100%;overflow:hidden}
+  .os-builder.os-buyer-embed .os-center{width:100%;max-width:100%;overflow:hidden}
+  .os-builder.os-buyer-embed .os-canvas-scroll{padding:0;background:#fff;width:100%;max-width:100%;overflow-x:hidden;overflow-y:auto}
+  .os-builder.os-buyer-embed .os-frame.desktop,.os-builder.os-buyer-embed .os-frame.mobile{max-width:100%!important;width:100%!important;box-shadow:none;border-radius:0;border:0;margin:0}
+  .os-builder.os-buyer-embed .os-sec{cursor:default;outline:none!important}
+  .os-builder.os-buyer-embed .os-sec-tag,.os-builder.os-buyer-embed .os-block-sel{display:none!important}
+  html.bc-buyer-embed,html.bc-buyer-embed body{width:100%;max-width:100%;overflow-x:hidden;background:#fff;margin:0}
+  html.bc-buyer-embed .app-sidebar,
+  html.bc-buyer-embed .app-header,
+  html.bc-buyer-embed .sidebar-toggle,
+  html.bc-buyer-embed .app-body{display:none!important}
+  html.bc-buyer-embed #os-builder{display:flex!important;width:100%;max-width:100%}
 
   /* left tree */
   .os-left{border-right:1px solid var(--hair);display:flex;flex-direction:column;min-height:0;background:#fff;color:#111827;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;letter-spacing:0}
@@ -4118,7 +4329,7 @@
   .os-canvas-bar kbd{padding:1px 5px;border:1px solid var(--ctl);border-bottom-width:2px;border-radius:4px;background:#fff;color:var(--ink-muted);font:10px ui-monospace,monospace}
   .os-canvas-scroll{flex:1;overflow:auto;padding:20px;display:flex;justify-content:center;align-items:flex-start}
   .os-frame{width:100%;max-width:1080px;background:#fff;box-shadow:0 1px 6px rgba(0,0,0,.08);border-radius:4px;overflow:hidden;transition:max-width .2s}
-  .os-frame.mobile{max-width:390px}
+  .os-frame.mobile{max-width:440px}
   .os-sec{position:relative;outline:2px solid transparent;outline-offset:-2px;cursor:pointer;transition:outline-color .12s}
   .os-sec:hover{outline-color:#b9d2ff}.os-sec.active{outline-color:var(--brand)}
   .os-sec-tag{position:absolute;top:0;left:0;z-index:4;background:var(--brand);color:#fff;font-size:10px;font-weight:600;padding:2px 7px;border-bottom-right-radius:6px;opacity:0;pointer-events:none;transition:opacity .12s;letter-spacing:.02em}
@@ -4288,6 +4499,9 @@
   .os-op-empty,.os-map-empty{padding:10px;border:1px dashed var(--ctl);border-radius:8px;color:var(--ink-muted);font-size:11.5px;line-height:1.4}
   .os-op-select,.os-map-action{align-self:flex-start;height:32px;padding:0 12px;border:1px solid var(--ctl);border-radius:7px;background:#fff;color:var(--ink);font-family:inherit;font-size:12px;font-weight:600;cursor:pointer}
   .os-op-select:hover,.os-map-action:hover{border-color:var(--brand);color:var(--brand)}
+  .os-op-select-plus{display:inline-flex;align-items:center;gap:6px;border-color:#2563eb;color:#2563eb;background:#fff}
+  .os-op-select-plus:hover{border-color:#1d4ed8;color:#1d4ed8;background:#eff6ff}
+  .os-op-select-plus svg{width:14px;height:14px;flex:none}
   .os-map-card{display:flex;flex-direction:column;gap:7px;padding:10px;border:1px solid var(--hair);border-radius:9px;background:#fff}
   .os-map-head{display:flex;align-items:center;gap:7px;padding-bottom:7px;border-bottom:1px solid var(--hair);cursor:grab}
   .os-map-head strong{flex:1;font-size:12.5px}.os-map-head button{border:0;background:none;color:#b3261e;font-family:inherit;font-size:11px;cursor:pointer}
