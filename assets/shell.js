@@ -434,14 +434,18 @@
       if ((id === 'customers' || id === 'abandoned-checkouts') && !window.DATA_ORDERS) return loadScript('orders/js/data.js?v=20261016-ac-detail');
     });
     var moduleV = id === 'settings' ? '20261127-trybe-copy7'
-      : id === 'online-store' ? '20261130-countdown20'
-      : id === 'bestcheckout' ? '20261016-edit-tab'
+      : id === 'online-store' ? '20261201-m1-f'
+      : id === 'bestcheckout' ? '20261201-m1-f'
       : id === 'bundles' ? '20261013-pdp1'
       : id === 'orders' ? '20261016-ac-detail'
       : id === 'abandoned-checkouts' ? '20261022-ac-sent-pair' : V;
     chain = chain.then(function () {
       if (id === 'online-store' && !window.POST_PURCHASE_ORDER_MOCK)
         return loadScript('assets/post-purchase-order-mock.js?v=' + moduleV);
+    });
+    chain = chain.then(function () {
+      if ((id === 'online-store' || id === 'bestcheckout') && !window.BC_OFFER_LIBRARY)
+        return loadScript('online-store/js/offer-library.js?v=' + moduleV);
     });
     chain = chain.then(function () {
       if (id === 'bundles' && !window.DATA_SETTINGS)
