@@ -101,6 +101,71 @@
     };
   }
 
+  /** Static content helper for offer seeds (reuse — no new section kind). */
+  function staticSec(prefix, suffix, settings) {
+    settings = settings || {};
+    return {
+      id: prefix + '-' + suffix,
+      kind: 'checkout-static-content',
+      zone: settings.zone || 'progress',
+      settings: {
+        content_style: settings.content_style || 'plain',
+        icon: settings.icon != null ? settings.icon : 'none',
+        text_alignment: settings.text_alignment || 'center',
+        background_color: settings.background_color != null ? settings.background_color : 'transparent',
+        border_color: settings.border_color != null ? settings.border_color : 'transparent',
+        border_radius: settings.border_radius != null ? settings.border_radius : 8,
+        text_color: settings.text_color || '#1F1F1F',
+        heading: settings.heading || '',
+        content: settings.content || '',
+        link_text: settings.link_text || '',
+        link_url: settings.link_url || '',
+        custom_css: settings.custom_css || '',
+      },
+    };
+  }
+
+  var SEED_IMG = {
+    hero: 'https://images.unsplash.com/photo-1539109136881-3be0616acf4b?auto=format&fit=crop&w=1100&q=80',
+    side: 'https://images.unsplash.com/photo-1556905055-8f358a7a47b2?auto=format&fit=crop&w=900&q=80',
+    product: 'https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?auto=format&fit=crop&w=800&q=80',
+  };
+
+  /** Media with text helper — Upsell/Downsell mid-copy (Left/Right + richtext/mark). */
+  function mediaText(prefix, suffix, block, section) {
+    block = block || {};
+    section = section || {};
+    return {
+      id: prefix + '-' + suffix,
+      kind: 'media-with-text',
+      zone: section.zone || 'progress',
+      settings: {
+        show_block_numbers: false,
+        spacing: section.spacing || 'small',
+        section_heading: section.section_heading || '',
+        section_subheading: section.section_subheading || '',
+        full_width: !!section.full_width,
+        background: section.background || 'transparent',
+      },
+      blocks: [{
+        id: prefix + '-' + suffix + '-img',
+        kind: 'image',
+        hidden: false,
+        settings: {
+          image: block.image || SEED_IMG.side,
+          image_width: block.image_width != null ? block.image_width : 40,
+          image_position: block.image_position || 'left',
+          subheading: block.subheading || '',
+          heading: block.heading || '',
+          content: block.content || '',
+          button_text: block.button_text || '',
+          button_url: block.button_url || '',
+          button_style: block.button_style || 'primary',
+        },
+      }],
+    };
+  }
+
   function product(prefix, downsell, opts) {
     opts = opts || {};
     // Phase-1 templates share the same product intent → Best sellers from the shop
@@ -206,7 +271,7 @@
     ];
   }
 
-  /** VSL One — M1 T4 progress/header only; video content stays for M2. */
+  /** VSL One — M2 close: pink back-button notice + headline + Offer video + VIP/product. */
   function buildVslOne(prefix, downsell) {
     return [
       header(prefix, { hidden: true, show_confirmation_block: false, logo_alignment: 'center' }),
@@ -223,11 +288,29 @@
         text_color: '#2563EB',
         background_color: '#FFFFFF',
       }),
-      intro(prefix, downsell, {
-        heading: downsell ? 'One more look' : 'Your Product',
+      staticSec(prefix, 'back-notice', {
+        content_style: 'notice',
+        icon: 'warning',
+        text_alignment: 'center',
+        background_color: '#FEE2E2',
+        border_color: '#FECACA',
+        text_color: '#991B1B',
+        border_radius: 8,
+        heading: '',
         content: downsell
-          ? '<p>Watch this, then grab the smaller offer.</p>'
-          : '<p>No problem...</p>',
+          ? '<p>Do not hit your back button — finish this last offer first.</p>'
+          : '<p>Do not hit your back button as you might accidentally place a double order.</p>',
+      }),
+      staticSec(prefix, 'vsl-headline', {
+        content_style: 'plain',
+        icon: 'none',
+        text_alignment: 'center',
+        text_color: '#111827',
+        heading: '',
+        content: downsell
+          ? '<p style="font-size:28px;line-height:1.25;font-weight:700;margin:0">One More Thing You Will <mark style="background:transparent;color:#E11D48;padding:0">Love</mark> About This Offer <span style="font-weight:600">(Watch the Video)</span></p>'
+          : '<p style="font-size:28px;line-height:1.25;font-weight:700;margin:0">There Is One Thing You Are Going to <mark style="background:transparent;color:#E11D48;padding:0">Love</mark> About Your New Purchase <span style="font-weight:600">(Watch the Video)</span></p>',
+        custom_css: '.cksc-plain .cksc-text{font-size:inherit;line-height:inherit;opacity:1}',
       }),
       {
         id: prefix + '-video',
@@ -235,16 +318,29 @@
         zone: 'progress',
         settings: {
           video_url: 'https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4',
-          poster_image: '',
+          poster_image: SEED_IMG.hero,
           aspect_ratio: '16:9',
           autoplay: false,
           border_radius: 12,
           background_color: '#111827',
         },
       },
+      staticSec(prefix, 'vip-label', {
+        content_style: 'notice',
+        icon: 'none',
+        text_alignment: 'center',
+        background_color: '#EFF6FF',
+        border_color: '#93C5FD',
+        text_color: '#1E3A8A',
+        border_radius: 10,
+        heading: downsell ? 'VIP LAST-CHANCE CHECK' : 'VIP PRODUCT VERIFICATION',
+        content: downsell
+          ? '<p>Confirm this smaller add-on before your order is finalized.</p>'
+          : '<p>Verify the exclusive add-on below before continuing to final confirmation.</p>',
+      }),
       product(prefix, downsell, {
         card_layout: 'stacked',
-        offer_pitch: 'Add this exclusive upgrade to your order',
+        offer_pitch: downsell ? 'Add this smaller upgrade while it is still available' : 'Add this exclusive upgrade to your order',
         offer_limit: '(limited time only!)',
         trust_line: 'ONE TIME FEE - NO SUBSCRIPTION - FREE SHIPPING',
       }),
