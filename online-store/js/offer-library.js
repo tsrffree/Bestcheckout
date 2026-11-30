@@ -306,6 +306,20 @@
           ? '<p>Do not hit your back button — finish this last offer first.</p>'
           : '<p>Do not hit your back button as you might accidentally place a double order.</p>',
       }),
+      staticSec(prefix, 'option-pill', {
+        content_style: 'notice',
+        icon: 'none',
+        text_alignment: 'center',
+        background_color: '#F3F4F6',
+        border_color: '#E5E7EB',
+        text_color: '#4B5563',
+        border_radius: 999,
+        heading: '',
+        content: downsell
+          ? '<p style="font-weight:600;margin:0;font-size:12px">Option 3 of 3 to Customize Your Order</p>'
+          : '<p style="font-weight:600;margin:0;font-size:12px">Option 2 of 3 to Customize Your Order</p>',
+        custom_css: '.cksc-box{justify-content:center;padding:6px 14px;display:inline-flex}.cksc{text-align:center}.cksc-text{opacity:1}',
+      }),
       staticSec(prefix, 'vsl-headline', {
         content_style: 'plain',
         icon: 'none',

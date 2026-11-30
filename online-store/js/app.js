@@ -1771,7 +1771,16 @@
     }
     if (sel.kind === 'section') {
       const s = pageSections().find((x) => x.id === sel.sectionId);
-      if (!s) return emptyRight('Section not found.');
+      if (!s) {
+        // Stale selection after template reload / empty id — recover instead of dead panel.
+        if (!sel.sectionId) return emptyRight('Select a section or block to edit.');
+        const fallback = pageSections()[0];
+        if (fallback) {
+          ED.selection = { kind: 'section', sectionId: fallback.id };
+          return rightInner();
+        }
+        return emptyRight('Select a section or block to edit.');
+      }
       const def = SECTIONS[s.kind];
       const rm = canRemoveSection(s)
         ? '<button class="os-remove" data-remove-sec="' + s.id + '">' + I.trash + ' Remove section</button>' : '';
@@ -2577,7 +2586,9 @@
     arr.splice(i, 1);
     if (ED.selection.kind === 'section' && ED.selection.sectionId === id) {
       const next = arr[0];
-      ED.selection = next ? { kind: 'section', sectionId: next.id } : (isOfferPage() ? { kind: 'section', sectionId: '' } : { kind: 'header' });
+      // Never leave sectionId '' — right panel would show "Section not found."
+      ED.selection = next ? { kind: 'section', sectionId: next.id }
+        : (isOfferPage() ? { kind: 'none' } : { kind: 'header' });
     }
     markDirty(); refreshTree(); refreshRight(); refreshCanvas(); toast('Section removed');
   }
