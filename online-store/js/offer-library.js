@@ -353,7 +353,7 @@
     ];
   }
 
-  /** TSL One — M4 close: left-image mid-copy with mark + side Offer. */
+  /** TSL One — M4 close: back notice + hero copy/mark + Media with text + checklist + Offer. */
   function buildTslOne(prefix, downsell) {
     return [
       header(prefix, { hidden: true, show_confirmation_block: false, logo_alignment: 'center' }),
@@ -369,30 +369,71 @@
         text_color: '#FFFFFF',
         background_color: '#FFFFFF',
       }),
+      staticSec(prefix, 'back-notice', {
+        content_style: 'plain',
+        icon: 'none',
+        text_alignment: 'center',
+        text_color: '#111827',
+        heading: '',
+        content: '<p style="font-weight:700;margin:0">Do not hit your back button as you might accidentally place a double order.</p>',
+        custom_css: '.cksc-plain .cksc-text{font-size:14px;line-height:1.4;opacity:1}',
+      }),
+      mediaText(prefix, 'hero', {
+        image: SEED_IMG.hero,
+        image_width: 55,
+        image_position: 'left',
+        heading: '',
+        content: '',
+        button_text: '',
+      }, { spacing: 'none' }),
+      staticSec(prefix, 'hero-copy', {
+        content_style: 'plain',
+        icon: 'none',
+        text_alignment: 'center',
+        text_color: '#111827',
+        heading: downsell ? 'One Last Add-On Before You Go' : 'The Collection Snowboard: Oxygen',
+        content: downsell
+          ? '<p>Customers who take this smaller add-on still report <mark style="background:#FFE566;padding:0 2px">noticeably better results</mark>.</p>'
+          : '<p>This exclusive one-time upgrade is for customers who want <mark style="background:#FFE566;padding:0 2px">noticeably better results</mark> with their new purchase.</p>',
+        custom_css: '.cksc-plain .cksc-head{font-size:28px;font-weight:700;text-align:center}.cksc-plain .cksc-text{font-size:15px;line-height:1.55;opacity:1;text-align:center}',
+      }),
       mediaText(prefix, 'mid-copy', {
         image: SEED_IMG.product,
         image_width: 38,
         image_position: 'left',
-        heading: '',
-        content: downsell
-          ? '<p>Customers who take this smaller add-on still report <mark style="background:#FFE566;padding:0 2px">noticeably better results</mark>.</p><p>Pair it with your order for <mark style="background:#FFE566;padding:0 2px">premium quality and lasting results</mark>.</p>'
-          : '<p>Customers who add <strong>this upgrade</strong> report <mark style="background:#FFE566;padding:0 2px">noticeably better results</mark>.</p><p>Pair it with your order for <mark style="background:#FFE566;padding:0 2px">premium quality and lasting results</mark>.</p>',
+        heading: downsell ? 'Why this smaller upgrade' : 'The Collection Snowboard: Oxygen',
+        content: '<p>Pair it with your order for <mark style="background:#FFE566;padding:0 2px">premium quality and lasting results</mark>.</p>',
         button_text: '',
       }),
-      staticSec(prefix, 'quality', {
+      staticSec(prefix, 'checklist', {
         content_style: 'plain',
         icon: 'none',
         text_alignment: 'left',
         text_color: '#111827',
-        heading: 'Quality Materials & Ingredients',
-        content: '<p>Built for everyday performance — the details that make this add-on worth locking in before checkout ends.</p>',
+        heading: '',
+        content: '<p>✓ <strong>Premium Quality</strong> Materials &amp; Ingredients<br>✓ <strong>Fast Results</strong> Noticeable Improvement<br>✓ <strong>Satisfaction</strong> Guaranteed or Money Back<br>✓ <strong>Free Shipping</strong> Included With Your Order<br>✓ <strong>Limited Time</strong> Special Offer Price<br>✓ <strong>Recommended</strong> By Our Customers</p>',
+        custom_css: '.cksc-plain .cksc-text{font-size:15px;line-height:1.7;opacity:1}',
+      }),
+      staticSec(prefix, 'cta-hint', {
+        content_style: 'plain',
+        icon: 'none',
+        text_alignment: 'center',
+        text_color: '#DC2626',
+        heading: '',
+        content: '<p style="font-weight:700;margin:0">Click the “Yes, Upgrade My Order” button below</p>',
+        custom_css: '.cksc-plain .cksc-text{font-size:15px;opacity:1}',
       }),
       product(prefix, downsell, {
-        card_layout: 'side',
-        image_size: 48,
+        card_layout: 'stacked',
+        image_size: 100,
+        show_variant: false,
+        show_quantity: false,
         offer_pitch: '',
         offer_limit: '',
-        trust_line: 'Trusted by 10,000+ customers',
+        trust_line: '90 DAY MONEY BACK GUARANTEE',
+        accept_text: 'YES! UPGRADE MY ORDER!',
+        decline_text: 'No thank you… I\'m declining this offer. I fully understand this may be my only chance at securing this offer at this price.',
+        extra: { show_payment_note: false },
       }),
       policyLinks(prefix),
     ];
