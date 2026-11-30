@@ -930,7 +930,7 @@
       const lockTitle = fixed ? 'Pinned to page bottom' : (pinnedTop ? 'Top area only \u2014 can\u2019t be moved' : 'Bottom area only \u2014 can\u2019t be moved');
       let h2 = '<div class="os-row sec' + (active ? ' active' : '') + (s.hidden ? ' hid' : '') + '"' + (pinned ? '' : ' draggable="true"') + ' data-sel-sec="' + s.id + '">' +
         treeLead(treeCaret(hasBlocks, open, s.id), ICON(def ? def.icon : 'layers'), !pinned) +
-        '<span class="os-tr-name">' + esc(sectionLabel(s)) + '</span>' +
+        '<span class="os-tr-name">' + esc(sectionLabel(s)) + alignBadge(s.kind) + '</span>' +
         rowActions(s.hidden, true) + (pinned ? '<span class="os-tr-lock" title="' + lockTitle + '">' + I.lock + '</span>' : '') + '</div>';
       if (hasBlocks && open) {
         // Some sections (e.g. Footer) render blocks grouped by kind into fixed regions rather than
@@ -956,7 +956,7 @@
     const hideable = s.kind === 'checkout-policy-links';
     let html = '<div class="os-row sec locked' + (active ? ' active' : '') + (s.hidden ? ' hid' : '') + '" data-sel-sec="' + s.id + '">' +
       treeLead(treeCaret(hasBlocks, open, s.id), ICON(def ? def.icon : 'layers')) +
-      '<span class="os-tr-name">' + esc(sectionLabel(s)) + '</span>' +
+      '<span class="os-tr-name">' + esc(sectionLabel(s)) + alignBadge(s.kind) + '</span>' +
       (hideable ? rowActions(s.hidden, false) : '') +
       '<span class="os-tr-lock" title="Required component">' + I.lock + '</span></div>';
     if (hasBlocks && open) {
@@ -1065,6 +1065,21 @@
     if (def.blocks.kinds) return 'Add block';
     const max = def.blocks.max || 99; if ((s.blocks || []).length >= max) return null;
     return 'Add ' + ((def.blocks.name || 'block').toLowerCase());
+  }
+  function alignTag(kind) {
+    let tag = (SECTIONS[kind] && SECTIONS[kind].align) || '';
+    [D.CHECKOUT_CATALOG, D.OFFER_CATALOG, D.THANKYOU_CATALOG].forEach((cat) => {
+      (cat || []).forEach((g) => (g.entries || []).forEach((e) => { if (e.kind === kind && e.align) tag = e.align; }));
+    });
+    return tag;
+  }
+  function alignBadge(kind) {
+    const tag = alignTag(kind);
+    return tag ? '<span class="os-align-tag os-align-' + tag + '">' + tag + '</span>' : '';
+  }
+  function fieldAlignBadge(f) {
+    const tag = f && (f.align === 'update' || f.align === 'new') ? f.align : '';
+    return tag ? '<span class="os-align-tag os-align-' + tag + '">' + tag + '</span>' : '';
   }
   function sectionLabel(s) {
     const def = SECTIONS[s.kind];
@@ -1665,16 +1680,16 @@
   // field per surface/page — e.g. the Header's Cart config is hidden on the Thank you page.
   function visible(f, values, ctx) { return !f.visibleWhen || !!f.visibleWhen(values, ctx); }
   function fieldHtml(f, values, ctx) {
-    if (f.sub) return visible(f, values, ctx) ? '<div class="os-sub">' + esc(f.sub) + '</div>' : '';
+    if (f.sub) return visible(f, values, ctx) ? '<div class="os-sub">' + esc(f.sub) + fieldAlignBadge(f) + '</div>' : '';
     if (f.info && !f.key) return visible(f, values, ctx) ? '<div class="os-info">' + esc(f.info) + '</div>' : '';
     if (!visible(f, values, ctx)) return '';
     if (!f.key && typeof f.render === 'function') return f.render(values, ctx);
     const val = values[f.key];
     const hint = f.info ? '<div class="os-fhint">' + esc(f.info) + '</div>' : '';
     if (f.control === 'toggle') {
-      return '<div class="os-fld os-fld-row"><label class="os-flabel">' + esc(f.label) + req(f) + '</label>' + control(f, val, values, ctx) + '</div>' + hint;
+      return '<div class="os-fld os-fld-row"><label class="os-flabel">' + esc(f.label) + req(f) + fieldAlignBadge(f) + '</label>' + control(f, val, values, ctx) + '</div>' + hint;
     }
-    return '<div class="os-fld"><label class="os-flabel">' + esc(f.label) + req(f) + '</label>' + control(f, val, values, ctx) + hint + '</div>';
+    return '<div class="os-fld"><label class="os-flabel">' + esc(f.label) + req(f) + fieldAlignBadge(f) + '</label>' + control(f, val, values, ctx) + hint + '</div>';
   }
   function req(f) { return f.required ? '<span class="os-req">*</span>' : ''; }
   function fmtRange(f, v) { v = (v == null ? f.default : v); return v + (f.unit || ''); }
@@ -1705,8 +1720,11 @@
           '<label class="os-range-num"><input type="number" class="os-range-num-in" min="' + (f.min != null ? f.min : '') + '" max="' + (f.max != null ? f.max : '') + '" step="' + (f.step || 1) + '" value="' + cur + '">' +
           (f.unit ? '<span>' + esc(f.unit) + '</span>' : '') + '</label></div>';
       }
-      case 'number':
-        return '<input type="number" class="os-input" ' + dk + ' value="' + esc(val) + '"' + (f.min != null ? ' min="' + f.min + '"' : '') + (f.max != null ? ' max="' + f.max + '"' : '') + (f.step ? ' step="' + f.step + '"' : '') + '>';
+      case 'number': {
+        const unit = typeof f.unit === 'function' ? (f.unit(values, ctx) || '') : (f.unit || '');
+        const inp = '<input type="number" class="os-input" ' + dk + ' value="' + esc(val) + '"' + (f.min != null ? ' min="' + f.min + '"' : '') + (f.max != null ? ' max="' + f.max + '"' : '') + (f.step ? ' step="' + f.step + '"' : '') + '>';
+        return unit ? '<div class="os-num-unit">' + inp + '<span class="os-num-unit-s">' + esc(unit) + '</span></div>' : inp;
+      }
       case 'numberInherit': {
         const auto = val == null;
         return '<div class="os-ninh" ' + dk + '>' +
@@ -2464,7 +2482,7 @@
           const badge = st === 'added' ? ' <span class="os-soon">Added</span>' : (st === 'soon' ? ' <span class="os-soon">Soon</span>' : '');
           html += '<div class="os-addrow' + (dis ? ' soon' : '') + '" data-add-kind="' + esc(e.kind) + '" data-name="' + esc(e.name) + '" data-desc="' + esc(e.desc) + '" data-status="' + st + '">' +
             '<div class="os-add-ico">' + ICON(SECTIONS[e.kind] ? SECTIONS[e.kind].icon : 'layers') + '</div>' +
-            '<div style="min-width:0"><div class="os-add-name">' + esc(e.name) + badge + '</div>' +
+            '<div style="min-width:0"><div class="os-add-name">' + esc(e.name) + alignBadge(e.kind) + badge + '</div>' +
             '<div class="os-add-desc">' + esc(e.desc) + '</div></div></div>';
         });
       });
@@ -4065,7 +4083,18 @@
   .os-sub{font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;font-size:11px;font-weight:700;letter-spacing:0;line-height:1.3;text-transform:uppercase;color:#9ca3af;margin:16px 0 8px;padding:0;border:0}
   .os-right-scroll > .os-sub:first-child{margin-top:0}
   .os-info{font-size:12px;color:#8a93a1;line-height:1.55;background:var(--panel);border-radius:8px;padding:9px 11px;margin-bottom:10px}
+  .os-align-tag{display:inline-flex;align-items:center;justify-content:center;flex:none;height:16px;padding:0 7px;border-radius:999px;background:#22c55e;color:#fff;font-size:10px;font-weight:700;letter-spacing:.02em;line-height:1;margin-left:6px;vertical-align:middle}
+  .os-align-tag.os-align-new{background:#22c55e}
+  .os-align-tag.os-align-update{background:#2563eb}
+  .os-flabel .os-align-tag,.os-sub .os-align-tag{margin-left:8px}
   .os-input{width:100%;height:34px;padding:0 10px;border:1px solid var(--ctl);border-radius:8px;font-size:12px;color:var(--ink);background:#fff;font-family:inherit}
+  .os-num-unit{display:flex;align-items:center;width:100%;height:34px;overflow:hidden;border:1px solid var(--ctl);border-radius:8px;background:#fff;padding:0 10px;box-sizing:border-box}
+  .os-num-unit:focus-within{border-color:var(--brand)}
+  .os-num-unit .os-input{flex:1;min-width:0;height:32px;border:0;border-radius:0;padding:0;background:transparent;box-shadow:none}
+  .os-num-unit .os-input:focus{outline:none;border:0;box-shadow:none}
+  .os-num-unit .os-input::-webkit-outer-spin-button,.os-num-unit .os-input::-webkit-inner-spin-button{margin:0;-webkit-appearance:none}
+  .os-num-unit .os-input{-moz-appearance:textfield;appearance:textfield}
+  .os-num-unit-s{flex:none;padding-left:8px;font-size:12px;line-height:1;color:#9ca3af;white-space:nowrap}
   .os-input:focus{outline:none;border-color:var(--brand)}
   .os-ta{height:auto;min-height:72px;padding:8px 10px;line-height:1.5;resize:vertical}.os-ta.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-size:13px}
   .os-select{width:100%;height:34px;padding:0 8px;border:1px solid var(--ctl);border-radius:8px;font-size:12px;color:var(--ink);background:#fff;font-family:inherit;cursor:pointer}

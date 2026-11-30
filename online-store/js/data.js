@@ -488,7 +488,7 @@
   // but most are Section + Block components with their own block lists.
   const CHECKOUT_CONTENT = [
     { kind: 'announcement-bar', name: 'Announcement Bar', desc: 'Top promo / free-shipping bar (reused from Online Store)' },
-    { kind: 'checkout-countdown', name: 'Countdown', desc: 'Static urgency / reservation timer' },
+    { kind: 'checkout-countdown', name: 'Countdown', desc: 'Static urgency / reservation timer', align: 'update' },
     { kind: 'checkout-payment-icons', name: 'Payment Icons', desc: 'Accepted-payment brand badges' },
     { kind: 'checkout-trust-badges', name: 'Trust badges', desc: 'Guarantee / security / shipping badges' },
     { kind: 'checkout-trustpilot', name: 'Trustpilot Review', desc: 'Trustpilot-style rating & reviews (static)' },
@@ -661,7 +661,7 @@
     ] },
     { label: 'Promotion & urgency', entries: [
       { kind: 'announcement-bar', name: 'Announcement Bar', desc: 'Top promo / free-shipping bar' },
-      { kind: 'checkout-countdown', name: 'Countdown', desc: 'Static urgency / reservation timer' },
+      { kind: 'checkout-countdown', name: 'Countdown', desc: 'Static urgency / reservation timer', align: 'update' },
     ] },
     { label: 'Content & structure', entries: [
       { kind: 'checkout-static-content', name: 'Static content', desc: 'Notice / rich-text content block' },
