@@ -348,7 +348,7 @@
     ];
   }
 
-  /** TSL One — M1 T3 头部通过（长文仍 M4）. */
+  /** TSL One — M4 close: left-image mid-copy with mark + side Offer. */
   function buildTslOne(prefix, downsell) {
     return [
       header(prefix, { hidden: true, show_confirmation_block: false, logo_alignment: 'center' }),
@@ -364,13 +364,27 @@
         text_color: '#FFFFFF',
         background_color: '#FFFFFF',
       }),
-      intro(prefix, downsell, {
-        heading: 'Customers love this add-on',
-        content: '<p>Social proof / testimonial layout seeds in a later phase. This page uses the standard offer stack.</p>',
+      mediaText(prefix, 'mid-copy', {
+        image: SEED_IMG.product,
+        image_width: 38,
+        image_position: 'left',
+        heading: '',
+        content: downsell
+          ? '<p>Customers who take this smaller add-on still report <mark style="background:#FFE566;padding:0 2px">noticeably better results</mark>.</p><p>Pair it with your order for <mark style="background:#FFE566;padding:0 2px">premium quality and lasting results</mark>.</p>'
+          : '<p>Customers who add <strong>this upgrade</strong> report <mark style="background:#FFE566;padding:0 2px">noticeably better results</mark>.</p><p>Pair it with your order for <mark style="background:#FFE566;padding:0 2px">premium quality and lasting results</mark>.</p>',
+        button_text: '',
+      }),
+      staticSec(prefix, 'quality', {
+        content_style: 'plain',
+        icon: 'none',
+        text_alignment: 'left',
+        text_color: '#111827',
+        heading: 'Quality Materials & Ingredients',
+        content: '<p>Built for everyday performance — the details that make this add-on worth locking in before checkout ends.</p>',
       }),
       product(prefix, downsell, {
         card_layout: 'side',
-        image_size: 100,
+        image_size: 48,
         offer_pitch: '',
         offer_limit: '',
         trust_line: 'Trusted by 10,000+ customers',
@@ -379,7 +393,7 @@
     ];
   }
 
-  /** TSL Two — M1 T6 扁条 + 深蓝底；去确认块；长文仍 M4. */
+  /** TSL Two — M4 close: WAIT pill + red-accent headline + hero + copy + Offer. */
   function buildTslTwo(prefix, downsell) {
     return [
       header(prefix, { hidden: true, show_confirmation_block: false, logo_alignment: 'center' }),
@@ -395,9 +409,46 @@
         text_color: '#FFFFFF',
         background_color: '#0B1B33',
       }),
-      intro(prefix, downsell, {
-        heading: 'Don’t miss this upgrade',
-        content: '<p>TSL Two layout seed — richer testimonial grid arrives later.</p>',
+      staticSec(prefix, 'wait-pill', {
+        content_style: 'notice',
+        icon: 'none',
+        text_alignment: 'center',
+        background_color: '#DBEAFE',
+        border_color: '#93C5FD',
+        text_color: '#1E3A8A',
+        border_radius: 24,
+        heading: '',
+        content: '<p style="font-weight:700;margin:0">WAIT! You\'re Not Done Yet...</p>',
+        custom_css: '.cksc-box{justify-content:center;padding:8px 16px}.cksc-text{opacity:1}',
+      }),
+      staticSec(prefix, 'almost', {
+        content_style: 'plain',
+        icon: 'none',
+        text_alignment: 'center',
+        text_color: '#111827',
+        heading: '',
+        content: downsell
+          ? '<p style="font-size:26px;line-height:1.25;font-weight:700;margin:0">Your Order Is Almost Complete — <mark style="background:transparent;color:#DC2626;padding:0">Don\'t Miss This</mark> ⚠️</p>'
+          : '<p style="font-size:26px;line-height:1.25;font-weight:700;margin:0">Your Order Is Almost Complete — <mark style="background:transparent;color:#DC2626;padding:0">Don\'t Miss This</mark> ⚠️</p>',
+        custom_css: '.cksc-plain .cksc-text{font-size:inherit;line-height:inherit;opacity:1}',
+      }),
+      mediaText(prefix, 'hero', {
+        image: SEED_IMG.hero,
+        image_width: 58,
+        image_position: 'left',
+        heading: '',
+        content: '',
+        button_text: '',
+      }, { spacing: 'none' }),
+      staticSec(prefix, 'congrats', {
+        content_style: 'plain',
+        icon: 'none',
+        text_alignment: 'left',
+        text_color: '#111827',
+        heading: 'Congratulations on your purchase! 🎉',
+        content: downsell
+          ? '<p>You’re about to experience amazing results. Before we finish, there’s one smaller upgrade worth adding.</p>'
+          : '<p>You’re about to experience amazing results. But before we finish processing your order, there’s one upgrade customers swear by.</p>',
       }),
       product(prefix, downsell, {
         card_layout: 'stacked',
@@ -763,7 +814,7 @@
       previewType: 'upsell',
       accent: '#704fc2',
       layout: 'solo',
-      fidelity: 'seed',
+      fidelity: 'm4',
       cover: 'upsell-2',
       ord: 140,
       build: buildTslOne,
@@ -778,7 +829,7 @@
       previewType: 'upsell',
       accent: '#7b4bd0',
       layout: 'solo',
-      fidelity: 'seed',
+      fidelity: 'm4',
       cover: 'downsell-1',
       ord: 150,
       build: buildTslTwo,
@@ -793,7 +844,7 @@
       previewType: 'upsell',
       accent: '#B91C1C',
       layout: 'solo',
-      fidelity: 'seed',
+      fidelity: 'm3',
       cover: 'downsell-2',
       ord: 160,
       build: buildBoldWarning,
