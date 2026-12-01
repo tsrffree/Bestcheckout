@@ -478,7 +478,7 @@
         visibleWhen: (s) => !s.use_custom_image },
       { key: 'media_fit', label: 'Image fit', control: 'segmented', default: 'cover', align: 'new', options: [
         { value: 'cover', label: 'Cover' }, { value: 'contain', label: 'Contain' } ] },
-      { key: 'image_size', label: 'Max size', control: 'range', default: 100, min: 40, max: 100, step: 5, unit: '%', align: 'new' },
+      { key: 'image_size', label: 'Max size', control: 'range', default: 100, min: 20, max: 100, step: 5, unit: '%', align: 'new' },
       { sub: 'Variants' },
       { key: 'show_variant', label: 'Show variant picker', control: 'toggle', default: true, refreshPanel: true },
       { key: 'variant_preselect', label: 'Preselected variant', control: 'select', default: 'default', align: 'new', options: [
@@ -495,6 +495,8 @@
       { sub: 'Display' },
       { key: 'show_compare_price', label: 'Show compare-at price', control: 'toggle', default: true },
       { key: 'show_savings', label: 'Show savings', control: 'toggle', default: true },
+      { key: 'price_prefix', label: 'Price prefix', control: 'text', default: '', align: 'new',
+        info: 'Optional label before the offer price, e.g. ONLY.' },
       { key: 'show_rating', label: 'Show rating', control: 'toggle', default: true },
       { key: 'show_quantity', label: 'Show quantity', control: 'toggle', default: true, refreshPanel: true },
       { key: 'quantity_label', label: 'Quantity label', control: 'text', default: 'Quantity',
@@ -520,16 +522,33 @@
         visibleWhen: (s) => s.show_shipping !== false && s.shipping_mode === 'specific' },
       { key: 'shipping_line_name', label: 'Shipping line name', control: 'text', default: 'Shipping', align: 'update',
         visibleWhen: (s) => s.show_shipping !== false },
+      { key: 'show_subscription_option', label: 'Show subscription option', control: 'toggle', default: true, align: 'new', refreshPanel: true,
+        info: 'When off, hides One-time / Subscribe even if the product has a subscription plan.' },
       { key: 'alt_title_enabled', label: 'Display alternative product title', control: 'toggle', default: false, align: 'new', refreshPanel: true },
       { key: 'alt_title', label: 'Alternative product title', control: 'text', default: '', align: 'new',
         visibleWhen: (s) => !!s.alt_title_enabled },
       { sub: 'Offer copy', align: 'new' },
+      { key: 'cta_chrome', label: 'Offer chrome', control: 'segmented', default: 'full', align: 'new', refreshPanel: true, options: [
+        { value: 'full', label: 'Full card' },
+        { value: 'lite', label: 'CTA only' },
+      ], info: 'CTA only hides image, price, variants, quantity, shipping, and purchase options — keeps pitch, Yes/No, and trust line.' },
+      { key: 'show_offer_panel', label: 'Offer panel shell', control: 'toggle', default: false, align: 'new', refreshPanel: true,
+        info: 'Wraps pitch, product card, and Accept in one bordered panel (Tall-style). Decline stays below unless Include decline is on.' },
+      { key: 'panel_include_decline', label: 'Include decline in panel', control: 'toggle', default: false, align: 'new',
+        info: 'When the offer panel is on, place Decline under Accept inside the panel.',
+        visibleWhen: (s) => !!s.show_offer_panel },
       { key: 'offer_pitch', label: 'Offer pitch', control: 'textarea', default: '', align: 'new',
-        info: 'Headline / body above the product card. Plain text; line breaks kept.' },
+        info: 'Headline / body above the product card. Use {title} and {amount}; line breaks kept.' },
       { key: 'offer_limit', label: 'Urgency / limit line', control: 'text', default: '', align: 'new',
-        info: 'Shown under the pitch when set, e.g. “Limited to 1 per customer”.' },
+        info: 'Shown under the pitch when set, e.g. “Limited to 1 per customer”. Supports {title} and {amount}.' },
       { key: 'trust_line', label: 'Trust line', control: 'text', default: '', align: 'new',
-        info: 'Optional line under Decline, e.g. “100% Money-Back Guarantee”.' },
+        info: 'Optional reassurance near Yes/No, e.g. “100% Money-Back Guarantee”.' },
+      { key: 'trust_line_position', label: 'Trust line position', control: 'segmented', default: 'after_decline', align: 'new', options: [
+        { value: 'before_accept', label: 'Before Yes' },
+        { value: 'between_accept_decline', label: 'Between Yes & No' },
+        { value: 'after_decline', label: 'After No' },
+      ], info: 'Before Yes sits under the price. Between places it between Accept and Decline. After No keeps it under Decline.',
+        visibleWhen: (s) => !!String(s.trust_line || '').trim() },
       { sub: 'Actions' },
       { key: 'accept_text', label: 'Accept button text', control: 'text', default: 'Add to my order · {amount}',
         info: 'Use {amount} to insert the selected offer total.' },
@@ -549,11 +568,40 @@
         default: 'Uses the payment method from your completed checkout',
         visibleWhen: (s) => s.show_payment_note !== false },
       { sub: 'Style' },
+      { key: 'offer_type_scale', label: 'Offer type scale', control: 'segmented', default: 'default', align: 'new', refreshPanel: true, options: [
+        { value: 'default', label: 'Default' },
+        { value: 'stacked_promo', label: 'Stacked promo' },
+      ], info: 'Stacked promo is a centered price-emphasis type scale (pitch / Only / limit / title / compare / price / trust / decline). Mobile keeps full width; exact mobile sizes follow the mobile baseline later.' },
+      { key: 'image_style', label: 'Image style', control: 'segmented', default: 'default', align: 'new', options: [
+        { value: 'default', label: 'Default' },
+        { value: 'soft_shadow', label: 'Soft shadow' },
+      ], info: 'Soft shadow removes the gray media frame and adds a soft drop shadow.' },
       { key: 'card_background', label: 'Card color', control: 'color', default: '#FFFFFF', allowTransparent: true },
       { key: 'button_background', label: 'Button color', control: 'color', default: '', allowTransparent: true },
+      { key: 'button_size', label: 'Button size', control: 'segmented', default: 'default', align: 'new', options: [
+        { value: 'default', label: 'Default' },
+        { value: 'large', label: 'Large' },
+      ], info: 'Large = 52px tall, 16px label. Button stays full width of its container.' },
+      { key: 'button_radius', label: 'Button radius', control: 'range', default: -1, min: -1, max: 24, step: 1, unit: 'px', align: 'new',
+        info: '−1 = style default (current Accept button radius). Card radius / Panel radius do not control the button.' },
       { key: 'text_color', label: 'Text color', control: 'color', default: '', allowTransparent: true },
+      { key: 'price_color', label: 'Price color', control: 'color', default: '', allowTransparent: true, align: 'new',
+        info: 'Offer price and Only highlight. Empty keeps the current price color. Separate from Savings color.' },
       { key: 'savings_color', label: 'Savings color', control: 'color', default: '#121927', allowTransparent: true },
+      { key: 'decline_color', label: 'Decline color', control: 'color', default: '', allowTransparent: true, align: 'new',
+        info: 'Empty keeps the current Decline link color.' },
       { key: 'border_radius', label: 'Card radius', control: 'range', default: 12, min: 0, max: 24, unit: 'px' },
+      { key: 'panel_background', label: 'Panel background', control: 'color', default: '#ECFDF5', allowTransparent: true, align: 'new',
+        visibleWhen: (s) => !!s.show_offer_panel },
+      { key: 'panel_border_color', label: 'Panel border', control: 'color', default: '#A7F3D0', allowTransparent: true, align: 'new',
+        visibleWhen: (s) => !!s.show_offer_panel },
+      { key: 'panel_max_width', label: 'Panel max width', control: 'range', default: 420, min: 280, max: 720, step: 10, unit: 'px', align: 'new',
+        visibleWhen: (s) => !!s.show_offer_panel },
+      { key: 'panel_radius', label: 'Panel radius', control: 'range', default: 12, min: 0, max: 24, unit: 'px', align: 'new',
+        visibleWhen: (s) => !!s.show_offer_panel },
+      { key: 'panel_padding_x', label: 'Panel side padding', control: 'range', default: -1, min: -1, max: 48, step: 1, unit: 'px', align: 'new',
+        info: '−1 = style default. 0 = no side padding.',
+        visibleWhen: (s) => !!s.show_offer_panel },
       { sub: 'Advanced' },
       { key: 'custom_css', label: 'Custom CSS', control: 'custom_css', default: '' },
     ],
@@ -645,11 +693,16 @@
       }
       const bounds = qtyBounds(s);
       const mediaFit = s.media_fit === 'contain' ? 'contain' : 'cover';
-      const imageSize = Math.max(40, Math.min(100, +s.image_size || 100));
+      const imageSize = Math.max(20, Math.min(100, +s.image_size || 100));
       const acceptType = s.accept_button_type || 'primary';
       const declineType = s.decline_button_type || 'plain';
+      // Empty decline_color must not become CSS transparent (bgOrTransparent('') === 'transparent'
+      // wrote style="color:transparent" and --cko-decline-color:transparent → invisible decline).
+      const declineRaw = String(s.decline_color || '').trim();
+      const declineColor = (declineRaw && declineRaw !== 'transparent') ? declineRaw : '';
       const decline = '<button class="cko-decline cko-btn-' + esc(declineType) + '" type="button" data-offer-decline' +
         (s.require_second_click_decline ? ' data-second-click="1" data-confirm-text="' + esc(s.decline_confirm_text || 'Click again to decline') + '"' : '') +
+        (declineColor ? ' style="color:' + declineColor + '"' : '') +
         '>' + esc(s.decline_text || 'No thanks, continue') + '</button>';
       const cardHtml = products.map((product, index) => {
         const variants = Array.isArray(product.variants) ? product.variants : [];
@@ -747,8 +800,10 @@
               '</div>' +
             '</div>'
           : '<input type="hidden" data-offer-qty value="' + initialQty + '">';
-        const choices = (variant || qty) ? '<div class="cko-choices">' + variant + qty + '</div>' : '';
-        const plan = offerableSubscription(product, ctx);
+        const liteChrome = (s.cta_chrome || 'full') === 'lite';
+        const choices = (!liteChrome && (variant || qty)) ? '<div class="cko-choices">' + variant + qty + '</div>' : (liteChrome ? '<input type="hidden" data-offer-qty value="' + initialQty + '">' : '');
+        const allowSubscribe = s.show_subscription_option !== false;
+        const plan = (liteChrome || !allowSubscribe) ? null : offerableSubscription(product, ctx);
         const recurringUnit = plan ? planRecurringUnit(+shown.price || +product.price || 0, plan, cur) : 0;
         const purchase = plan
           ? '<div class="cko-purchase" data-offer-purchase-wrap>' +
@@ -764,7 +819,7 @@
               '</div>'
           : '';
         let shipping = '';
-        if (s.show_shipping !== false) {
+        if (!liteChrome && s.show_shipping !== false) {
           const line = s.shipping_line_name || 'Shipping';
           if ((s.shipping_mode || 'free') === 'specific') {
             const shipAmt = roundCurrency(Math.max(0, +s.shipping_amount || 0), cur);
@@ -817,30 +872,42 @@
             '<button type="button" class="cko-media-num' + (gi === 0 ? ' on' : '') + '" data-offer-media="' + gi + '">' + (gi + 1) + '</button>'
           ).join('') + '</div>';
         }
-        const media = '<div class="cko-media-wrap" style="width:' + imageSize + '%;max-width:100%">' +
+        const media = liteChrome ? '' : ('<div class="cko-media-wrap" style="width:' + imageSize + '%;max-width:100%;--cko-img-pct:' + imageSize + '%">' +
           '<div class="cko-media' + (hasRealMedia ? '' : ' is-skeleton') + '" role="img" aria-label="' +
           esc(product.title || 'Offer product') + '" style="aspect-ratio:' + ratio + '">' + mediaSlides + '</div>' +
-          mediaNav + '</div>';
+          mediaNav + '</div>');
         const titleText = (s.alt_title_enabled && s.alt_title) ? s.alt_title : (product.title || 'Preview offer product');
+        const btnRadiusRaw = s.button_radius;
+        const btnRadius = (btnRadiusRaw == null || btnRadiusRaw === '' || Number(btnRadiusRaw) < 0)
+          ? null : Math.max(0, Math.min(24, Number(btnRadiusRaw)));
         const acceptBtn = '<button class="cko-accept cko-btn-' + esc(acceptType) + '" type="button" data-offer-accept data-accept-template="' + esc(acceptTemplate) +
           '" data-offer-id="' + esc(product.id || String(index + 1)) +
           '"' + (alreadyAdded ? ' disabled data-offer-added="1"' : (needsVariant ? ' disabled data-offer-need-variant="1"' : '')) +
           (s.require_second_click_accept ? ' data-second-click="1" data-confirm-text="' + esc(s.accept_confirm_text || 'Click again to confirm') + '"' : '') +
           ' aria-live="polite"' +
           ' style="background:' + (s.button_background || 'var(--ck-btn-bg)') +
-          ';color:' + (s.button_text_color || 'var(--ck-btn-text)') + '">' + esc(accept) + '</button>';
+          ';color:' + (s.button_text_color || 'var(--ck-btn-text)') +
+          (btnRadius != null ? ';border-radius:' + btnRadius + 'px' : '') +
+          '">' + esc(accept) + '</button>';
         const acceptWrap = '<div class="cko-accept-wrap">' + acceptBtn + '</div>';
-        const priceHtml = '<div class="cko-price"><strong data-offer-price>' + moneyLabel(quote.finalUnit) + '</strong>' +
-          compare + savings + '</div>';
+        const pricePrefix = String(s.price_prefix || '').trim();
+        const priceHtml = liteChrome ? '' : ('<div class="cko-price">' +
+          compare +
+          '<strong data-offer-price>' + (pricePrefix ? '<span class="cko-price-prefix">' + esc(pricePrefix) + ' </span>' : '') +
+          moneyLabel(quote.finalUnit) + '</strong>' + savings + '</div>');
+        const titleBlock = liteChrome ? '' : ('<div class="cko-titleline"><h2>' + esc(titleText) + '</h2></div>');
+        const trustInCard = String(s.trust_line || '').trim() && (s.trust_line_position || 'after_decline') === 'before_accept'
+          ? '<p class="cko-trust cko-trust-in-card">' + esc(String(s.trust_line).trim()) + '</p>'
+          : '';
         const info = '<div class="cko-info">' +
-          '<div class="cko-titleline"><h2>' + esc(titleText) + '</h2></div>' +
-          rating + priceHtml + choices + purchase + shipping + acceptWrap +
+          titleBlock +
+          (liteChrome ? '' : rating) + priceHtml + choices + purchase + shipping + trustInCard + acceptWrap +
           (s.success_banner ? '<div class="cko-banner cko-banner-ok">' + esc(s.success_banner) + '</div>' : '') +
           (s.error_banner ? '<div class="cko-banner cko-banner-err">' + esc(s.error_banner) + '</div>' : '') +
         '</div>';
-        const cardStacked = s.card_layout === 'stacked';
+        const cardStacked = s.card_layout === 'stacked' || liteChrome;
         const reversed = !cardStacked && imagePosition(s) === 'image_right' ? ' reverse' : '';
-        return '<article class="cko-card' + (cardStacked ? ' card-stacked' : '') + reversed + '" data-offer-card style="background:' +
+        return '<article class="cko-card' + (cardStacked ? ' card-stacked' : '') + (liteChrome ? ' cta-lite' : '') + reversed + '" data-offer-card style="background:' +
           (s.card_background || '#fff') + ';border-radius:' + (s.border_radius == null ? 12 : s.border_radius) +
           'px" data-offer-id="' + esc(product.id || String(index + 1)) +
           '" data-offer-title="' + esc(titleText) +
@@ -860,17 +927,53 @@
       const slidePages = Math.max(1, Math.ceil(products.length / sliderSize));
       const layout = multi && multiMode === 'slider' ? ' carousel'
         : (multi && (multiMode === 'grid' || desktopLayout(s) === 'grid') ? ' grid' : ' stacked');
-      const pitchText = String(s.offer_pitch || '').trim();
-      const limitText = String(s.offer_limit || '').trim();
+      const primary = products[0] || {};
+      const primaryVariants = Array.isArray(primary.variants) ? primary.variants : [];
+      const primaryShown = primaryVariants.find((v) => v.id === primary.selectedVariantId) || primaryVariants[0] || primary;
+      const primaryQuote = quotePrice(+primaryShown.price || +primary.price || 0, qtyBounds(s).def, s, cur, ctx);
+      const pitchTokens = {
+        title: (s.alt_title_enabled && s.alt_title) ? s.alt_title : (primary.title || 'Preview offer product'),
+        amount: moneyLabel(primaryQuote.subtotal),
+      };
+      const applyPitchTokens = (text) => String(text || '')
+        .replace(/\{title\}/g, pitchTokens.title)
+        .replace(/\{amount\}/g, pitchTokens.amount);
+      const pitchText = applyPitchTokens(String(s.offer_pitch || '').trim()).trim();
+      const limitText = applyPitchTokens(String(s.offer_limit || '').trim()).trim();
       const trustText = String(s.trust_line || '').trim();
+      const trustPos = s.trust_line_position || 'after_decline';
+      const pitchBodyHtml = (() => {
+        if (!pitchText) return '';
+        let html = esc(pitchText).replace(/\n/g, '<br>');
+        const am = esc(pitchTokens.amount || '');
+        if (am) {
+          const safe = am.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+          html = html.replace(new RegExp('(?:Only\\s+)?' + safe, 'g'), (m) => {
+            if (/^Only\s+/i.test(m)) {
+              return '<span class="cko-pitch-only">Only <span class="cko-pitch-amount">' + am + '</span></span>';
+            }
+            return '<span class="cko-pitch-amount">' + am + '</span>';
+          });
+        }
+        return html;
+      })();
       const pitchBlock = (pitchText || limitText)
         ? '<div class="cko-pitch">' +
-            (pitchText ? '<div class="cko-pitch-body">' + esc(pitchText).replace(/\n/g, '<br>') + '</div>' : '') +
+            (pitchText ? '<div class="cko-pitch-body">' + pitchBodyHtml + '</div>' : '') +
             (limitText ? '<p class="cko-pitch-limit">' + esc(limitText) + '</p>' : '') +
           '</div>'
         : '';
-      const trustBlock = trustText ? '<p class="cko-trust">' + esc(trustText) + '</p>' : '';
-      const pageActions = '<div class="cko-flow-actions">' + decline + paymentNote + trustBlock + '</div>';
+      const trustBlock = (trustText && trustPos !== 'before_accept')
+        ? '<p class="cko-trust">' + esc(trustText) + '</p>' : '';
+      const trustBetween = trustPos === 'between_accept_decline';
+      const usePanel = !!s.show_offer_panel;
+      const declineInPanel = usePanel && !!s.panel_include_decline;
+      const pageActionsInner = declineInPanel
+        ? (paymentNote + (trustBetween ? '' : trustBlock))
+        : (trustBetween ? trustBlock + decline + paymentNote : decline + paymentNote + trustBlock);
+      const pageActions = String(pageActionsInner || '').trim()
+        ? '<div class="cko-flow-actions">' + pageActionsInner + '</div>'
+        : '';
       const track = multi && multiMode === 'slider'
         ? '<div class="cko-carousel" style="--cko-slider-size:' + sliderSize + '"><div class="cko-carousel-track">' + cardHtml + '</div>' +
             (slidePages > 1
@@ -879,10 +982,51 @@
                 ).join('') + '</div>'
               : '') + '</div>'
         : cardHtml;
-      return '<div class="cksec cko-offers' + (multi ? ' multi' : ' single') + layout +
-        (s.card_layout === 'stacked' ? ' card-stacked' : '') +
-        '" data-offer-count="' + products.length + '" style="color:' + (s.text_color || '') + '">' +
-        pitchBlock + track + pageActions +
+      const panelMax = Math.max(280, Math.min(720, +s.panel_max_width || 420));
+      const padXRaw = s.panel_padding_x;
+      const padX = (padXRaw == null || padXRaw === '' || Number(padXRaw) < 0) ? null : Math.max(0, Number(padXRaw));
+      // Empty panel colors must use schema defaults — bgOrTransparent('') === 'transparent' is truthy
+      // and skipped `|| '#ECFDF5'` / `|| '#A7F3D0'`. Explicit "transparent" still allowed.
+      const panelBgRaw = String(s.panel_background == null ? '' : s.panel_background).trim();
+      const panelBg = !panelBgRaw ? '#ECFDF5' : panelBgRaw;
+      const panelBorderRaw = String(s.panel_border_color == null ? '' : s.panel_border_color).trim();
+      const panelBorder = !panelBorderRaw ? '#A7F3D0' : panelBorderRaw;
+      const panelStyle = usePanel
+        ? ('background:' + panelBg +
+            ';border:1px solid ' + panelBorder +
+            ';border-radius:' + (s.panel_radius == null ? 12 : s.panel_radius) + 'px' +
+            ';max-width:' + panelMax + 'px;width:100%;box-sizing:border-box' +
+            (padX != null ? ';padding-left:' + padX + 'px;padding-right:' + padX + 'px' : ''))
+        : '';
+      const panelDecline = declineInPanel
+        ? '<div class="cko-panel-decline">' + (trustBetween ? trustBlock : '') + decline + '</div>'
+        : '';
+      const mainBody = pitchBlock + track + panelDecline;
+      const shelled = usePanel
+        ? '<div class="cko-panel" style="' + panelStyle + '">' + mainBody + '</div>'
+        : mainBody;
+      const typeScale = s.offer_type_scale === 'stacked_promo' ? 'stacked_promo' : 'default';
+      const imageStyle = s.image_style === 'soft_shadow' ? 'soft_shadow' : 'default';
+      const buttonSize = s.button_size === 'large' ? 'large' : 'default';
+      // Empty price_color must not become CSS transparent (bgOrTransparent('') === 'transparent'
+      // + has-price-color made the current price invisible while compare/save still showed).
+      const priceColorRaw = String(s.price_color || '').trim();
+      const priceColor = (priceColorRaw && priceColorRaw !== 'transparent') ? priceColorRaw : '';
+      const rootClass = 'cksec cko-offers' + (multi ? ' multi' : ' single') + layout +
+        (s.card_layout === 'stacked' || (s.cta_chrome || 'full') === 'lite' ? ' card-stacked' : '') +
+        ((s.cta_chrome || 'full') === 'lite' ? ' cta-lite' : '') +
+        (usePanel ? ' has-panel' : '') +
+        (declineInPanel ? ' decline-in-panel' : '') +
+        (typeScale === 'stacked_promo' ? ' scale-stacked-promo' : '') +
+        (imageStyle === 'soft_shadow' ? ' img-soft-shadow' : '') +
+        (buttonSize === 'large' ? ' btn-size-large' : '') +
+        (priceColor ? ' has-price-color' : '');
+      const rootStyle = 'color:' + (s.text_color || '') +
+        (usePanel ? ';--cko-panel-max:' + panelMax + 'px' : '') +
+        (priceColor ? ';--cko-price-color:' + priceColor : '') +
+        (declineColor ? ';--cko-decline-color:' + declineColor : '');
+      return '<div class="' + rootClass + '" data-offer-count="' + products.length + '" style="' + rootStyle + '">' +
+        shelled + pageActions +
         (s.custom_css ? '<style>' + s.custom_css + '</style>' : '') +
       '</div>';
     },
@@ -1007,7 +1151,15 @@
         const savings = card.querySelector('[data-offer-savings]');
         const recurring = card.querySelector('[data-offer-recurring]');
         const accept = card.querySelector('[data-offer-accept]');
-        if (price) price.textContent = validPrice ? (formatMoney(quote.finalUnit, currency) + ' ' + currency) : 'Unavailable';
+        if (price) {
+          const money = validPrice ? (formatMoney(quote.finalUnit, currency) + ' ' + currency) : 'Unavailable';
+          const prefix = String(settings.price_prefix || '').trim();
+          if (prefix && validPrice) {
+            price.innerHTML = '<span class="cko-price-prefix">' + esc(prefix) + ' </span>' + money;
+          } else {
+            price.textContent = money;
+          }
+        }
         if (compare) {
           const compareValue = quote.discountAmount > 0 ? quote.basePrice : (+((option || {}).dataset || {}).compare || 0);
           compare.textContent = formatMoney(compareValue, currency) + ' ' + currency;
@@ -1250,13 +1402,79 @@
   .cko-offers{display:flex;flex-direction:column;gap:0;width:100%;max-width:980px;margin:0 auto;box-sizing:border-box}
   .cko-pitch{padding:8px 16px 4px;text-align:center;box-sizing:border-box}
   .cko-pitch-body{font-size:18px;font-weight:700;line-height:1.35;margin:0 0 8px}
+  .cko-pitch-only{display:block;margin-top:6px;font-size:28px;font-weight:800;line-height:1.15;color:#047857}
+  .cko-pitch-amount{color:#047857;font-weight:800}
+  .cko-pitch-only .cko-pitch-amount{color:inherit;font-weight:inherit}
   .cko-pitch-limit{margin:0;font-size:13px;font-weight:600;color:#B45309}
   .cko-trust{margin:0;font-size:12px;font-weight:600;color:#059669;letter-spacing:.02em}
+  .cko-trust-in-card{text-align:center;color:#6B7280;font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase}
+  .cko-panel{width:100%;margin:0 auto;padding:16px 16px 20px;box-sizing:border-box}
+  .cko-offers.has-panel{display:flex;flex-direction:column;align-items:center}
+  .cko-offers.has-panel .cko-panel .cko-card,
+  .cko-offers.has-panel .cko-panel .cko-card.card-stacked{max-width:100%;background:transparent!important;box-shadow:none;padding:8px 0 0}
+  .cko-offers.has-panel .cko-pitch{padding-top:4px}
+  .cko-offers.has-panel .cko-info{align-items:center;text-align:center;gap:14px}
+  .cko-offers.has-panel .cko-titleline{justify-content:center}
+  .cko-offers.has-panel .cko-price{flex-direction:column;align-items:center;gap:4px}
+  .cko-offers.has-panel .cko-price strong{font-size:22px;color:#047857}
+  .cko-offers.has-panel .cko-price-prefix{font-weight:800}
+  .cko-offers.has-panel .cko-accept-wrap{width:100%}
+  .cko-offers.has-panel .cko-accept{width:100%}
+  .cko-offers.has-panel .cko-media-wrap{margin:0 auto}
+  .cko-offers.has-panel .cko-flow-actions{padding-top:16px;max-width:var(--cko-panel-max,420px)}
+  .cko-panel-decline{display:flex;flex-direction:column;align-items:center;gap:12px;padding:12px 0 4px;box-sizing:border-box}
+  .cko-offers.decline-in-panel .cko-panel-decline .cko-decline{color:var(--cko-decline-color,#6B7280)}
+  /* Offer type scale: stacked_promo — desktop type ladder; colors prefer theme text/muted unless price_color set.
+     Lasso desktop used grass green ~#2E7D32 for prices (set via price_color). Limit/trust/compare use --ck-text / --ck-muted. */
+  /* stacked_promo: type ladder + Tall card rhythm (centers from panel top). */
+  .cko-offers.scale-stacked-promo.has-panel .cko-panel{padding-top:18px;padding-bottom:32px;overflow:visible}
+  /* Pitch top pad ~7 → 首行 center ≈36 (panel pad 18 + 7 + half 16px line). */
+  .cko-offers.scale-stacked-promo .cko-pitch,
+  .cko-offers.scale-stacked-promo.has-panel .cko-pitch{margin:0 0 10px;padding:7px 0 0;display:flex;flex-direction:column;align-items:center;gap:0}
+  .cko-offers.scale-stacked-promo .cko-pitch-body{font-size:16px;font-weight:400;line-height:1.35;margin:0;text-align:center}
+  .cko-offers.scale-stacked-promo .cko-pitch-only{display:block;margin-top:10px;font-size:22px;font-weight:700;line-height:1.2;color:var(--cko-price-color,var(--ck-text,#1F1F1F))}
+  .cko-offers.scale-stacked-promo .cko-pitch-amount{font-weight:700;color:var(--cko-price-color,var(--ck-text,#1F1F1F))}
+  .cko-offers.scale-stacked-promo .cko-pitch-only .cko-pitch-amount{color:inherit;font-weight:inherit}
+  .cko-offers.scale-stacked-promo .cko-pitch-limit{font-size:13px;font-weight:700;font-style:italic;color:var(--ck-text,#1F2937);margin:12px 0 0}
+  .cko-offers.scale-stacked-promo.card-stacked .cko-card,
+  .cko-offers.scale-stacked-promo .cko-card.card-stacked{gap:18px;padding:0}
+  .cko-offers.scale-stacked-promo .cko-titleline h2{font-size:18px;font-weight:700;font-style:italic}
+  .cko-offers.scale-stacked-promo .cko-compare{font-size:22px;color:var(--ck-muted,#6B7280)}
+  .cko-offers.scale-stacked-promo .cko-price{flex-direction:column;align-items:center;gap:5px;margin-top:6px}
+  .cko-offers.scale-stacked-promo .cko-price strong{font-size:32px;font-weight:700;color:var(--cko-price-color,var(--ck-text,#1F1F1F))}
+  .cko-offers.scale-stacked-promo .cko-trust,
+  .cko-offers.scale-stacked-promo .cko-trust-in-card{
+    font-size:12px;font-weight:400;letter-spacing:.01em;text-transform:uppercase;
+    color:var(--ck-muted,#6B7280);max-width:100%;width:100%;margin:-10px auto 0;text-align:center;line-height:1.35;
+    white-space:nowrap;overflow:visible;text-overflow:clip
+  }
+  .cko-offers.scale-stacked-promo .cko-info{gap:8px;align-items:center}
+  .cko-offers.scale-stacked-promo .cko-accept-wrap{margin-top:0;width:100%}
+  .cko-offers.scale-stacked-promo .cko-panel-decline{padding-top:24px;gap:12px}
+  .cko-offers.scale-stacked-promo .cko-decline{font-size:14px}
+  .cko-offers.has-price-color .cko-price strong,
+  .cko-offers.has-price-color .cko-pitch-only,
+  .cko-offers.has-price-color .cko-pitch-amount{color:var(--cko-price-color)}
+  .cko-offers.img-soft-shadow .cko-media{background:transparent;border:0;box-shadow:0 6px 18px rgba(17,24,39,.12);overflow:visible;border-radius:8px}
+  .cko-offers.img-soft-shadow .cko-media-slide{background:transparent;border-radius:8px;overflow:hidden}
+  .cko-offers.btn-size-large .cko-accept{height:52px;min-height:52px;font-size:16px}
+  /* Mobile stacked_promo: keep image_size %, cap ≤150px centered; soft shadow not clipped. */
+  .ckpage.mob .cko-offers.scale-stacked-promo{max-width:100%;box-sizing:border-box;overflow:visible}
+  .ckpage.mob .cko-offers.scale-stacked-promo .cko-panel{max-width:100%;width:100%;box-sizing:border-box;overflow:visible}
+  .ckpage.mob .cko-offers.scale-stacked-promo .cko-price strong{font-size:26px}
+  .ckpage.mob .cko-offers.scale-stacked-promo .cko-pitch-only{font-size:18px}
+  .ckpage.mob .cko-offers.scale-stacked-promo .cko-compare{font-size:18px}
+  .ckpage.mob .cko-offers.scale-stacked-promo .cko-titleline h2{font-size:16px}
+  .ckpage.mob .cko-offers.scale-stacked-promo .cko-trust,
+  .ckpage.mob .cko-offers.scale-stacked-promo .cko-trust-in-card{max-width:100%;white-space:normal;overflow:visible;text-overflow:clip}
+  .cko-offers.cta-lite .cko-card.cta-lite{box-shadow:none;border:0;padding:0}
+  .cko-offers.cta-lite .cko-info{padding:0 16px;gap:12px}
+  .cko-offers.cta-lite .cko-accept-wrap{margin-top:0}
   .cko-card{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:32px;align-items:start;padding:16px;overflow:hidden;box-sizing:border-box}
   .cko-card.reverse{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
   .cko-card.reverse .cko-media{order:2}.cko-card.reverse .cko-info{order:1}
   .cko-card.card-stacked,.cko-offers.card-stacked .cko-card{display:flex;flex-direction:column;gap:16px;max-width:560px;margin:0 auto;width:100%}
-  .cko-card.card-stacked .cko-media-wrap,.cko-offers.card-stacked .cko-media-wrap{width:100% !important;max-width:100%}
+  .cko-card.card-stacked .cko-media-wrap,.cko-offers.card-stacked .cko-media-wrap{max-width:100%;margin-left:auto;margin-right:auto}
   .cko-card.card-stacked .cko-info,.cko-offers.card-stacked .cko-info{width:100%}
 
   .cko-offers.multi.stacked{gap:24px}
@@ -1286,7 +1504,9 @@
   .cko-media-num{min-width:28px;height:28px;border:1px solid #e5e7eb;border-radius:6px;background:#fff;cursor:pointer;font:inherit;font-size:12px;font-weight:650}
   .cko-media-num.on{border-color:#121927;background:#121927;color:#fff}
   .cko-btn-secondary.cko-accept{background:#fff !important;color:#121927 !important;border:1px solid #d1d5db}
-  .cko-btn-plain.cko-accept,.cko-btn-plain.cko-decline{background:transparent !important;color:#121927 !important;border:0;text-decoration:underline;height:auto;box-shadow:none}
+  .cko-btn-plain.cko-accept,.cko-btn-plain.cko-decline{background:transparent !important;border:0;text-decoration:underline;height:auto;box-shadow:none}
+  .cko-btn-plain.cko-accept{color:#121927 !important}
+  .cko-btn-plain.cko-decline{color:var(--cko-decline-color,#121927) !important}
   .cko-btn-secondary.cko-decline{display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:0 16px;border:1px solid #d1d5db;border-radius:12px;background:#fff;text-decoration:none}
   .cko-btn-primary.cko-decline{display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:0 16px;border:0;border-radius:12px;background:var(--ck-btn-bg);color:var(--ck-btn-text);text-decoration:none}
   .cko-offers.multi.carousel .cko-carousel{width:100%}
@@ -1301,7 +1521,8 @@
   .cko-titleline h2{margin:0;font-family:var(--ck-heading-font);font-size:calc(var(--ck-heading-fs) + 3px);font-weight:var(--ck-fw-h);line-height:1.25}
   .cko-price{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap;margin:0}
   .cko-compare{color:var(--ck-muted);font-size:var(--ck-small-fs)}
-  .cko-price strong{font-size:17px}.cko-save{font-weight:700}
+  .cko-price strong{font-size:17px}.cko-price-prefix{font-weight:800}
+  .cko-save{font-weight:700}
   .cko-rating{display:flex;align-items:center;gap:7px;margin:0;color:var(--ck-muted);font-size:var(--ck-small-fs)}
   .cko-rating .stars{color:#f5b301;letter-spacing:1px}
   .cko-desc{margin:0;color:var(--ck-text);font-size:var(--ck-base-fs);line-height:1.45}
@@ -1366,6 +1587,15 @@
   }
   .ckpage.mob .cko-card.reverse .cko-media,.ckpage.mob .cko-card.reverse .cko-info{order:initial}
   .ckpage.mob .cko-media-wrap,.ckpage.mob .cko-media,.ckpage.mob .cko-info{width:100%!important;max-width:100%!important}
+  /* stacked_promo must win over the generic mob 100% media rule (else wrap collapses to 0×0). */
+  .ckpage.mob .cko-offers.scale-stacked-promo .cko-media-wrap{
+    width:var(--cko-img-pct,100%)!important;max-width:150px!important;margin-left:auto!important;margin-right:auto!important
+  }
+  .ckpage.mob .cko-offers.scale-stacked-promo .cko-media{
+    width:100%!important;max-width:150px!important;margin:0 auto;overflow:visible
+  }
+  .ckpage.mob .cko-offers.scale-stacked-promo.img-soft-shadow .cko-media{overflow:visible}
+  .ckpage.mob .cko-offers.scale-stacked-promo.img-soft-shadow .cko-media-slide{overflow:hidden;border-radius:8px}
   .ckpage.mob .cko-offers.multi .cko-info{width:100%;padding:16px}
   .ckpage.mob .cko-offers.single .cko-info{width:100%;padding:0}
   .ckpage.mob .cko-qty-choice{width:130px}

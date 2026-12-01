@@ -18,6 +18,8 @@
       // M1 additive: hide confirmation copy on offer pages; live fields stay editable below.
       { key: 'show_confirmation_block', label: 'Show confirmation message', control: 'toggle', default: true, refreshPanel: true,
         info: 'Turn off to keep only the logo on offer pages. Confirmation fields below stay available.' },
+      { key: 'show_divider', label: 'Show bottom divider', control: 'toggle', default: true, refreshPanel: true,
+        info: 'Hairline under the header. Turn off when the next section should sit flush.' },
       { key: 'confirmation_label', label: 'Confirmation prefix', control: 'text', default: 'Confirmation #',
         info: 'The Preview confirmation number is supplied by the system mock.' },
       { key: 'paid_message', label: 'Paid message', control: 'text', default: 'You\u2019ve paid for your order.' },
@@ -25,6 +27,8 @@
       { key: 'order_link_text', label: 'Order confirmation link text', control: 'text', default: 'View order confirmation',
         visibleWhen: (s) => s.show_order_link !== false },
       { sub: 'Style' },
+      { key: 'logo_height', label: 'Logo height', control: 'range', default: 0, min: 0, max: 64, step: 1, unit: 'px', align: 'new',
+        info: '0 = style default (current max height).' },
       { key: 'background_color', label: 'Background', control: 'color', default: '#FFFFFF', allowTransparent: true },
       { key: 'text_color', label: 'Text color', control: 'color', default: '#31353C', allowTransparent: true },
       { key: 'accent_color', label: 'Accent color', control: 'color', default: '#2563EB', allowTransparent: true },
@@ -35,8 +39,10 @@
       const offer = ctx.offer || {};
       const store = s.logo_text || offer.storeName || 'Store';
       const align = s.logo_alignment || 'left';
+      const logoH = Math.max(0, +s.logo_height || 0);
+      const logoSizeStyle = logoH > 0 ? (' style="height:' + logoH + 'px;width:auto;max-height:' + logoH + 'px"') : '';
       const logo = s.logo_image
-        ? '<img class="ckoh-logoimg" src="' + esc(s.logo_image) + '" alt="' + esc(store) + '" data-align="' + esc(align) + '">'
+        ? '<img class="ckoh-logoimg" src="' + esc(s.logo_image) + '" alt="' + esc(store) + '" data-align="' + esc(align) + '"' + logoSizeStyle + '>'
         : '<span class="ckoh-logotxt">' + esc(store) + '</span>';
       const showConfirm = s.show_confirmation_block !== false;
       const prefix = (s.confirmation_label || 'Confirmation #').trim();
@@ -56,12 +62,16 @@
             link +
           '</div>'
         : '';
-      const style = 'background:' + (OS.bgOrTransparent(s.background_color) || '#FFFFFF') +
+      const bgRaw = String(s.background_color == null ? '' : s.background_color).trim();
+      // Empty → default white (bgOrTransparent('') === 'transparent' would skip || '#FFFFFF').
+      const bg = !bgRaw ? '#FFFFFF' : (bgRaw === 'transparent' ? 'transparent' : bgRaw);
+      const style = 'background:' + bg +
         ';color:' + (s.text_color || '#31353C') +
         ';--ckoh-accent:' + (s.accent_color || '#2563EB');
       const maxWidth = (((ctx.tokens || {}).layout || {}).page_max_width_pc) || 980;
       const css = s.custom_css || '';
-      return '<header class="cksec ckoh' + (showConfirm ? '' : ' logo-only') + '" data-logo-alignment="' + esc(align) + '" style="' + style + '">' +
+      const showDivider = s.show_divider !== false;
+      return '<header class="cksec ckoh' + (showConfirm ? '' : ' logo-only') + (showDivider ? '' : ' no-divider') + '" data-logo-alignment="' + esc(align) + '" style="' + style + '">' +
         '<div class="ckoh-in" style="max-width:' + maxWidth + 'px">' +
           '<div class="ckoh-brand">' + logo + '</div>' +
           confirmBlock +
@@ -80,6 +90,7 @@
 
   OS.css('ck-offer-header', `
   .ckoh{width:100%;box-sizing:border-box;border-bottom:1px solid #e0e1e3}
+  .ckoh.no-divider{border-bottom:0}
   .ckoh-in{width:100%;max-width:980px;margin:0 auto;padding:16px 28px;box-sizing:border-box;display:flex;flex-direction:column;gap:16px}
   .ckoh.logo-only .ckoh-in{gap:0;padding-bottom:12px}
   .ckoh-brand{display:flex;align-items:center;min-height:24px;min-width:0}

@@ -59,11 +59,24 @@
       { key: 'markers', label: 'Circle markers', control: 'segmented', default: 'icons', refreshPanel: true, options: [
         { value: 'icons', label: 'Icons' },
         { value: 'numbers', label: 'Numbers' },
-      ], visibleWhen: (s) => styleKey(s) === 'circles' },
+      ], visibleWhen: (s) => styleKey(s) === 'circles' || styleKey(s) === 'chevron',
+        info: 'On Chevron, Numbers shows a check on completed steps and digits on the rest. Icons leave Chevron text-only.' },
       { key: 'active_color', label: 'Active / fill color', control: 'color', default: '#121927', allowTransparent: true },
       { key: 'inactive_color', label: 'Inactive color', control: 'color', default: '#B7BBBF', allowTransparent: true },
+      { key: 'completed_color', label: 'Completed step color', control: 'color', default: '', allowTransparent: true, align: 'new',
+        info: 'Empty keeps the current completed-step fill.' },
+      { key: 'completed_text_color', label: 'Completed step text', control: 'color', default: '', allowTransparent: true, align: 'new',
+        info: 'Empty keeps the current completed-step text color.' },
       { key: 'text_color', label: 'Text color', control: 'color', default: '#121927', allowTransparent: true },
       { key: 'background_color', label: 'Progress area background', control: 'color', default: '#FFFFFF', allowTransparent: true },
+      { key: 'max_width', label: 'Max width', control: 'range', default: 0, min: 0, max: 980, step: 1, unit: 'px', align: 'new',
+        info: '0 = no max width (current layout).' },
+      { key: 'bar_height', label: 'Bar height', control: 'range', default: 0, min: 0, max: 80, step: 1, unit: 'px', align: 'new',
+        info: '0 = style default height.' },
+      { key: 'track_inset', label: 'Track inset', control: 'segmented', default: 'default', align: 'new', options: [
+        { value: 'default', label: 'Default' },
+        { value: 'flush', label: 'Flush' },
+      ], info: 'Flush removes padding around the progress track.' },
       { sub: 'Advanced' },
       { key: 'custom_css', label: 'Custom CSS', control: 'custom_css', default: '' },
     ],
@@ -71,20 +84,44 @@
       const active = s.active_color || '#121927';
       const inactive = s.inactive_color || '#B7BBBF';
       const text = s.text_color || active;
-      const bg = OS.bgOrTransparent(s.background_color);
+      // Empty → omit inline bg (do not coerce to transparent). Explicit transparent kept.
+      const bgRaw = String(s.background_color == null ? '' : s.background_color).trim();
+      const bg = bgRaw;
+      // Empty / transparent optional colors must NOT set CSS vars — bgOrTransparent('') === 'transparent'
+      // would wipe .ckop-chev.done defaults and hide completed steps (Classic looked like 1 step).
+      const doneRaw = String(s.completed_color || '').trim();
+      const doneFgRaw = String(s.completed_text_color || '').trim();
+      const doneBg = (doneRaw && doneRaw !== 'transparent') ? doneRaw : '';
+      const doneFg = (doneFgRaw && doneFgRaw !== 'transparent') ? doneFgRaw : '';
       const style = styleKey(s);
       const meta = stepMeta(s);
       const css = s.custom_css || '';
-      const baseStyle = '--ckop-active:' + active + ';' +
+      const maxW = Math.max(0, +s.max_width || 0);
+      const barH = Math.max(0, +s.bar_height || 0);
+      const flush = s.track_inset === 'flush';
+      let baseStyle = '--ckop-active:' + active + ';' +
         '--ckop-inactive:' + inactive + ';' +
         '--ckop-text:' + text + ';' +
-        (bg ? 'background:' + bg + ';' : '');
+        (bg ? 'background:' + bg + ';' : '') +
+        (doneBg ? '--ckop-done-bg:' + doneBg + ';' : '') +
+        (doneFg ? '--ckop-done-text:' + doneFg + ';' : '');
+      if (maxW > 0) baseStyle += 'max-width:' + maxW + 'px;width:100%;margin-left:auto;margin-right:auto;box-sizing:border-box;';
+      if (barH > 0) baseStyle += '--ckop-bar-h:' + barH + 'px;';
+      const layoutClass = (flush ? ' ckop-flush' : '') + (barH > 0 ? ' ckop-sized' : '') + (maxW > 0 ? ' ckop-capped' : '');
 
       if (style === 'chevron') {
-        const step = (cls, label) =>
-          '<div class="ckop-chev ' + cls + '"><span class="ckop-chev-label">' + esc(label) + '</span></div>';
-        let html = '<div class="cksec ckop ckop-chevron" style="' + baseStyle + '">';
-        for (let i = 0; i < meta.count; i++) html += step(stepClass(i, meta.current), meta.labels[i]);
+        // numbers = check on done + digit circles on current/upcoming; icons = text-only (default look).
+        const showMarks = s.markers === 'numbers';
+        const step = (cls, label, i) => {
+          const mark = !showMarks ? ''
+            : (cls === 'done'
+              ? '<span class="ckop-chev-mark" aria-hidden="true">' + CHECK_ONLY + '</span>'
+              : '<span class="ckop-chev-mark" aria-hidden="true">' + (i + 1) + '</span>');
+          return '<div class="ckop-chev ' + cls + (showMarks ? ' has-mark' : '') + '">' +
+            mark + '<span class="ckop-chev-label">' + esc(label) + '</span></div>';
+        };
+        let html = '<div class="cksec ckop ckop-chevron' + (showMarks ? ' with-marks' : '') + layoutClass + '" style="' + baseStyle + '">';
+        for (let i = 0; i < meta.count; i++) html += step(stepClass(i, meta.current), meta.labels[i], i);
         html += (css ? '<style>' + css + '</style>' : '') + '</div>';
         return html;
       }
@@ -96,7 +133,7 @@
         for (let i = 0; i < meta.count; i++) {
           labs += '<span class="ckop-bar-lab ' + stepClass(i, meta.current) + '">' + esc(meta.labels[i]) + '</span>';
         }
-        return '<div class="cksec ckop ckop-bar" style="' + baseStyle + '">' +
+        return '<div class="cksec ckop ckop-bar' + layoutClass + '" style="' + baseStyle + '">' +
           '<div class="ckop-bar-labs">' + labs + '</div>' +
           '<div class="ckop-bar-track" aria-hidden="true"><div class="ckop-bar-fill" style="width:' + fillPct + '%"></div></div>' +
           (css ? '<style>' + css + '</style>' : '') +
@@ -111,7 +148,7 @@
         }
         return i === 0 ? CART : (i === 1 ? GIFT : CHECK);
       };
-      let html = '<div class="cksec ckop" style="' + baseStyle + '">';
+      let html = '<div class="cksec ckop' + layoutClass + '" style="' + baseStyle + '">';
       for (let i = 0; i < meta.count; i++) {
         const cls = stepClass(i, meta.current);
         if (i > 0) html += '<span class="ckop-line ' + (i < meta.current ? 'done' : '') + '" aria-hidden="true"></span>';
@@ -137,13 +174,28 @@
   .ckop-label{max-width:130px;font-size:12px;font-weight:400;line-height:1.25;text-align:center;color:currentColor}
 
   .ckop-chevron{display:flex;align-items:stretch;gap:0;padding:20px 28px;max-width:980px;margin:0 auto;box-sizing:border-box}
+  .ckop-chevron.ckop-flush,.ckop.ckop-flush,.ckop-bar.ckop-flush{padding-left:0;padding-right:0;padding-top:0;padding-bottom:0}
+  .ckop-chevron.ckop-sized{height:var(--ckop-bar-h);padding-top:0;padding-bottom:0}
+  .ckop-chevron.ckop-sized .ckop-chev{min-height:var(--ckop-bar-h);height:var(--ckop-bar-h);padding-top:0;padding-bottom:0;box-sizing:border-box}
   .ckop-chev{position:relative;flex:1;display:flex;align-items:center;justify-content:center;min-height:44px;padding:10px 28px 10px 36px;background:var(--ckop-inactive,#E8EAED);color:#6B7280;clip-path:polygon(0 0, calc(100% - 14px) 0, 100% 50%, calc(100% - 14px) 100%, 0 100%, 14px 50%);margin-left:-8px}
   .ckop-chev:first-child{margin-left:0;padding-left:20px;clip-path:polygon(0 0, calc(100% - 14px) 0, 100% 50%, calc(100% - 14px) 100%, 0 100%)}
   .ckop-chev:last-child{clip-path:polygon(0 0, 100% 0, 100% 100%, 0 100%, 14px 50%)}
-  /* done = muted; only current uses active fill (Tall/Classic 原图) */
-  .ckop-chev.done{background:#D1D5DB;color:#374151}
+  /* done = muted; only current uses active fill. Optional --ckop-done-* override completed look. */
+  .ckop-chev.done{background:var(--ckop-done-bg,#D1D5DB);color:var(--ckop-done-text,#374151)}
   .ckop-chev.current{background:var(--ckop-active);color:#fff}
-  .ckop-chev-label{font-size:13px;font-weight:600;line-height:1.2;text-align:center;z-index:1;color:inherit}
+  /* Labels must fully show (no ellipsis). Prefer wrap over clipping when the chevron is narrow. */
+  .ckop-chev-label{font-size:13px;font-weight:600;line-height:1.25;text-align:center;z-index:1;color:inherit;white-space:normal;overflow:visible;text-overflow:clip;max-width:100%;flex:1 1 auto;word-break:break-word}
+  .ckop-chev.has-mark{gap:6px;min-width:0;padding:10px 14px 10px 18px}
+  .ckop-chev.has-mark:first-child{padding-left:14px}
+  .ckop-chev.has-mark:last-child{padding-right:14px}
+  .ckop-chev-mark{flex:none;width:22px;height:22px;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;line-height:1;background:rgba(255,255,255,.92);color:#374151;box-sizing:border-box;z-index:1}
+  /* Done mark stays high-contrast (dark check on white). completed_text_color applies to the step label, not the glyph. */
+  .ckop-chev.done .ckop-chev-mark{background:#fff;color:#4B5563}
+  .ckop-chev.done .ckop-chev-mark svg{stroke:#4B5563}
+  .ckop-chev.current .ckop-chev-mark{background:#fff;color:var(--ckop-active,#14B8A6)}
+  /* Upcoming step number: gray disc, white digit */
+  .ckop-chev:not(.done):not(.current) .ckop-chev-mark{background:#9CA3AF;color:#fff}
+  .ckop-chev-mark svg{display:block;width:12px;height:12px}
 
   /* bar must override .ckop row flex or track collapses beside labels */
   .ckop.ckop-bar{display:flex;flex-direction:column;align-items:stretch;justify-content:center;gap:12px;width:100%;max-width:none;margin:0;padding:18px 28px 16px;box-sizing:border-box}
@@ -153,14 +205,20 @@
   .ckop-bar-track{display:block;width:100%;height:10px;border-radius:999px;background:rgba(255,255,255,.22);overflow:hidden;flex:none}
   .ckop-bar-fill{display:block;height:100%;min-height:10px;border-radius:999px;background:var(--ckop-active,#22C55E)}
 
-  .ckpage.mob .ckop,.ckpage.mob .ckop-chevron{max-width:100%;width:100%;padding:12px 16px;box-sizing:border-box}
+  .ckpage.mob .ckop,.ckpage.mob .ckop-chevron{max-width:100%;width:100%;padding:12px 16px;box-sizing:border-box;overflow:visible}
+  .ckpage.mob .ckop-chevron.ckop-flush,.ckpage.mob .ckop.ckop-flush,.ckpage.mob .ckop-bar.ckop-flush{padding:0}
   .ckpage.mob .ckop.ckop-bar{max-width:100%;width:100%;padding:12px 16px;box-sizing:border-box}
   .ckpage.mob .ckop{gap:8px}
   .ckpage.mob .ckop-stage{flex:1 1 0;width:auto;min-width:0}
-  .ckpage.mob .ckop-label{max-width:none;font-size:11px}
-  .ckpage.mob .ckop-chev{min-height:40px;padding:8px 18px 8px 22px}
+  .ckpage.mob .ckop-label{max-width:none;font-size:11px;white-space:normal;overflow:visible;text-overflow:clip;word-break:break-word}
+  .ckpage.mob .ckop-chev{min-height:40px;height:auto;min-width:0;padding:8px 16px 8px 20px;align-items:center}
   .ckpage.mob .ckop-chev:first-child{padding-left:12px}
-  .ckpage.mob .ckop-chev-label{font-size:10px;line-height:1.15}
-  .ckpage.mob .ckop-bar-lab{font-size:10px}
+  .ckpage.mob .ckop-chev.has-mark{padding:8px 12px 8px 14px;gap:4px;flex-wrap:nowrap}
+  /* Phone: wrap labels inside the chevron — never ellipsis / clip mid-word. */
+  .ckpage.mob .ckop-chev-label{font-size:10px;line-height:1.25;white-space:normal;overflow:visible;text-overflow:clip;max-width:100%;word-break:break-word;hyphens:auto;text-align:center}
+  .ckpage.mob .ckop-bar-lab{font-size:10px;white-space:normal;overflow:visible;text-overflow:clip;word-break:break-word}
+  /* Space between flush progress and the following Static / Offer block on phone */
+  /* Extra air under progress on phone; keep modest so Tall seed padding_top≈48 still lands ~63 center. */
+  .ckpage.mob .ckop-chevron{margin-bottom:8px}
   `);
 })();

@@ -47,7 +47,8 @@
     render(s) {
       const ratio = s.aspect_ratio || '16:9';
       const radius = s.border_radius == null ? 12 : +s.border_radius;
-      const bg = OS.bgOrTransparent(s.background_color) || '#111827';
+      const bgRaw = String(s.background_color == null ? '' : s.background_color).trim();
+      const bg = !bgRaw ? '#111827' : bgRaw;
       const url = String(s.video_url || '').trim();
       const poster = String(s.poster_image || '').trim();
       const autoplay = !!s.autoplay && !!url;
