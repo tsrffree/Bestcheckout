@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="320" viewBox="0 0 320 320" role="img" aria-label="Product box placeholder">
+  <g transform="translate(70 78)">
+    <path d="M90 24 L180 70 L180 168 L90 214 L0 168 L0 70 Z" fill="#C4A574" stroke="#8B6914" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M0 70 L90 114 L180 70" fill="none" stroke="#8B6914" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M90 114 L90 214" fill="none" stroke="#8B6914" stroke-width="3"/>
+    <path d="M45 92 L90 24 L135 92" fill="#D4B896" stroke="#8B6914" stroke-width="2" stroke-linejoin="round"/>
+    <rect x="72" y="128" width="36" height="28" rx="3" fill="#F5F0E6" stroke="#8B6914" stroke-width="2"/>
+  </g>
+</svg>
