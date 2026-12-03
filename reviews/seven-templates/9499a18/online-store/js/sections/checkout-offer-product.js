@@ -120,6 +120,24 @@
   };
   const recurringCopy = (amount, currency, interval) =>
     'Then ' + formatMoney(amount, currency) + ' · ' + intervalLabel(interval);
+  const SUBSCRIBE_ACCEPT = 'Subscribe and pay {amount} now';
+  const CONSENT_TEXT = 'I agree to the recurring charge of {recurring}. {interval}.';
+  // This payment stays the offer quote unless the plan already carries an explicit first price.
+  // Recurring price and cadence stay separate. Do not invent a gap between the two modes.
+  const dueQuote = (base, qty, settings, currency, purchase, plan) => {
+    const oneTime = quotePrice(base, qty, settings, currency);
+    if (purchase !== 'subscribe' || !plan || plan.first_price == null || plan.first_price === '') return oneTime;
+    const unit = roundCurrency(Math.max(0, +plan.first_price || 0), currency);
+    const discountAmount = roundCurrency(Math.max(oneTime.basePrice - unit, 0), currency);
+    return Object.assign({}, oneTime, {
+      finalUnit: unit,
+      subtotal: roundCurrency(unit * Math.max(1, +qty || 1), currency),
+      discountAmount,
+      savingsText: discountAmount > 0
+        ? ('Save ' + formatMoney(discountAmount, currency) + ' ' + String(currency || 'USD').toUpperCase())
+        : '',
+    });
+  };
   // First-batch Product: always display 1 SKU. maximum_products stays in settings for
   // live/legacy payloads but the panel hides it; rules + default pool still run, then clamp.
   const maxProducts = (/* settings */) => 1;
@@ -251,9 +269,10 @@
       const source = catalog.find((product) => product.id === group.productId);
       if (!source) return null;
       const product = Object.assign({}, source);
-      if (!group.allVariants && group.variantIds.length && Array.isArray(source.variants) && source.variants.length) {
-        product.variants = source.variants.filter((variant) => group.variantIds.indexOf(variant.id) >= 0);
-        product.selectedVariantId = group.variantIds[0];
+      if (!group.allVariants && group.variantIds.length) {
+        product.variants = (source.variants || []).filter((variant) => group.variantIds.indexOf(variant.id) >= 0);
+        if (!product.variants.length) return null;
+        product.selectedVariantId = product.variants[0].id;
       }
       return product;
     }).filter(Boolean);
@@ -478,10 +497,23 @@
   }
 
   // Display savings are per unit. Only quote.discountAmount is an actual order discount.
-  function priceMarkup(p, chrome, q, catalogCompare, fee, currency, ctx, valid = true) {
-    const money = n => esc(formatMoney(n,currency) + ' ' + currency);
+  function displayQuote(q, catalogCompare, currency) {
     const ref = q.discountAmount > 0 ? q.basePrice : Number(catalogCompare) || 0;
     const gap = roundCurrency(Math.max(0,ref - q.finalUnit),currency);
+    return {ref,gap};
+  }
+  function secondaryQuote(q, catalogCompare, currency, valid) {
+    if (!valid) return '';
+    const {ref,gap} = displayQuote(q,catalogCompare,currency);
+    const money = n => esc(formatMoney(n,currency) + ' ' + currency);
+    return (gap > 0 ? '<s>' + money(ref) + '</s> ' : '') +
+      '<strong>' + money(q.finalUnit) + '</strong> each' +
+      (gap > 0 ? ' (Save ' + Math.round(100 * gap / ref) + '%, ' + money(gap) + ' each)' : '') +
+      (q.quantity > 1 ? ' / Subtotal: ' + money(q.subtotal) : '');
+  }
+  function priceMarkup(p, chrome, q, catalogCompare, fee, currency, ctx, valid = true) {
+    const money = n => esc(formatMoney(n,currency) + ' ' + currency);
+    const {ref,gap} = displayQuote(q,catalogCompare,currency);
     const hasCompare = valid && gap > 0 && p.show_compare_price !== false;
     const layout = chrome === 'card1' ? 'total' : chrome === 'card2' ? p.stacked_price_layout || 'compare-above' : p.regular_price_layout || 'inline';
     const line = parts => parts.some(Boolean) ? '<div class="cko-price-row">' + parts.join('') + '</div>' : '';
@@ -568,6 +600,12 @@
   /** Merge Product blocks into section settings for the existing card renderer (compat shim). */
   function applyBlocksToSettings(s, blocks) {
     const list = Array.isArray(blocks) ? blocks : [];
+    // Accept old raw seeds too. Materialized Product data carries its own
+    // quotation, regardless of the display block's existence or visibility.
+    const fees = s.offer_shipping || findProductBlock(list,'price_breakdown',true)?.settings;
+    if (fees) for (const k of ['shipping_mode','shipping_amount','shipping_line_name']) {
+      if (s.offer_shipping || fees[k] != null) s[k]=fees[k];
+    }
     if (!list.length) return s;
     const vis = (kind) => findProductBlock(list, kind, false);
 
@@ -623,27 +661,17 @@
       });
     }
 
-    const fees = findProductBlock(blocks, 'price_breakdown', true);
-    if (fees) {
-      const ss = fees.settings || {};
-      ['shipping_mode', 'shipping_amount', 'shipping_line_name'].forEach((k) => {
-        if (ss[k] !== undefined) s[k] = ss[k];
-      });
-    }
-
     const accept = vis('accept');
     if (accept) {
       const as = accept.settings || {};
-      ['accept_text', 'accept_button_type', 'require_second_click_accept', 'accept_confirm_text',
+      ['accept_text', 'subscribe_accept_text', 'show_subscription_consent', 'subscription_consent_text',
+        'accept_button_type', 'require_second_click_accept', 'accept_confirm_text',
         'show_quantity', 'quantity_label', 'default_quantity', 'set_min_quantity', 'min_quantity',
         'set_max_quantity', 'max_quantity', 'show_subscription_option', 'button_background',
         'button_size', 'button_radius', 'show_payment_note', 'payment_note'].forEach((k) => {
         if (as[k] !== undefined) s[k] = as[k];
       });
-      // PDP buy → Accept: ATC chrome maps onto offer button when offer keys empty.
-      if (!s.button_background && as.atc_background) s.button_background = as.atc_background;
-      if ((s.button_radius == null || s.button_radius === '' || Number(s.button_radius) < 0)
-        && as.atc_custom_radius != null) s.button_radius = as.atc_custom_radius;
+      s._acceptAppearance = window.OS_OFFER_PRODUCT_BLOCKS.accept.appearance(as,s);
       s._block_hide_accept = as.show_add === false;
     } else {
       s._block_hide_accept = true;
@@ -841,7 +869,11 @@
       ], info: 'Before Yes sits under the price. Between places it between Accept and Decline. After No keeps it under Decline.', visibleWhen: () => false },
       { sub: 'Actions', visibleWhen: () => false },
       { key: 'accept_text', label: 'Accept button text', control: 'text', default: 'Add to my order · {amount}',
-        info: 'Use {amount} to insert the selected offer total.', visibleWhen: () => false },
+        info: 'Use {amount} for the amount due now.', visibleWhen: () => false },
+      { key: 'subscribe_accept_text', label: 'Subscribe button text', control: 'text', default: 'Subscribe and pay {amount} now', visibleWhen: () => false },
+      { key: 'show_subscription_consent', label: 'Show subscription consent checkbox', control: 'toggle', default: false, visibleWhen: () => false },
+      { key: 'subscription_consent_text', label: 'Subscription consent text', control: 'text',
+        default: 'I agree to the recurring charge of {recurring}. {interval}.', visibleWhen: () => false },
       { key: 'accept_button_type', label: 'Accept button type', control: 'segmented', default: 'primary', align: 'new', options: [
         { value: 'primary', label: 'Primary' }, { value: 'secondary', label: 'Secondary' }, { value: 'plain', label: 'Plain' } ], visibleWhen: () => false },
       { key: 'require_second_click_accept', label: 'Require second click to accept', control: 'toggle', default: false, align: 'new', refreshPanel: true, visibleWhen: () => false },
@@ -1035,7 +1067,7 @@
       const declineHtml = s._block_hide_decline ? '' : wrapBlk('decline', decline);
       const acceptOutsideParts = [];
       const pb = findProductBlock(blocks, 'price_breakdown', false);
-      const bd = pb && (pb.settings || {});
+      const bd = pb && {...pb.settings,shipping_line_name:s.shipping_line_name};
       const titleBlk = findProductBlock(blocks, 'title', false);
       const titleDescSettings = (titleBlk && titleBlk.settings) || {};
       const titlePx = Number(titleDescSettings.title_size);
@@ -1054,6 +1086,8 @@
         const shown = Object.assign({}, product, selectedVariant);
         const initialQty = bounds.def;
         const quote = quotePrice(+shown.price || +product.price || 0, initialQty, s, cur, ctx);
+        if (index === 0 && ctx.onPrimaryQuote) ctx.onPrimaryQuote(secondaryQuote(quote, shown.compareAt, cur,
+          quote.basePrice > 0 && !needsVariant && (!variants.length || !!selectedVariant.id || s.show_variant === false && variants.some(availableVariant))));
         const fee = feeFor(s, cur);
         const amount = moneyLabel(roundCurrency(quote.subtotal + fee, cur));
         const alreadyAdded = acceptedIds().indexOf(product.id) >= 0;
@@ -1226,18 +1260,24 @@
           }
           return '<div class="cko-desc"' + (styles.length ? ' style="' + styles.join(';') + '"' : '') + '>' + html + '</div>';
         })();
-        const btnRadiusRaw = s.button_radius;
-        const btnRadius = (btnRadiusRaw == null || btnRadiusRaw === '' || Number(btnRadiusRaw) < 0)
-          ? null : Math.max(0, Math.min(24, Number(btnRadiusRaw)));
+        const a = s._acceptAppearance || window.OS_OFFER_PRODUCT_BLOCKS.accept.appearance({},s);
+        const paths = {'bag-plus':'M5 8h14l1 13H4L5 8z M9 8V6a3 3 0 0 1 6 0v2 M9 14h6 M12 11v6',
+          gift:'M3 8h18v4H3z M5 12v9h14v-9 M12 8v13 M12 8C2 9 5 0 9 4z M12 8c10 1 7-8 3-4z',
+          heart:'M12 21 3 12C-2 4 7 0 12 7 17 0 26 4 21 12z',star:'m12 2 3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z'};
+        const glyph = a.icon && a.icon !== 'none' && (window.OS_THEME_ICONS?.svg?.(a.icon,18) ||
+          (Object.hasOwn(paths,a.icon) && '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="' + paths[a.icon] + '"/></svg>'));
         const acceptBtn = '<button class="cko-accept cko-btn-' + esc(acceptType) + '" type="button" data-offer-accept data-accept-template="' + esc(acceptTemplate) +
+          '" data-subscribe-template="' + esc(s.subscribe_accept_text || SUBSCRIBE_ACCEPT) +
           '" data-offer-id="' + esc(product.id || String(index + 1)) +
           '"' + (alreadyAdded ? ' disabled data-offer-added="1"' : (needsVariant ? ' disabled data-offer-need-variant="1"' : '')) +
           (s.require_second_click_accept ? ' data-second-click="1" data-confirm-text="' + esc(s.accept_confirm_text || 'Click again to confirm') + '"' : '') +
           ' aria-live="polite"' +
-          ' style="background:' + (s.button_background || 'var(--ck-btn-bg)') +
-          ';color:' + (s.button_text_color || 'var(--ck-btn-text)') +
-          (btnRadius != null ? ';border-radius:' + btnRadius + 'px' : '') +
-          '">' + esc(accept) + '</button>';
+          ' style="' + esc('background:' + a.bg + ';color:' + a.color + ';border:' +
+            (a.border === 'transparent' ? '0' : '1px solid ' + a.border) +
+            ';width:' + (a.layout === 'with-quantity' ? 'fit-content' : '100%') +
+            (a.radius != null ? ';border-radius:' + a.radius + 'px' : ';border-radius:var(--ck-btn-radius,12px)')) +
+          '">' + (glyph ? '<span class="cko-accept-icon" aria-hidden="true">' + glyph + '</span>' : '') +
+          '<span data-accept-label>' + esc(accept) + '</span></button>';
         // 卡片1: Accept sits outside the panel (Feishu). Other chromes keep Accept in-card.
         const acceptOutside = chrome === 'card1';
         let breakdownAbove = '';
@@ -1248,14 +1288,17 @@
           else if (acceptOutside) outsideAbove = '<div class="cko-accept-outside-block">' + markup + '</div>';
           else breakdownAbove = markup;
         }
+        const inlineQty = a.layout === 'with-quantity' && !s._block_hide_accept && s.show_quantity !== false && !liteChrome;
+        const acceptContent = (inlineQty ? '<div class="cko-accept-row" data-qty-owner="' +
+          esc(product.id || String(index + 1)) + '">' + qty + acceptBtn + '</div>' : acceptBtn);
         const acceptWrap = (acceptOutside || s._block_hide_accept) ? '' : wrapBlk('accept',
-          '<div class="cko-accept-wrap">' + acceptBtn + '</div>');
+          '<div class="cko-accept-wrap">' + acceptContent + '</div>');
         if (acceptOutside && !s._block_hide_accept) {
-          acceptOutsideParts.push(wrapBlk('accept', '<div class="cko-accept-wrap cko-accept-outside">' + acceptBtn + '</div>'));
+          acceptOutsideParts.push(wrapBlk('accept', '<div class="cko-accept-wrap cko-accept-outside">' + acceptContent + '</div>'));
         }
         const priceBlock = findProductBlock(blocks, 'price', false);
         const priceHtml = priceBlock ? wrapBlk('price','<div class="cko-price cko-price-group" data-catalog-compare="' +
-          Number(shown.compareAt || 0) + '">' + priceMarkup(priceBlock.settings || {},chrome,quote,shown.compareAt,fee,cur,ctx) + '</div>') : '';
+          Number(shown.compareAt || 0) + '">' + priceMarkup(priceBlock.settings || {},chrome,quote,shown.compareAt,fee,cur,ctx,!needsVariant && quote.basePrice > 0) + '</div>') : '';
         // 卡片1: title moves to panel header bar.
         const titleBlock = (liteChrome || chrome === 'card1' || s._block_hide_title) ? '' : wrapBlk('title',
           '<div class="cko-titleline"><h2' + (titleFont ? ' style="' + titleFont + '"' : '') + '>' + esc(titleText) + '</h2></div>' + titleDescHtml);
@@ -1264,7 +1307,7 @@
           ? wrapBlk('inventory', stockMarkup(inventoryBlk.settings || {}, product, selectedVariant))
           : '';
         const variantBlock = variant ? wrapBlk('variant', variant) : '';
-        const qtyHasUi = !!(qty && qty.indexOf('cko-qty') >= 0);
+        const qtyHasUi = !inlineQty && !!(qty && qty.indexOf('cko-qty') >= 0);
         const choicesWrapped = (!liteChrome && (variantBlock || qtyHasUi))
           ? '<div class="cko-choices">' + variantBlock + (qtyHasUi ? wrapBlk('accept', qty) : '') + '</div>'
           : (liteChrome ? '<input type="hidden" data-offer-qty value="' + initialQty + '">' : '');
@@ -1316,6 +1359,14 @@
           '" data-offer-title="' + esc(titleText) +
           '" data-offer-image="' + esc(product.image || '') +
           '" data-base-price="' + quote.basePrice + '"' +
+          ' data-default-variant="' + esc(selectedVariant.id || '') + '"' +
+          ' data-default-qty="' + initialQty + '" data-primary-compare="' + Number(shown.compareAt || 0) + '"' +
+          ' data-eligible-variant="' + (!variants.length || variants.some(availableVariant) ? '1' : '0') + '"' +
+          ' data-subscribe-template="' + esc(s.subscribe_accept_text || SUBSCRIBE_ACCEPT) +
+          '" data-consent-required="' + (s.show_subscription_consent ? '1' : '0') +
+          '" data-consent-template="' + esc(s.subscription_consent_text || CONSENT_TEXT) + '"' +
+          (plan && plan.first_price != null && plan.first_price !== ''
+            ? ' data-plan-first-price="' + esc(String(plan.first_price)) + '"' : '') +
           (plan ? ' data-has-subscription="1" data-purchase="one_time"' +
             ' data-plan-every="' + esc(String((plan.interval && plan.interval.every) || 1)) +
             '" data-plan-unit="' + esc(String((plan.interval && plan.interval.unit) || 'month')) +
@@ -1507,15 +1558,67 @@
       };
       el.querySelectorAll('[data-offer-media-img]').forEach(wireOfferMediaImg);
       const declines = Array.from(el.querySelectorAll('[data-offer-decline]'));
-      const decline = declines[0] || null;
       const accepts = Array.from(el.querySelectorAll('[data-offer-accept]'));
+      const page = el.closest('.ckoffer-page');
+      const card = el.querySelector('[data-offer-card]');
+      const qtyHost = c => Array.from(el.querySelectorAll('[data-qty-owner]')).find(n =>
+        n.dataset.qtyOwner === c.dataset.offerId) || c;
+      const external = Array.from(page?.querySelectorAll('[data-repeat-action]') || []);
+      const buttons = [...accepts, ...declines, ...external];
+      const actionOf = b => b.dataset.repeatAction || (b.hasAttribute('data-offer-accept') ? 'accept' : 'decline');
+      const labels = new Map(buttons.map(b => [b, b.dataset.label || b.dataset.acceptTemplate || b.textContent]));
+      const config = action => findProductBlock(blocks, action, true)?.settings || {};
+      let confirmed = '', confirmationKey = '', done = false;
+      const currentSelection = () => {
+        if (!card || !el.isConnected || !page?.contains(card) || !card.dataset.offerId) return null;
+        const id = card.dataset.offerId, variant = card.querySelector('[data-offer-variant]');
+        const variantId = variant ? variant.value : card.dataset.defaultVariant || '';
+        const product = resolveRecommendation(settings, ctx).products.find(p => p.id === id);
+        if (!product || !availableProduct(product)) return null;
+        const v = (product.variants || []).find(item => item.id === variantId);
+        if ((product.variants?.length && !availableVariant(v)) || (variant && (!variant.value || variant.selectedOptions[0]?.disabled))) return null;
+        const qtyEl = qtyHost(card).querySelector('[data-offer-qty]');
+        const qty = Number(qtyEl ? qtyEl.value : card.dataset.defaultQty);
+        const bounds = qtyBounds(settings);
+        if (!Number.isInteger(qty) || qty < bounds.min || qty > bounds.max) return null;
+        const base = Number(v?.price ?? product.price);
+        const shownBase = Number(variant ? variant.selectedOptions[0]?.dataset.basePrice : card.dataset.basePrice);
+        const purchase = cardPurchase(card);
+        if (!Number.isFinite(base) || base <= 0 || base !== shownBase || (purchase === 'subscribe' && !activeSubscription(product))) return null;
+        return {id, variantId, variantTitle: v?.title || '', qty, purchase, base};
+      };
+      const consentOn = () => !!page?.querySelector('[data-offer-consent-check]:checked');
+      const amountDue = () => formatMoney(roundCurrency(Number(card?.dataset.subtotal || 0) + feeFor(settings, currency), currency), currency) + ' ' + currency;
+      function syncActions() {
+        const state = currentSelection();
+        const key = JSON.stringify(state);
+        if (confirmed && key !== confirmationKey) confirmed = '';
+        const purchase = cardPurchase(card);
+        const amount = amountDue();
+        const subscribeText = card?.dataset.subscribeTemplate || SUBSCRIBE_ACCEPT;
+        buttons.forEach(b => {
+          const action = actionOf(b), conf = config(action);
+          b.disabled = !state || adding || done;
+          const template = action === 'accept' && purchase === 'subscribe'
+            ? subscribeText
+            : labels.get(b);
+          const label = (b.querySelector('[data-accept-label]') || b);
+          label.textContent = done && action === 'accept' ? 'Added to order' :
+            adding && action === 'accept' ? 'Adding...' :
+            confirmed === action ? conf[action + '_confirm_text'] || (action === 'accept' ? 'Click again to confirm' : 'Click again to decline') :
+            !state && action === 'accept' && !done ? (card?.querySelector('[data-offer-variant]')?.value === '' ? 'Select a variant' : 'Product unavailable') :
+            String(template || '').replace(/\{amount\}/g, amount);
+        });
+      }
       const currency = ((ctx || {}).offer && ctx.offer.currency) || 'USD';
+      const quoteSlots = el.closest('.ckoffer-page')?.querySelectorAll('[data-secondary-quote]');
       let adding = false;
       const disableCardChoices = (card, disabled) => {
         if (!card) return;
         card.querySelectorAll('[data-offer-variant],[data-offer-qty],[data-offer-purchase],[data-offer-color],[data-offer-size],[data-offer-qty-dec],[data-offer-qty-inc]').forEach((control) => {
           control.disabled = !!disabled;
         });
+        if (qtyHost(card) !== card) qtyHost(card).querySelectorAll('[data-offer-qty],[data-offer-qty-dec],[data-offer-qty-inc]').forEach(control => { control.disabled = !!disabled; });
       };
       const cardPurchase = (card) => {
         if (!card || card.getAttribute('data-has-subscription') !== '1') return 'one_time';
@@ -1556,20 +1659,8 @@
           type: card.getAttribute('data-plan-discount-type') || 'percent',
           value: +card.getAttribute('data-plan-discount-value') || 0,
         },
+        first_price: card.hasAttribute('data-plan-first-price') ? card.getAttribute('data-plan-first-price') : null,
       });
-      const allPurchasableProductsAdded = () => accepts.every((button) =>
-        button.hasAttribute('data-offer-added') || button.hasAttribute('data-offer-unavailable'));
-      const refreshAcceptAvailability = () => {
-        accepts.forEach((button) => {
-          if (button.hasAttribute('data-offer-added')) {
-            button.disabled = true;
-            disableCardChoices(button.closest('[data-offer-card]'), true);
-            return;
-          }
-          const card = button.closest('[data-offer-card]');
-          if (card) updateCard(card);
-        });
-      };
       const updateUpsellThreshold = (card, quote) => {
         if (!ctx || ctx.checkoutPage !== 'upsell') return;
         const stateKey = upsellPreviewKey(ctx);
@@ -1584,13 +1675,14 @@
       const updateCard = (card) => {
         const variant = card.querySelector('[data-offer-variant]');
         const option = variant && variant.selectedOptions[0];
-        const qtyEl = card.querySelector('[data-offer-qty]');
-        const base = option ? (+option.dataset.basePrice || 0) : (+card.dataset.basePrice || 0);
-        const qty = qtyEl ? (+qtyEl.value || 1) : 1;
-        const quote = quotePrice(base, qty, settings, currency, ctx);
-        const validPrice = Number.isFinite(base) && base > 0;
+        const qtyEl = qtyHost(card).querySelector('[data-offer-qty]');
+        const usableVariant = !variant || !!option?.value && !option.disabled;
+        const base = !usableVariant ? 0 : option ? (+option.dataset.basePrice || 0) : (+card.dataset.basePrice || 0);
+        const qty = qtyEl ? (+qtyEl.value || 1) : (+card.dataset.defaultQty || 1);
         const purchase = cardPurchase(card);
         const plan = cardPlan(card);
+        const quote = dueQuote(base, qty, settings, currency, purchase, plan);
+        const validPrice = Number.isFinite(base) && base > 0;
         const recurringUnit = card.getAttribute('data-has-subscription') === '1'
           ? planRecurringUnit(base, plan, currency) : 0;
         const recurringSubtotal = roundCurrency(recurringUnit * qty, currency);
@@ -1601,11 +1693,14 @@
         card.dataset.recurringUnit = String(recurringUnit);
         const price = card.querySelector('.cko-price-group');
         const recurring = card.querySelector('[data-offer-recurring]');
-        const accept = card.querySelector('[data-offer-accept]') || accepts.find(a => a.dataset.offerId === card.dataset.offerId);
         if (price) {
           price.innerHTML = priceMarkup(priceSettings,resolveProductChrome(settings),quote,option?.dataset.compare ?? price.dataset.catalogCompare,feeFor(settings,currency),currency,ctx,validPrice);
         }
         if (card === el.querySelector('[data-offer-card]')) {
+          quoteSlots?.forEach(slot => {
+            slot.innerHTML = secondaryQuote(quote, option?.dataset.compare ?? card.dataset.primaryCompare, currency,
+              validPrice && card.dataset.eligibleVariant !== '0' && usableVariant);
+          });
           const reference = quote.discountAmount > 0 ? base : Number(option?.dataset.compare ?? price?.dataset.catalogCompare) || base;
           el.querySelectorAll('[data-price-token]').forEach(token => {
             token.textContent = formatMoney(token.dataset.priceToken === 'amount' ? quote.subtotal : reference,currency) + ' ' + currency;
@@ -1616,7 +1711,7 @@
         const subtotalEl = card.querySelector('[data-offer-subtotal]');
         const totalEl = card.querySelector('[data-offer-total]');
         if (subtotalEl) subtotalEl.textContent = formatMoney(quote.subtotal, currency) + ' ' + currency;
-        if (totalEl) totalEl.textContent = formatMoney(quote.subtotal, currency) + ' ' + currency;
+        if (totalEl) totalEl.textContent = formatMoney(roundCurrency(quote.subtotal + feeFor(settings,currency),currency), currency) + ' ' + currency;
         const stockEl = card.querySelector('[data-offer-stock]');
         if (stockEl) {
           const counted = option && option.dataset.inventory != null && option.dataset.inventory !== ''
@@ -1652,11 +1747,27 @@
           }
         }
         const fee = feeFor(settings, currency);
-        if (bdRows && bdBlock && card === el.querySelector('[data-offer-card]')) bdRows.innerHTML = breakdownRows(bdBlock.settings || {}, quote, fee, currency);
+        if (bdRows && bdBlock && card === el.querySelector('[data-offer-card]')) bdRows.innerHTML = breakdownRows({...bdBlock.settings,shipping_line_name:settings.shipping_line_name}, quote, fee, currency);
         if (recurring) {
           recurring.textContent = recurringCopy(recurringSubtotal, currency, plan.interval);
           recurring.hidden = purchase !== 'subscribe';
         }
+        const terms = [purchase, quote.subtotal, recurringSubtotal, plan.interval.every, plan.interval.unit].join('|');
+        if (card.dataset.consentTerms && card.dataset.consentTerms !== terms) {
+          page?.querySelectorAll('[data-offer-consent-check]').forEach((box) => { box.checked = false; });
+          page?.querySelectorAll('[data-offer-consent-hint]').forEach((hint) => { hint.hidden = true; });
+        }
+        card.dataset.consentTerms = terms;
+        const showConsent = purchase === 'subscribe' && card.dataset.consentRequired === '1';
+        const consentLabel = String(card.dataset.consentTemplate || CONSENT_TEXT)
+          .replace(/\{amount\}/g, amountDue())
+          .replace(/\{recurring\}/g, formatMoney(recurringSubtotal, currency) + ' ' + currency)
+          .replace(/\{interval\}/g, intervalLabel(plan.interval));
+        page?.querySelectorAll('[data-offer-consent]').forEach((node) => {
+          node.hidden = !showConsent;
+          const span = node.querySelector('[data-offer-consent-label]');
+          if (span) span.textContent = consentLabel;
+        });
         if (settings.sync_variant_image !== false && !settings.use_custom_image && card.dataset.mediaVariant !== variant?.value) {
           card.dataset.mediaVariant = variant?.value || '';
           const img = option && option.getAttribute('data-image');
@@ -1684,34 +1795,52 @@
             card.setAttribute('data-offer-image', img);
           }
         }
-        if (accept && !accept.hasAttribute('data-offer-added')) {
-          const needVariant = accept.hasAttribute('data-offer-need-variant') && !(variant && variant.value);
-          if (!validPrice) {
-            accept.disabled = true;
-            accept.setAttribute('data-offer-unavailable', '1');
-            accept.textContent = 'Product unavailable';
-          } else if (needVariant) {
-            accept.disabled = true;
-            accept.textContent = 'Select a variant';
-          } else {
-            accept.removeAttribute('data-offer-unavailable');
-            accept.disabled = adding;
-            const amount = formatMoney(roundCurrency(quote.subtotal + fee, currency), currency) + ' ' + currency;
-            accept.textContent = String(accept.dataset.acceptTemplate || 'Add to my order · {amount}').replace(/\{amount\}/g, amount);
-          }
-        }
-        const qtyDec = card.querySelector('[data-offer-qty-dec]');
-        const qtyInc = card.querySelector('[data-offer-qty-inc]');
+        const qtyDec = qtyHost(card).querySelector('[data-offer-qty-dec]');
+        const qtyInc = qtyHost(card).querySelector('[data-offer-qty-inc]');
         const minQty = qtyEl ? (+qtyEl.getAttribute('min') || 1) : 1;
         const maxQty = qtyEl ? (+qtyEl.getAttribute('max') || 10) : 10;
-        if (qtyDec) qtyDec.disabled = qty <= minQty || !!card.querySelector('[data-offer-accept][data-offer-added]');
-        if (qtyInc) qtyInc.disabled = qty >= maxQty || !!card.querySelector('[data-offer-accept][data-offer-added]');
-        updateUpsellThreshold(card, quote);
+        if (qtyDec) qtyDec.disabled = adding || done || qty <= minQty;
+        if (qtyInc) qtyInc.disabled = adding || done || qty >= maxQty;
+        syncActions();
+        if (validPrice && usableVariant) updateUpsellThreshold(card, quote);
         return Object.assign(quote, { purchase, recurringUnit, recurringSubtotal, plan });
       };
+      const mountConsent = (spot, before) => {
+        if (!spot || spot.querySelector(':scope > [data-offer-consent]')) return;
+        const label = document.createElement('label');
+        label.className = 'cko-consent';
+        label.hidden = true;
+        label.setAttribute('data-offer-consent', '');
+        label.innerHTML = '<input type="checkbox" data-offer-consent-check><span data-offer-consent-label></span>';
+        const hint = document.createElement('p');
+        hint.className = 'cko-consent-hint';
+        hint.hidden = true;
+        hint.setAttribute('data-offer-consent-hint', '');
+        hint.textContent = 'Check the box to subscribe.';
+        spot.insertBefore(label, before || null);
+        spot.insertBefore(hint, before || null);
+      };
+      el.querySelectorAll('.cko-accept-wrap').forEach((wrap) => {
+        mountConsent(wrap, wrap.querySelector(':scope > .cko-accept-row, :scope > [data-offer-accept]'));
+      });
+      page?.querySelectorAll('[data-repeat-action="accept"]').forEach((button) => {
+        if (button.closest('.cko-accept-wrap')) return;
+        mountConsent(button.parentElement, button);
+      });
+      if (page && page.dataset.consentWired !== '1') {
+        page.dataset.consentWired = '1';
+        page.addEventListener('change', (event) => {
+          const box = event.target && event.target.closest && event.target.closest('[data-offer-consent-check]');
+          if (!box || !page.contains(box)) return;
+          page.querySelectorAll('[data-offer-consent-check]').forEach((other) => { other.checked = box.checked; });
+          page.querySelectorAll('[data-offer-consent-hint]').forEach((hint) => { hint.hidden = true; });
+          if (typeof page._offerSync === 'function') page._offerSync();
+        });
+      }
+      if (page) page._offerSync = syncActions;
       el.querySelectorAll('[data-offer-card]').forEach((card) => {
         const variant = card.querySelector('[data-offer-variant]');
-        const qty = card.querySelector('[data-offer-qty]');
+        const qty = qtyHost(card).querySelector('[data-offer-qty]');
         if (variant) variant.addEventListener('change', () => updateCard(card));
         if (qty) qty.addEventListener('change', () => updateCard(card));
         card.querySelectorAll('[data-offer-media]').forEach((dot) => {
@@ -1748,8 +1877,8 @@
             updateCard(card);
           });
         });
-        const qtyDec = card.querySelector('[data-offer-qty-dec]');
-        const qtyInc = card.querySelector('[data-offer-qty-inc]');
+        const qtyDec = qtyHost(card).querySelector('[data-offer-qty-dec]');
+        const qtyInc = qtyHost(card).querySelector('[data-offer-qty-inc]');
         if (qtyDec) qtyDec.addEventListener('click', () => {
           if (!qty || qtyDec.disabled) return;
           const minQty = +qty.getAttribute('min') || 1;
@@ -1776,25 +1905,37 @@
         syncAxisVariant(card);
         updateCard(card);
       });
-      accepts.forEach((accept) => {
-        accept.addEventListener('click', (e) => {
+      syncActions();
+      buttons.forEach((button) => {
+        button.addEventListener('click', (e) => {
           e.preventDefault();
-          if (accept.disabled || adding) return;
-          if (accept.getAttribute('data-second-click') === '1' && accept.getAttribute('data-confirmed') !== '1') {
-            accept.setAttribute('data-confirmed', '1');
-            accept.textContent = accept.getAttribute('data-confirm-text') || 'Click again to confirm';
+          if (button.closest('.os-builder:not(.os-controls-off,.os-full-preview,.os-buyer-embed)')) return;
+          const selection = currentSelection(), action = actionOf(button);
+          if (!selection || adding || done || button.disabled) { syncActions(); return; }
+          if (action === 'accept' && selection.purchase === 'subscribe' && card && card.dataset.consentRequired === '1' && !consentOn()) {
+            page?.querySelectorAll('[data-offer-consent-hint]').forEach((hint) => { hint.hidden = false; });
             return;
           }
+          const key = JSON.stringify(selection);
+          if ((config(action)['require_second_click_'+action] ?? settings['require_second_click_'+action]) &&
+              (confirmed !== action || confirmationKey !== key)) {
+            confirmed = action; confirmationKey = key; syncActions();
+            return;
+          }
+          confirmed = '';
           adding = true;
-          accepts.forEach((button) => { button.disabled = true; });
-          declines.forEach((button) => { button.disabled = true; });
-          accept.textContent = 'Adding\u2026';
+          syncActions();
+          if (action === 'decline') {
+            OS.goCheckoutPage(ctx.checkoutPage === 'upsell' ? 'downsell' : 'thankyou');
+            return;
+          }
+          disableCardChoices(card, true);
           setTimeout(() => {
-            const id = accept.getAttribute('data-offer-id');
-            const card = accept.closest('[data-offer-card]') || Array.from(el.querySelectorAll('[data-offer-card]')).find(c => c.dataset.offerId === id);
-            const quote = card ? updateCard(card) : quotePrice(0, 1, settings, currency, ctx);
-            const variant = card && card.querySelector('[data-offer-variant]');
-            const qty = card && card.querySelector('[data-offer-qty]');
+            if (key !== JSON.stringify(currentSelection())) {
+              adding = false; disableCardChoices(card,false); if (el.isConnected) updateCard(card); return;
+            }
+            const {id,variantId,variantTitle,qty} = selection;
+            const quote = updateCard(card);
             const current = Object.assign({}, OS.ckState['post-purchase-accepted'] || {});
             if (id) current[id] = true;
             OS.ckSet('post-purchase-accepted', current);
@@ -1806,10 +1947,11 @@
               id: 'offer-' + ((ctx && ctx.checkoutPage) || 'upsell') + '-' + (id || locked.length + 1),
               productId: id,
               title: (card && card.getAttribute('data-offer-title')) || 'Offer product',
-              variant: variant && variant.selectedOptions[0] ? variant.selectedOptions[0].textContent : '',
-              variantId: variant ? variant.value : '',
-              variant_id: variant ? variant.value : '',
-              qty: qty ? (+qty.value || 1) : 1,
+              variant: variantTitle,
+              variantId,
+              variant_id: variantId,
+              qty,
+              offerShipping: feeFor(settings,currency),
               price: quote.finalUnit,
               compareAt: quote.discountAmount > 0 ? quote.basePrice : 0,
               base_price: quote.basePrice,
@@ -1824,6 +1966,7 @@
               offer_final_price: quote.finalUnit,
               purchaseOption: quote.purchase || 'one_time',
               is_subscribe: subscribe,
+              subscriptionConsent: subscribe ? (card && card.dataset.consentRequired === '1' ? 'checked' : 'not_required') : undefined,
               recurringPrice: subscribe ? quote.recurringUnit : 0,
               subscription: subscribe ? {
                 label: intervalLabel((quote.plan && quote.plan.interval) || {}),
@@ -1838,30 +1981,13 @@
             const existingLine = locked.findIndex((item) => item.id === line.id);
             if (existingLine >= 0) locked[existingLine] = line; else locked.push(line);
             OS.ckState['post-purchase-accepted-lines'] = locked;
-            accept.setAttribute('data-offer-added', '1');
-            accept.removeAttribute('data-offer-unavailable');
+            accepts.forEach(b => b.setAttribute('data-offer-added','1'));
             disableCardChoices(card, true);
-            accept.textContent = 'Added to order';
-            adding = false;
-            if (allPurchasableProductsAdded()) {
-              setTimeout(() => OS.goCheckoutPage('thankyou'), 350);
-              return;
-            }
-            refreshAcceptAvailability();
-            declines.forEach((button) => { button.disabled = false; });
+            done = true; adding = false; syncActions();
+            setTimeout(() => { if (el.isConnected) OS.goCheckoutPage('thankyou'); },350);
           }, 500);
         });
       });
-      declines.forEach((btn) => btn.addEventListener('click', (e) => {
-        e.preventDefault();
-        if (adding) return;
-        if (btn.getAttribute('data-second-click') === '1' && btn.getAttribute('data-confirmed') !== '1') {
-          btn.setAttribute('data-confirmed', '1');
-          btn.textContent = btn.getAttribute('data-confirm-text') || 'Click again to decline';
-          return;
-        }
-        OS.goCheckoutPage(ctx && ctx.checkoutPage === 'upsell' ? 'downsell' : 'thankyou');
-      }));
       const carousel = el.querySelector('.cko-carousel');
       if (carousel) {
         const cards = Array.from(carousel.querySelectorAll('[data-offer-card]'));
@@ -1945,7 +2071,7 @@
   .cko-offers.has-price-color .cko-pitch-amount{color:var(--cko-price-color)}
   .cko-offers.img-soft-shadow .cko-media{background:transparent;border:0;box-shadow:0 6px 18px rgba(17,24,39,.12);overflow:visible;border-radius:8px}
   .cko-offers.img-soft-shadow .cko-media-slide{background:transparent;border-radius:8px;overflow:hidden}
-  .cko-offers.btn-size-large .cko-accept{height:52px;min-height:52px;font-size:16px}
+  .cko-offers.btn-size-large .cko-accept{min-height:52px;font-size:16px}
   /* Mobile stacked_promo: keep image_size %, cap ≤150px centered; soft shadow not clipped. */
   .ckpage.mob .cko-offers.scale-stacked-promo{max-width:100%;box-sizing:border-box;overflow:visible}
   .ckpage.mob .cko-offers.scale-stacked-promo .cko-panel{max-width:100%;width:100%;box-sizing:border-box;overflow:visible}
@@ -2002,9 +2128,8 @@
   .cko-media-nums{display:flex;gap:6px}
   .cko-media-num{min-width:28px;height:28px;border:1px solid #e5e7eb;border-radius:6px;background:#fff;cursor:pointer;font:inherit;font-size:12px;font-weight:650}
   .cko-media-num.on{border-color:#121927;background:#121927;color:#fff}
-  .cko-btn-secondary.cko-accept{background:#fff !important;color:#121927 !important;border:1px solid #d1d5db}
-  .cko-btn-plain.cko-accept,.cko-btn-plain.cko-decline{background:transparent !important;border:0;text-decoration:underline;height:auto;box-shadow:none}
-  .cko-btn-plain.cko-accept{color:#121927 !important}
+  .cko-btn-plain.cko-accept{text-decoration:underline;box-shadow:none}
+  .cko-btn-plain.cko-decline{background:transparent !important;border:0;text-decoration:underline;height:auto;box-shadow:none}
   .cko-btn-plain.cko-decline{color:var(--cko-decline-color,#121927) !important}
   .cko-btn-secondary.cko-decline{display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:0 16px;border:1px solid #d1d5db;border-radius:12px;background:#fff;text-decoration:none}
   .cko-btn-primary.cko-decline{display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:0 16px;border:0;border-radius:12px;background:var(--ck-btn-bg);color:var(--ck-btn-text);text-decoration:none}
@@ -2066,6 +2191,11 @@
   .cko-purchase-opt.on{border-color:#9ca3af;background:#f3f4f6}
   .cko-purchase-opt:disabled{opacity:.6;cursor:default}
   .cko-recurring{margin-top:8px;color:var(--ck-muted);font-size:12px;line-height:1.4}
+  .cko-consent{display:flex;align-items:flex-start;gap:8px;margin:0 0 8px;font-size:13px;line-height:1.4;text-align:left}
+  .cko-consent[hidden]{display:none}
+  .cko-consent input{margin:2px 0 0;flex:none}
+  .cko-consent-hint{margin:0 0 8px;color:#b42318;font-size:12px;line-height:1.4;text-align:left}
+  .cko-consent-hint[hidden]{display:none}
   .cko-choice{display:flex;min-width:0;flex-direction:column;border:1px solid var(--ck-input-border);border-radius:var(--ck-input-radius);padding:6px 10px;box-sizing:border-box}
   .cko-variant-choice{width:100%}
   .cko-qty-choice{width:175px;margin-top:12px}
@@ -2083,7 +2213,12 @@
   .cko-disc-preview-head{display:flex;align-items:center;justify-content:space-between;gap:8px}.cko-disc-preview-head strong{font-size:12.5px}.cko-disc-preview-head span{color:#6a7482;font-size:10.5px}
   .cko-disc-preview p{margin:7px 0 0}.cko-disc-note{color:#6a7482}.cko-disc-error{margin-top:8px;color:#a63b32}
   .cko-accept-wrap{display:flex;flex-direction:column;width:100%;margin:0}
-  .cko-accept{width:100%;height:50px;margin:0;padding:8px 12px;border:0;border-radius:12px;font:inherit;font-size:14px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;box-sizing:border-box}
+  .cko-accept{width:100%;max-width:100%;min-width:0;min-height:50px;align-self:flex-start;margin:0;padding:0 12px;border:0;border-radius:12px;font:inherit;font-size:14px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;box-sizing:border-box}
+  .cko-accept-icon{display:inline-flex;flex:none}
+  .cko-accept-row{display:flex;align-items:end;gap:8px;width:100%;min-width:0}
+  .cko-accept-row .cko-qty{flex:0 0 auto;max-width:45%}
+  .cko-accept-row .cko-accept{flex:1;align-self:end}
+  .cko-accept [data-accept-label]{min-width:0;overflow-wrap:anywhere;white-space:normal}
   .cko-banner{margin-top:8px;padding:8px 10px;border-radius:8px;font-size:var(--ck-small-fs);line-height:1.4}
   .cko-banner-ok{background:#e8f7ee;color:#18713d}
   .cko-banner-err{background:#fdecec;color:#b42318}
@@ -2175,14 +2310,10 @@
     const merchandise = roundCurrency(lines.reduce((sum, line) => sum + line.merchandise, 0), cur);
     const discount = roundCurrency(lines.reduce((sum, line) => sum + line.discount, 0), cur);
     const goods = roundCurrency(lines.reduce((sum, line) => sum + line.subtotal, 0), cur);
-    let shipping = 0;
-    let shippingFree = true;
-    let showShipping = s.show_shipping !== false;
+    const shipping = feeFor(s,cur);
+    const shippingFree = shipping === 0;
+    const showShipping = s.show_shipping !== false;
     const shippingLabel = s.shipping_line_name || 'Shipping';
-    if ((s.shipping_mode || 'free') === 'specific') {
-      shipping = roundCurrency(Math.max(0, +s.shipping_amount || 0), cur);
-      shippingFree = shipping === 0;
-    }
     return {
       lines: lines,
       merchandise: merchandise,

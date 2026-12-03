@@ -48,7 +48,7 @@
       const bg = s.background_color || 'var(--ck-h-bg)';
       const txt = s.text_color || 'var(--ck-h-text)';
       const accent = s.accent_color || 'var(--ck-h-accent)';
-      const height = (mob ? (tk.header && tk.header.header_height_mobile) || 56 : (tk.header && tk.header.header_height_pc) || 64);
+      const height = (mob ? (tk.header && tk.header.header_height_mobile) || 44 : (tk.header && tk.header.header_height_pc) || 80);
       const lwPc = Number(s.logo_width); const lwMob = Number(s.logo_width_mobile);
       const logoW = isFinite(lwPc) && lwPc > 0 ? lwPc : 120;
       const logoWMob = isFinite(lwMob) && lwMob > 0 ? lwMob : 100;

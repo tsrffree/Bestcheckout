@@ -198,7 +198,7 @@
   function ensureSections() {
     if (_sectionsP) return _sectionsP;
     const kinds = ['announcement-bar', 'header', 'footer', 'collection-banner', 'collection-list', 'collection-page', 'list-collections',
-      'checkout-header', 'checkout-offer-header', 'checkout-offer-progress', 'checkout-offer-video', 'checkout-offer-image', 'checkout-offer-divider', 'checkout-offer-product',
+      'checkout-header', 'checkout-offer-header', 'checkout-offer-progress', 'checkout-offer-video', 'checkout-offer-image', 'checkout-offer-divider', 'checkout-offer-product', 'checkout-offer-actions',
       'checkout-express', 'checkout-contact', 'checkout-shipping-info', 'checkout-shipping-method',
       'checkout-payment', 'checkout-cta', 'checkout-order-summary', 'checkout-order-summary-bar', 'checkout-policy-links',
       'checkout-product-upsell', 'checkout-shipping-insurance', 'checkout-vip-club',
@@ -376,7 +376,9 @@
   }
   function matBlock(def, seed) {
     const bd = blockDef(def, seed.kind);
-    return { id: seed.id || uid('blk'), kind: seed.kind, hidden: !!seed.hidden, settings: Object.assign(blockDefaults(bd), seed.settings || {}) };
+    const settings = Object.assign(blockDefaults(bd), seed.settings || {});
+    if (def === defForKind('checkout-offer-product') && seed.kind === 'price_breakdown') stripOfferFees(settings);
+    return { id: seed.id || uid('blk'), kind: seed.kind, hidden: !!seed.hidden, settings };
   }
   function blockDef(def, blockKind) {
     if (!def || !def.blocks) return null;
@@ -395,11 +397,35 @@
       }
     }
     const settings = normalizeSectionSettings(def, Object.assign(sectionDefaults(def), seed.settings || {}));
+    if (seed.kind === 'checkout-offer-product') {
+      const original = Array.isArray(seed.blocks) ? seed.blocks : [];
+      const explicit = readOfferFees(seed.settings,original.find(b=>b?.kind==='price_breakdown')?.settings);
+      // Only a genuinely new Product gets the fallback block's fee defaults.
+      const fees = !Array.isArray(seed.blocks) && !Object.keys(explicit).length
+        ? readOfferFees(null,blocks.find(b=>b.kind==='price_breakdown')?.settings) : explicit;
+      storeOfferFees(settings,fees);
+      blocks.filter(b=>b.kind==='price_breakdown').forEach(b=>stripOfferFees(b.settings));
+    }
     const inst = { id: seed.id || uid('sec'), kind: seed.kind, hidden: !!seed.hidden, settings, blocks };
     if (seed.zone) inst.zone = seed.zone;
     return inst;
   }
-  // Migrate legacy page-level Price breakdown sections & Shipping-block fee settings into Product's price_breakdown block.
+  // Quote data belongs to Product. The optional display block projects these
+  // fields into its existing panel without owning or serializing a second copy.
+  const feeKeys = ['shipping_mode','shipping_amount','shipping_line_name'];
+  function stripOfferFees(settings) {
+    feeKeys.forEach(k=>delete settings[k]);
+  }
+  function readOfferFees(settings,...sources) {
+    if (settings?.offer_shipping) return {...settings.offer_shipping};
+    const fees = {};
+    for (const src of [settings,...sources]) for (const k of feeKeys) if (src?.[k] != null) fees[k]=src[k];
+    return fees;
+  }
+  function storeOfferFees(settings,fees) {
+    stripOfferFees(settings);
+    if (Object.keys(fees).length) settings.offer_shipping=fees;
+  }
   const priceDiscountKeys = ['discount_type', 'discount_value', 'discount_name', 'apply_discount'];
   function movePriceDiscount(from, to) {
     for (const key of priceDiscountKeys) {
@@ -427,13 +453,9 @@
           k === 'shipping_amount' && String(s[k]).trim() && Number.isFinite(Number(s[k])) ? Number(s[k]) : s[k])).size > 1;
         const oldShipping = shipping.map(b => b.settings);
         const current = price && price.settings;
-        if (!shipping.length || !current || current[k] == null) {
-          return differs([p.settings, ...oldShipping, pageSettings, current]);
-        }
-        // Resolve the Shipping/current pair. A Product mirror may match either.
-        // Independent conflicting legacy sources still require review.
-        return differs(oldShipping) || differs([current, pageSettings]) ||
-          (differs([p.settings, current]) && (!oldShipping.some(s => s && s[k] != null) || differs([p.settings, ...oldShipping])));
+        // Product flat keys were also materialized as schema defaults in old
+        // snapshots. A block's explicit value takes precedence over this mirror.
+        return differs(oldShipping) || differs([current,pageSettings]);
       });
     });
   }
@@ -455,30 +477,22 @@
       let breakdown = blocks.find((b) => b && b.kind === 'price_breakdown');
       const oldIndex = index === 0 ? sections.findIndex((s) => s && s.kind === 'checkout-offer-price-breakdown') : -1;
       const old = sections[oldIndex];
-      const fees = {};
-      const feeKeys = ['shipping_mode', 'shipping_amount', 'shipping_line_name'];
-      // Only combine compatible explicit values, before materializing schema defaults.
-      [product.settings, ...blocks.filter(b => b && b.kind === 'shipping').map(b => b.settings), old && old.settings].forEach((settings) => {
-        feeKeys.forEach((k) => { if (settings && settings[k] != null) fees[k] = settings[k]; });
-      });
-      const migrated = Object.assign({}, fees);
+      const fees = readOfferFees(product.settings,...blocks.filter(b=>b?.kind==='shipping').map(b=>b.settings),old?.settings,breakdown?.settings);
+      const migrated = {};
       ['show_breakdown', 'show_extra', 'show_free_shipping', 'alignment', 'position'].forEach((k) => {
         if (old && old.settings && old.settings[k] !== undefined) migrated[k] = old.settings[k];
       });
       product.blocks = blocks.filter((b) => !b || b.kind !== 'shipping');
       if (breakdown) {
         breakdown.settings = Object.assign({}, migrated, breakdown.settings);
-        feeKeys.forEach(k => {
-          if (breakdown.settings[k] == null && fees[k] != null) breakdown.settings[k] = fees[k];
-        });
+        stripOfferFees(breakdown.settings);
         if (old && old.hidden) breakdown.hidden = true;
-      } else if (old || fees.shipping_mode === 'specific' || (shipping && Object.keys(fees).length)) {
+      } else if (old || (shipping && Object.keys(fees).length)) {
         breakdown = matBlock(defForKind('checkout-offer-product'), { id: old && old.id, kind: 'price_breakdown', hidden: !!(old && old.hidden), settings: Object.assign({ show_breakdown: !!old }, migrated) });
         const accept = product.blocks.findIndex((b) => b && b.kind === 'accept');
         product.blocks.splice(migrated.position === 'bottom' || accept < 0 ? product.blocks.length : accept, 0, breakdown);
       }
-      if (breakdown && product.settings) feeKeys.forEach((k) => { delete product.settings[k]; });
-      else if (shipping) product.settings = Object.assign({}, product.settings, fees);
+      if (product.settings || Object.keys(fees).length) storeOfferFees(product.settings ||= {}, fees);
       if (old) sections.splice(oldIndex, 1);
     });
     return sections;
@@ -487,7 +501,9 @@
   function materializeOfferSections(seeds) {
     const copy = clone(seeds);
     copy.forEach(seed => {
-      if (seed.kind === 'checkout-offer-product' && !(Array.isArray(seed.blocks) && seed.blocks.length)) {
+      if (seed.kind === 'checkout-offer-product' && !Array.isArray(seed.blocks)) {
+        const explicit = readOfferFees(seed.settings);
+        if (Object.keys(explicit).length) storeOfferFees(seed.settings,explicit);
         seed.blocks = defForKind(seed.kind).defaultBlocks();
       }
     });
@@ -584,7 +600,8 @@
   // components they can be added / hidden / deleted / dragged, but they never affect order
   // totals and most carry their own Section + Block lists.
   const CK_CONTENT = (D.CHECKOUT_CONTENT || []).map((e) => e.kind);
-  const isCheckoutContent = (kind) => CK_CONTENT.indexOf(kind) >= 0;
+  const isCheckoutContent = (kind) => CK_CONTENT.indexOf(kind) >= 0 ||
+    (isOfferPage() && (kind === 'checkout-offer-accept' || kind === 'checkout-offer-decline'));
   const isCheckoutAddable = (kind) => isCheckoutCommerce(kind) || isCheckoutContent(kind);
   const isSingletonKind = (kind) => { const d = SECTIONS[kind]; return !!(d && d.singleton); };
   // Active insertion-zone/catalog set. Offer pages reuse Checkout content/trust components
@@ -1646,7 +1663,10 @@
         const role = line.orderRole || (offerFlow.mergeWindowClosed ? 'LATE_UPSELL' : 'BASE');
         const target = orders.find((order) => order.orderRole === role) ||
           orders.find((order) => order.orderRole === 'BASE') || orders[0];
-        if (target) target.lines.push(line);
+        if (target) {
+          target.lines.push(line);
+          target.shipping=(+target.shipping || 0) + (+line.offerShipping || 0);
+        }
       });
       snap.orders = orders.filter((order) => (order.lines || []).length > 0).map((order) => {
         order.subtotal = order.lines.reduce((total, line) =>
@@ -1665,6 +1685,7 @@
       snap.totalPaid = snap.orders.reduce((total, order) => total + (+order.paid || 0), 0);
     } else {
       snap.lines = (snap.lines || []).filter((line) => !line.upsell && !line.downsell).concat(accepted);
+      snap.shipping=accepted.reduce((sum,line)=>sum+(+line.offerShipping || 0),+snap.shipping || 0);
       snap.subtotal = snap.lines.reduce((total, line) => total + (+line.price || 0) * (+line.qty || 1), 0);
       snap.discount = (snap.discounts || []).reduce((total, item) =>
         total + (+item.product || 0) + (+item.order || 0) + (+item.shipping || 0), 0);
@@ -1838,11 +1859,14 @@
 
     const announceHtml = zoneHtml('announce');
     const header = wrap(byKind('checkout-offer-header'), true);
-    const mainInner = zoneHtml('header') +
+    let quoteHtml = '';
+    const product = byKind('checkout-offer-product');
+    const productHtml = product && !product.hidden ? wrapSection(product, false, html => { quoteHtml = html; }) : '';
+    const mainInner = (zoneHtml('header') +
       wrap(byKind('checkout-offer-progress')) +
       zoneHtml('progress') +
-      wrap(byKind('checkout-offer-product')) +
-      zoneHtml('offer');
+      productHtml +
+      zoneHtml('offer')).replace(/<span data-secondary-quote(?:="")?><\/span>/g, () => '<span data-secondary-quote>' + quoteHtml + '</span>');
     // Lasso contentWidth is the content column itself — keep page pad outside that budget on desktop.
     const padX = mob ? (L.mobile_page_padding || 16) : 0;
     const padY = mob ? 16 : (L.section_spacing || 24);
@@ -1921,19 +1945,21 @@
     const inner = def ? safeRender(def, inst, scope, inst.id, false, transHdr) : unknown(inst.kind);
     return '<div class="os-sec' + (sel ? ' active' : '') + (transHdr ? ' os-sec-overlay' : '') + '" data-csel-global="' + scope + '"><span class="os-sec-tag">' + esc(scope === 'announcement' ? 'Announcement' : scope[0].toUpperCase() + scope.slice(1)) + '</span>' + inner + '</div>';
   }
-  function wrapSection(s, isFirst) {
+  function wrapSection(s, isFirst, onPrimaryQuote) {
     const def = SECTIONS[s.kind]; const sel = ED.selection.kind === 'section' && ED.selection.sectionId === s.id;
-    const inner = def ? safeRender(def, s, 'section', s.id, isFirst) : unknown(s.kind);
+    const inner = def ? safeRender(def, s, 'section', s.id, isFirst, false, onPrimaryQuote) : unknown(s.kind);
     return '<div class="os-sec' + (sel ? ' active' : '') + '" data-csel="' + s.id + '" data-preview-id="section:' + s.id + '"><span class="os-sec-tag">' + esc(sectionLabel(s)) + '</span>' + inner + '</div>';
   }
-  function safeRender(def, inst, scope, id, isFirst, transHdr) {
+  function safeRender(def, inst, scope, id, isFirst, transHdr, onPrimaryQuote) {
     try {
       const selBlk = (ED.selection.kind === 'block' && ED.selection.sectionId === id) ? ED.selection.blockId : null;
       const selBool = (scope === 'section' ? (ED.selection.kind === 'section' && ED.selection.sectionId === id) : ED.selection.kind === scope);
       // Product projects its blocks into settings while rendering. Those derived
       // values are not merchant edits and must never leak into a named draft.
       const settings = ED.namedDraft && inst.kind === 'checkout-offer-product' ? clone(inst.settings) : inst.settings;
-      return def.render(settings, inst.blocks || [], productCtx(ctxFor(scope, id, selBool, selBlk, isFirst, transHdr),inst));
+      const ctx = productCtx(ctxFor(scope, id, selBool, selBlk, isFirst, transHdr),inst);
+      if (onPrimaryQuote) ctx.onPrimaryQuote = onPrimaryQuote;
+      return def.render(settings, inst.blocks || [], ctx);
     } catch (e) { return '<div class="os-render-err">⚠ ' + esc(def.kind) + ' failed to render: ' + esc(e.message) + '</div>'; }
   }
   function unknown(kind) { return '<div class="os-render-err">Section “' + esc(kind) + '” isn’t available yet.</div>'; }
@@ -1980,7 +2006,7 @@
         renderStandalonePreview();
         return;
       }
-      if (target.closest('[data-offer-accept]')) {
+      if (target.closest('[data-offer-accept],[data-repeat-action="accept"]')) {
         previewBoundaryNotice('Simulated add only — the live order and payment method are unchanged.');
         return;
       }
@@ -1999,6 +2025,19 @@
   }
   function wireCanvas() {
     const frame = document.getElementById('os-frame'); if (!frame) return;
+    // An adjacent right-aligned decision belongs under the copy of a left-image
+    // row. Move its own selectable section, never a duplicate of its button.
+    frame.querySelectorAll('.ckoffer-main > .os-sec').forEach(section => {
+      const row = section.querySelector('.mwtx .mwt-row:only-child');
+      const copy = row?.querySelector(':scope > .mwt-media + .mwt-copy');
+      if (!copy) return;
+      let next = section.nextElementSibling;
+      while (next?.matches('.os-sec') && next.querySelector(':scope > .ck-repeat-action.right')) {
+        const following = next.nextElementSibling;
+        copy.appendChild(next);
+        next = following;
+      }
+    });
     wireFloatFields(frame);
     if (ED.previewOnly) wirePreviewBoundaries(frame);
     if (ED.previewOnly || ED.fullPreview) {
@@ -2021,7 +2060,7 @@
         if (e.target.closest('[data-csel]') !== el) return;
         e.stopPropagation();
         const blk = e.target.closest('[data-block-id]'); const id = el.getAttribute('data-csel');
-        if (blk && el.contains(blk)) { select({ kind: 'block', sectionId: id, blockId: blk.getAttribute('data-block-id') }); return; }
+        if (blk && el.contains(blk) && blk.closest('[data-csel]') === el) { select({ kind: 'block', sectionId: id, blockId: blk.getAttribute('data-block-id') }); return; }
         select({ kind: 'section', sectionId: id });
       }));
     }
@@ -2085,8 +2124,17 @@
       // Order Summary blocks stay all-or-nothing; other checkout blocks can be removed like live.
       const rmBlk = (!isCheckout() || (isCheckoutAddable(s.kind) && !isOrderSummaryLockedBlocks(s.kind)))
         ? '<button class="os-remove" data-remove-blk="' + sel.sectionId + ':' + bl.id + '">' + I.trash + ' Remove block</button>' : '';
+      let panel = s.kind === 'checkout-offer-product' && bl.kind === 'price_breakdown'
+        ? {...blockDefaults(bd),...bl.settings,...s.settings.offer_shipping} : bl.settings;
+      if (panel !== bl.settings && panel.shipping_mode === 'specific' && s.settings.offer_shipping?.shipping_amount == null) panel.shipping_amount=0;
+      if (s.kind === 'checkout-offer-product' && bl.kind === 'accept') {
+        const a = bd.appearance(bl.settings,s.settings);
+        panel = {...bl.settings,atc_shape:a.shape,atc_custom_radius:a.radius ?? bl.settings.atc_custom_radius,
+          atc_layout:a.layout,atc_icon:a.icon,atc_background:a.bg.startsWith('var(') ? '' : a.bg,
+          atc_text_color:a.color.startsWith('var(') ? '' : a.color,atc_border:a.border};
+      }
       return panelHead(bd ? bd.name : 'Block') +
-        '<div class="' + formScrollClass(bd && bd.fields) + '" id="os-form">' + (bd && bd.fields && bd.fields.length ? schemaForm(bd.fields, bl.settings, '', schemaCtx(s.id)) : noSettings()) + rmBlk + '</div>';
+        '<div class="' + formScrollClass(bd && bd.fields) + '" id="os-form">' + (bd && bd.fields && bd.fields.length ? schemaForm(bd.fields, panel, '', schemaCtx(s.id)) : noSettings()) + rmBlk + '</div>';
     }
     return emptyRight('Select a section or block to edit.');
   }
@@ -2621,7 +2669,10 @@
     const product = (D.SAMPLE.products || []).find((item) => item.id === parts[0]);
     if (!product) return null;
     const variants = Array.isArray(product.variants) ? product.variants : [];
-    const variant = variants.find((item) => item.id === parts[1]) || variants.find((item) => item.available !== false) || variants[0] || null;
+    const explicit = parts[1] && parts[1] !== 'default';
+    const variant = explicit ? variants.find((item) => item.id === parts[1])
+      : variants.find((item) => item.available !== false) || variants[0] || null;
+    if (explicit && !variant) return null;
     return {
       ref: product.id + VARIANT_REF_SEP + (variant ? variant.id : 'default'),
       product,
@@ -2728,7 +2779,23 @@
         }
       }
       if (k === 'image_size') editedMediaSizes.add(target);
-      target[k] = v;
+      if (k.startsWith('atc_') && ED.selection.kind === 'block' && pageSections().some(s =>
+        s.kind === 'checkout-offer-product' && s.blocks?.some(b => b.kind === 'accept' && b.settings === target))) {
+        (target.accept_appearance_edits ||= {})[k] = true;
+        if (k === 'atc_custom_radius') {
+          target.atc_shape = 'custom';
+          target.accept_appearance_edits.atc_shape = true;
+        }
+      }
+      const product = feeKeys.includes(k) && ED.selection.kind==='block' && pageSections().find(s =>
+        s.kind==='checkout-offer-product' && s.blocks.some(b=>b.kind==='price_breakdown' && b.settings===target));
+      if (product) {
+        const fees=product.settings.offer_shipping ||= {};
+        if (k==='shipping_mode' && v==='specific' && fees.shipping_amount==null && fees.shipping_mode!=='specific') {
+          fees.shipping_amount=blockDefaults(blockDef(SECTIONS[product.kind],'price_breakdown')).shipping_amount;
+        }
+        fees[k]=v;
+      } else target[k] = v;
       if (k === 'discount_value' && Number(v) > 0) {
         if (target.apply_discount === false) target.apply_discount = true;
         if (target.discount_type === 'none') target.discount_type = 'percentage';
@@ -2745,7 +2812,7 @@
       const k = el.getAttribute('data-fkey'); const ctl = el.getAttribute('data-control');
       const field = (currentSchema() || []).find((x) => x.key === k) || {};
       if (ctl === 'text' || ctl === 'url' || ctl === 'number') {
-        el.oninput = () => onChange(k, ctl === 'number' && !(k === 'discount_value' && el.value === '') ? clampNum(el) : el.value, false);
+        el.oninput = () => onChange(k, ctl === 'number' && !((field.allowEmpty || k === 'discount_value') && el.value === '') ? clampNum(el) : el.value, false);
         if (field.refreshPanel) el.onchange = () => refreshRight();
       } else if (ctl === 'richtext') {
         wireRichTextField(el, onChange, field);
@@ -3166,6 +3233,7 @@
       const max = def.blocks.max || 99;
       if (s.blocks.length >= max) { toast('Max ' + max + ' blocks', 'err'); closePops(); return; }
       const nb = { id: uid('blk'), kind: bk, hidden: false, settings: blockDefaults(bd) };
+      if (s.kind==='checkout-offer-product' && bk==='price_breakdown') stripOfferFees(nb.settings);
       if (s.kind === 'checkout-offer-product' && bk === 'media') {
         Object.assign(nb.settings,templateMediaDefaults(offerLibrarySource(),ED.checkoutPage,s.settings));
       }

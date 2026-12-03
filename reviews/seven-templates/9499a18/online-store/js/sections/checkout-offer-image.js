@@ -42,6 +42,7 @@
       { key: 'image', label: 'Image URL', control: 'text', default: '' },
       { key: 'width_auto', label: 'Width auto', control: 'toggle', default: true, refreshPanel: true },
       { key: 'width', label: 'Width', control: 'range', default: 100, min: 1, max: 100, step: 1, unit: '%' },
+      { key: 'max_width', label: 'Max width', control: 'number', default: '', allowEmpty: true, min: 1, step: 1, unit: 'px' },
       { key: 'align', label: 'Align', control: 'segmented', default: 'center', options: [
         { value: 'left', label: 'Left' },
         { value: 'center', label: 'Center' },
@@ -87,14 +88,16 @@
       const src = String(s.image || '').trim();
       const auto = s.width_auto !== false;
       const pct = auto ? 100 : Math.max(1, Math.min(100, num(s.width, 100)));
+      const cap = num(s.max_width, 0);
+      const size = 'width:' + pct + '%' + (cap > 0 ? ';max-width:' + cap + 'px' : '');
       const align = s.align === 'left' || s.align === 'right' || s.align === 'justify' ? s.align : 'center';
       const href = hrefOf(s);
       const img = src
-        ? '<img src="' + esc(src) + '" alt="' + esc(s.alt || '') + '" style="width:' + (href ? 100 : pct) + '%">'
+        ? '<img src="' + esc(src) + '" alt="' + esc(s.alt || '') + '" style="' + (href ? 'width:100%' : size) + '">'
         : '<div class="ckimg-empty">Image</div>';
       const target = (s.link_target === '_self') ? '_self' : '_blank';
       const inner = href
-        ? '<a class="ckimg-link"' + (src ? ' style="width:' + pct + '%;vertical-align:middle"' : '') + ' href="' + esc(href) + '" target="' + target + '" rel="noopener">' + img + '</a>'
+        ? '<a class="ckimg-link"' + (src ? ' style="' + size + ';vertical-align:middle"' : '') + ' href="' + esc(href) + '" target="' + target + '" rel="noopener">' + img + '</a>'
         : img;
       const bg = /^#(?:[\da-f]{3}|[\da-f]{4}|[\da-f]{6}|[\da-f]{8})$/i.test(s.background_color) ? s.background_color : 'transparent';
       return '<section class="cksec ckimg" style="background-color:' + bg + ';padding:' + padCss(s) + ';text-align:' + align + '">' + inner + '</section>';

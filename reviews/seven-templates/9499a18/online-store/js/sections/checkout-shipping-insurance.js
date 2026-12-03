@@ -11,6 +11,7 @@
 
   OS.register('checkout-shipping-insurance', {
     name: 'Shipping Insurance', icon: 'layers',
+    singleton: true,
     defaultZone: 'cta',
     schema: [
       { info: 'Offers delivery protection as a tickable add-on. Price & Order-Summary image are configured here.' },

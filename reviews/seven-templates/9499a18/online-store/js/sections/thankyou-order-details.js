@@ -11,17 +11,19 @@
   OS.register('thankyou-order-details', {
     name: 'Order details', icon: 'layers', pinned: true,
     schema: [
+      { sub: 'Content' },
       { key: 'heading', label: 'Heading', control: 'text', default: 'Order details' },
-      { sub: 'Fields' },
       { key: 'show_contact_information', label: 'Show contact information', control: 'toggle', default: true },
       { key: 'show_shipping_address', label: 'Show shipping address', control: 'toggle', default: true },
       { key: 'show_shipping_method', label: 'Show shipping method', control: 'toggle', default: true },
       { key: 'show_payment_method', label: 'Show payment method', control: 'toggle', default: true },
       { key: 'show_billing_address', label: 'Show billing address', control: 'toggle', default: true },
-      { sub: 'Card' },
+      { sub: 'Style' },
       { key: 'card_background', label: 'Card background', control: 'color', default: '#FFFFFF', allowTransparent: true },
-      { key: 'card_border_color', label: 'Card border color', control: 'color', default: '#E5E5E5', allowTransparent: true },
-      { key: 'card_radius', label: 'Card radius', control: 'number', default: 8, min: 0, max: 24 },
+      { key: 'card_border_color', label: 'Card border color', control: 'color', default: '#E0E1E3', allowTransparent: true },
+      { key: 'card_radius', label: 'Card radius', control: 'range', default: 12, min: 0, max: 32, unit: 'px' },
+      { sub: 'Advanced' },
+      { key: 'custom_css', label: 'Custom CSS', control: 'custom_css', default: '' },
     ],
 
     render(s, blocks, ctx) {
@@ -67,6 +69,7 @@
           (s.heading ? '<h3 class="tyod-head">' + esc(s.heading) + '</h3>' : '') +
           grid +
         '</div>' +
+        (s.custom_css ? '<style>' + s.custom_css + '</style>' : '') +
       '</div>';
     },
   });

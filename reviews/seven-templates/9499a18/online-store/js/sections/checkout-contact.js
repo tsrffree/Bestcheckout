@@ -11,12 +11,13 @@
   const signedIn = () => !!((OS.ckState || {})['ck-account'] || {}).signedIn;
 
   OS.register('checkout-contact', {
-    name: 'Contact Information', icon: 'user',
+    name: 'Contact', icon: 'user',
     schema: [
       { key: 'heading', label: 'Heading', control: 'text', default: 'Contact', placeholder: 'Contact' },
-      { key: 'email_placeholder', label: 'Email placeholder', control: 'text', default: 'Email' },
+      { key: 'email_placeholder', label: 'Email label', control: 'text', default: 'Email or mobile phone number' },
       { key: 'show_sign_in_link', label: 'Show sign in link', control: 'toggle', default: true },
-      { key: 'sign_in_text', label: 'Sign in text', control: 'text', default: 'Sign in' },
+      { key: 'sign_in_text', label: 'Sign in text', control: 'text', default: 'Sign in',
+        visibleWhen: (v) => v.show_sign_in_link !== false },
     ],
     render(s, blocks, ctx) {
       const heading = '<h3 class="ck-h">' + esc(s.heading || 'Contact') + '</h3>';
@@ -42,7 +43,7 @@
         ? '<a class="ck-link" data-ck-signin>' + esc(s.sign_in_text || 'Sign in') + '</a>' : '';
       return '<div class="cksec ck-contact">' +
         '<div class="ck-top">' + heading + signin + '</div>' +
-        '<div class="ck-field">' + ckFloat('<input class="ck-input" type="email" placeholder="' + esc(s.email_placeholder || 'Email') + '">', s.email_placeholder || 'Email') + '</div>' +
+        '<div class="ck-field">' + ckFloat('<input class="ck-input" type="email" placeholder="' + esc(s.email_placeholder || 'Email or mobile phone number') + '">', s.email_placeholder || 'Email or mobile phone number') + '</div>' +
       '</div>';
     },
     hydrate(el) {

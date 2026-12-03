@@ -38,17 +38,20 @@
 
   OS.openCheckoutPolicyPage = openPageModal;
   const POLICY_SCHEMA = [
-      { info: 'Choose the store policy pages shown on this transaction template.' },
-      { key: 'refund_policy_page', label: 'Refund policy page', control: 'page', default: '' },
-      { key: 'privacy_policy_page', label: 'Privacy policy page', control: 'page', default: '' },
-      { key: 'terms_of_service_page', label: 'Terms of service page', control: 'page', default: '' },
-      { key: 'shipping_policy_page', label: 'Shipping policy page', control: 'page', default: '' },
-      { key: 'contact_page', label: 'Contact page', control: 'page', default: '' },
-      { sub: 'Style' },
-      { key: 'link_color', label: 'Link color', control: 'color', default: '', info: 'Leave empty to inherit the Accent color.' },
-      { key: 'text_size', label: 'Text size', control: 'select', default: 'small', options: [
-        { value: 'small', label: 'Small' }, { value: 'medium', label: 'Medium' } ] },
-    ];
+    // Live policyLinks: flat page + style fields + Advanced/Custom CSS (MCP may omit CSS).
+    { key: 'refund_policy_page', label: 'Refund policy page', control: 'page', default: '' },
+    { key: 'privacy_policy_page', label: 'Privacy policy page', control: 'page', default: '' },
+    { key: 'terms_of_service_page', label: 'Terms of service page', control: 'page', default: '' },
+    { key: 'shipping_policy_page', label: 'Shipping policy page', control: 'page', default: '' },
+    { key: 'contact_page', label: 'Contact page', control: 'page', default: '' },
+    { key: 'link_color', label: 'Link color', control: 'color', default: '' },
+    { key: 'text_size', label: 'Text size', control: 'select', default: 'small', options: [
+      { value: 'small', label: 'Small' }, { value: 'medium', label: 'Medium' } ] },
+    { key: 'text_alignment', label: 'Text alignment', control: 'select', default: 'left', options: [
+      { value: 'left', label: 'Left' }, { value: 'center', label: 'Center' }, { value: 'right', label: 'Right' } ] },
+    { sub: 'Advanced' },
+    { key: 'custom_css', label: 'Custom CSS', control: 'custom_css', default: '' },
+  ];
 
   OS.register('checkout-policy-links', {
     name: 'Policy Links', icon: 'layers',
@@ -72,13 +75,6 @@
         return '<div class="cksec ck-policy-empty">No policy pages selected — this region is hidden on the live checkout.</div>';
       }
       const offer = ctx && (ctx.checkoutPage === 'upsell' || ctx.checkoutPage === 'downsell');
-      if (!offer) {
-        const color = s.link_color || 'var(--ck-accent)';
-        const cls = 'ck-policy' + (s.text_size === 'medium' ? ' med' : '');
-        return '<div class="cksec"><div class="' + cls + '">' +
-          links.map((p) => '<a href="#" style="color:' + color + '" data-ck-policy-page="' + esc(p.id) + '">' + esc(p.title) + '</a>').join('') +
-        '</div></div>';
-      }
       const color = s.link_color || (offer ? 'var(--ck-text)' : 'var(--ck-accent)');
       const align = s.text_alignment || 'left';
       const cls = 'ck-policy' + (s.text_size === 'medium' ? ' med' : '');

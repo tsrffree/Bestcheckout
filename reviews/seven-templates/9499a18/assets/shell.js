@@ -434,8 +434,8 @@
       if ((id === 'customers' || id === 'abandoned-checkouts') && !window.DATA_ORDERS) return loadScript('orders/js/data.js?v=20261016-ac-detail');
     });
     var moduleV = id === 'settings' ? '20261127-trybe-copy7'
-      : id === 'online-store' ? '20261202-pxpair1'
-      : id === 'bestcheckout' ? '20261202-pxpair1'
+      : id === 'online-store' ? '9a96e29'
+      : id === 'bestcheckout' ? '9a96e29'
       : id === 'bundles' ? '20261013-pdp1'
       : id === 'orders' ? '20261016-ac-detail'
       : id === 'abandoned-checkouts' ? '20261022-ac-sent-pair' : V;

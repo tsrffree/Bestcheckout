@@ -15,10 +15,10 @@
   const enabled = (value) => value === true || value === 'enabled';
 
   OS.register('checkout-payment', {
-    name: 'Payment method', icon: 'lock',
+    name: 'Payment', icon: 'lock',
     schema: [
       { key: 'heading', label: 'Heading', control: 'text', default: 'Payment', placeholder: 'Payment' },
-      { key: 'description', label: 'Description', control: 'textarea', default: '', placeholder: 'All transactions are secure and encrypted' },
+      { key: 'description', label: 'Description', control: 'text', default: 'All transactions are secure and encrypted.', placeholder: 'All transactions are secure and encrypted' },
     ],
     render(s, blocks, ctx) {
       const mock = (ctx && ctx.checkout) || {};
@@ -61,26 +61,30 @@
           '<div class="ck-row3">' +
             '<div class="ck-field">' + input('City', 'city') + '</div>' +
             '<div class="ck-field">' + select('State', 'region', mock.states || [], billing.region || '', true) + '</div>' +
-            '<div class="ck-field">' + input('ZIP code', 'zip') + '</div>' +
+            '<div class="ck-field">' + input('Postal code', 'zip') + '</div>' +
           '</div>' +
           '<div class="ck-field">' + input('Phone (optional)', 'phone', 'tel', true) + '</div>' +
         '</div>';
       const cardFields = cardsAvailable
         ? '<div class="ck-card-hosted" aria-label="Secure card details hosted by the connected payment processor">' +
             '<div class="ck-hosted-field ck-hosted-number"><span>Card number</span><span class="ck-cardbrands">' + BRANDS + '</span></div>' +
-            '<div class="ck-row2"><div class="ck-hosted-field">Expiry date</div><div class="ck-hosted-field">Security code</div></div>' +
-            '<div class="ck-hosted-note">Secure card fields are provided by the connected payment processor.</div>' +
+            '<div class="ck-row2"><div class="ck-hosted-field">MM/YY</div><div class="ck-hosted-field">CVC</div></div>' +
+            '<div class="ck-hosted-note">Please enter</div>' +
           '</div>'
         : '<div class="ck-empty">Card payments are unavailable for the active payment connection.</div>';
       const card =
         '<div class="ck-pay-opt' + (cardsAvailable ? ' sel' : '') + '">' +
-          '<div class="ck-pay-head"><span class="dot"></span>' + CARD_ICON + '<span class="nm">Card</span></div>' +
+          '<div class="ck-pay-head"><span class="dot"></span>' + CARD_ICON + '<span class="nm">Credit card</span></div>' +
           '<div class="ck-pay-body">' + cardFields + '</div>' +
+        '</div>';
+      const altPay = (label) =>
+        '<div class="ck-pay-opt">' +
+          '<div class="ck-pay-head"><span class="dot"></span><span class="nm">' + esc(label) + '</span></div>' +
         '</div>';
       return '<div class="cksec ck-payment">' +
         '<h3 class="ck-h">' + esc(s.heading || 'Payment') + '</h3>' +
-        (s.description ? '<div class="ck-pay-note">' + esc(s.description) + '</div>' : '') +
-        '<div class="ck-pay-list">' + card + '</div>' +
+        '<div class="ck-pay-note">' + esc(s.description || 'All transactions are secure and encrypted.') + '</div>' +
+        '<div class="ck-pay-list">' + card + altPay('PayPal') + altPay('Klarna') + '</div>' +
         (canUseShipping ? '<label class="ck-billing-same">' +
           '<input type="checkbox" data-ck-billing-same aria-controls="ck-billing-form"' + (sameAsShipping ? ' checked' : '') + '>' +
           '<span>Use shipping address as billing address</span>' +

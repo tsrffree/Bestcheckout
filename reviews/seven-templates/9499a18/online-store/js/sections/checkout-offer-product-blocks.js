@@ -123,7 +123,17 @@ function savingFields(defaults) {
         { value: 'normal', label: 'Normal' }, { value: 'pill', label: 'Pill' }, { value: 'square', label: 'Square' }, { value: 'custom', label: 'Custom' },
       ] },
       { key: 'atc_custom_radius', control: 'range', label: 'Custom radius', min: 0, max: 40, step: 1, unit: 'px', default: 8, visibleWhen: (v) => (v.atc_shape || v.button_shape) === 'custom' },
-      { key: 'accept_text', control: 'text', label: 'Accept button text', default: 'Add to my order · {amount}', info: 'Use {amount} for the selected product total.' },
+      { key: 'accept_text', control: 'text', label: 'Accept button text', default: 'Add to my order · {amount}', info: 'Use {amount} for the amount due now.' },
+      { key: 'subscribe_accept_text', control: 'text', label: 'Subscribe button text', default: 'Subscribe and pay {amount} now',
+        info: 'Used when Subscribe is selected. {amount} is the amount due now, not later renewals. Every Accept on this page shares this text.',
+        visibleWhen: (v) => v.show_subscription_option !== false },
+      { key: 'show_subscription_consent', control: 'toggle', label: 'Show subscription consent checkbox', default: false, refreshPanel: true,
+        info: 'Off: visitors can subscribe without an extra checkbox. On: they must check it before any Accept on this page can subscribe.',
+        visibleWhen: (v) => v.show_subscription_option !== false },
+      { key: 'subscription_consent_text', control: 'text', label: 'Subscription consent text',
+        default: 'I agree to the recurring charge of {recurring}. {interval}.',
+        info: '{amount} is due now. {recurring} is the later charge. {interval} is the delivery cadence.',
+        visibleWhen: (v) => v.show_subscription_option !== false && !!v.show_subscription_consent },
       { key: 'accept_button_type', control: 'segmented', label: 'Accept button type', default: 'primary', options: [
         { value: 'primary', label: 'Primary' }, { value: 'secondary', label: 'Secondary' }, { value: 'plain', label: 'Plain' },
       ] },
@@ -136,11 +146,11 @@ function savingFields(defaults) {
       { key: 'set_max_quantity', control: 'toggle', label: 'Set max quantity', default: false, refreshPanel: true, visibleWhen: (v) => v.show_quantity !== false },
       { key: 'max_quantity', control: 'number', label: 'Max quantity', default: 10, min: 1, max: 99, visibleWhen: (v) => v.show_quantity !== false && !!v.set_max_quantity },
       { key: 'show_subscription_option', control: 'toggle', label: 'Show subscription option', default: true },
-      { key: 'button_background', control: 'color', label: 'Button color', default: '', allowTransparent: true },
+      { key: 'button_background', control: 'color', label: 'Button color', default: '', allowTransparent: true, visibleWhen: () => false },
       { key: 'button_size', control: 'segmented', label: 'Button size', default: 'default', options: [
         { value: 'default', label: 'Default' }, { value: 'large', label: 'Large' },
       ] },
-      { key: 'button_radius', control: 'range', label: 'Button radius', default: -1, min: -1, max: 24, step: 1, unit: 'px', info: '−1 = style default.' },
+      { key: 'button_radius', control: 'range', label: 'Button radius', default: -1, min: -1, max: 24, step: 1, unit: 'px', visibleWhen: () => false },
       { key: 'show_payment_note', control: 'toggle', label: 'Show payment reassurance', default: true, refreshPanel: true },
       { key: 'payment_note', control: 'text', label: 'Payment reassurance', default: 'Uses the payment method from your completed checkout', visibleWhen: (v) => v.show_payment_note !== false },
 
@@ -427,5 +437,28 @@ function savingFields(defaults) {
     ] }
   };
 
+  // Old drafts eagerly materialized PDP defaults, even if nobody edited the
+  // controls. Preserve their rendered preset until an ambiguous default is
+  // explicitly chosen. Raw legacy values are never deleted or overwritten.
+  BLOCKS.accept.appearance = (v, section = {}) => {
+    const changed = v.accept_appearance_edits || {};
+    const legacyBg = v.button_background || section.button_background;
+    const legacyR = v.button_radius ?? section.button_radius;
+    const type = v.accept_button_type || section.accept_button_type || 'primary';
+    const typed = type === 'secondary' || type === 'plain';
+    const paint = value => typeof value === 'string' && /^(?:transparent|#[\da-f]{3,4}|#[\da-f]{6}|#[\da-f]{8})$/i.test(value) ? value : '';
+    const storedBg = paint(v.atc_background), storedText = paint(v.atc_text_color);
+    const explicitBg = storedBg && (changed.atc_background || storedBg.toLowerCase() !== '#ffc439');
+    const bg = explicitBg ? storedBg : typed ? (type === 'plain' ? 'transparent' : '#ffffff') : paint(legacyBg) || storedBg || 'var(--ck-btn-bg)';
+    const color = storedText && (changed.atc_text_color || storedText.toLowerCase() !== '#ffffff')
+      ? storedText : typed ? '#121927' : paint(section.button_text_color) || 'var(--ck-btn-text)';
+    const legacyPx = Number(legacyR) >= 0 && legacyR != null && legacyR !== '' ? Math.min(24, Number(legacyR)) : v.atc_custom_radius;
+    const shape = changed.atc_shape || (v.atc_shape && v.atc_shape !== 'pill') ? v.atc_shape : legacyPx != null ? 'custom' : 'normal';
+    const radius = shape === 'custom' ? Math.max(0,Math.min(40,Number(changed.atc_shape || v.atc_shape === 'custom' ? v.atc_custom_radius ?? 8 : legacyPx))) : shape === 'square' ? 0 : shape === 'pill' ? 999 : null;
+    const layout = changed.atc_layout || v.atc_layout === 'full-width' ? v.atc_layout : 'full-width';
+    const icon = changed.atc_icon || (v.atc_icon && v.atc_icon !== 'bag-plus') ? v.atc_icon : 'none';
+    const border = paint(v.atc_border) || (explicitBg ? bg : type === 'secondary' ? '#d1d5db' : 'transparent');
+    return {bg,color,radius,shape,layout,icon,border};
+  };
   window.OS_OFFER_PRODUCT_BLOCKS = BLOCKS;
 })();

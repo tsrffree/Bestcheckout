@@ -915,14 +915,14 @@
         heading: '',
         content: '<p>Your Order Is Almost Complete — <mark class="cksc-mark-red">Don\'t Miss This</mark> ⚠️</p>',
       }),
-      mediaText(prefix, 'hero', {
-        image: SEED_IMG.hero,
-        image_width: 58,
-        image_position: 'left',
-        heading: '',
-        content: '',
-        button_text: '',
-      }, { spacing: 'none' }),
+      {
+        id: prefix + '-hero', kind: 'checkout-offer-image', zone: 'progress',
+        settings: {
+          image: 'online-store/assets/tsl-two-hero.jpg', alt: 'The Collection Snowboard: Oxygen',
+          width_auto: true, max_width: 420, align: 'center',
+          padding_more: true, padding_top: 24, padding_right: 15, padding_bottom: 0, padding_left: 15,
+        },
+      },
       staticSec(prefix, 'congrats', {
         content_style: 'plainText',
         icon: 'none',
@@ -966,6 +966,7 @@
         heading: 'Before you leave',
         content: '<p>× This price may not return after checkout<br>× Stock is reserved only while this page is open<br>× Declining ends this one-click upgrade path</p>',
       }),
+      staticSec(prefix, 'quote', { content_style: 'plainText', content: '<span data-secondary-quote></span>' }),
       product(prefix, downsell, {
         product_chrome: 'card2',
         card_layout: 'stacked',
@@ -1150,9 +1151,14 @@
   /**
    * Classic — 1:1 via approved extensions: Trustpilot histogram, Offer cta_chrome,
    * offer_pitch {title}/{amount}, trust_line_position between Yes/No.
-   * Mid/bottom secondary CTAs stay Media with text (Offer remains singleton).
+   * Each repeated decision is an independent section targeting the one Product.
    */
   function buildClassic(prefix, downsell) {
+    const no = "No, I don't like this offer. I'll pay full price later.";
+    const pair = (location, position) => ['accept','decline'].map(action => ({
+      id: prefix + '-' + location + '-' + action, kind: 'checkout-offer-' + action, zone:'offer',
+      settings:{label:action === 'accept' ? 'Yes, Add To Order' : no, position},
+    }));
     return [
       header(prefix, {
         hidden: false,
@@ -1218,8 +1224,9 @@
         trust_line: '90 Day Money Back Guarantee',
         trust_line_position: 'between_accept_decline',
         accept_text: 'Yes, Add To Order',
-        decline_text: 'No, I don\'t like this offer',
+        decline_text: no,
         extra: {
+          button_background: '#009688', button_radius: 12, decline_color: '#000000',
           price_size: 42,
           price_prefix: 'Your price',
           media_mode: 'single',
@@ -1250,10 +1257,8 @@
         image_position: 'left',
         heading: 'Why Buy More?',
         content: '<p>Stock up while this checkout-only price is unlocked. Customers who add a second unit keep results consistent longer.</p>',
-        button_text: 'Yes, Add To Order',
-        button_url: '#',
-        button_style: 'primary',
       }, { zone: 'offer' }),
+      ...pair('why-buy','right'),
       staticSec(prefix, 'special', {
         zone: 'offer',
         content_style: 'plainText',
@@ -1263,6 +1268,7 @@
         heading: 'What Makes This Offer So Special?',
         content: '<p>✓ Strengthens everyday performance<br>✓ Simple to use with your order<br>✓ Premium materials<br>✓ Easy to keep on hand<br>✓ Backed by our guarantee</p>',
       }),
+      ...pair('special','left'),
       {
         id: prefix + '-social',
         kind: 'checkout-trustpilot',
@@ -1311,40 +1317,22 @@
           },
         ],
       },
+      ...pair('rating','center'),
       mediaText(prefix, 'bottom-oto', {
         image: SEED_IMG.side,
         image_width: 40,
         image_position: 'left',
         heading: 'One-Time-Only Special Offer',
-        content: '<p>Lock this price before you leave — it will not appear on the storefront later.</p>',
-        button_text: 'Yes, Add To Order',
-        button_url: '#',
-        button_style: 'primary',
+        content: '<p>Lock this price before you leave — it will not appear on the storefront later.</p><span data-secondary-quote></span>',
       }, { zone: 'offer' }),
-      /* Extra reminder CTA — still Media with text (Offer Accept stays singleton). */
+      ...pair('bottom','right'),
       mediaText(prefix, 'final-yes', {
         image: SEED_IMG.product,
         image_width: 36,
         image_position: 'left',
-        heading: 'Ready to upgrade?',
-        content: '<p>Tap yes once more if you want this checkout-only price on your order.</p>',
-        button_text: 'Yes, Add To Order',
-        button_url: '#',
-        button_style: 'primary',
+        heading: 'Limited-time offer',
+        content: '<p>This price is available during checkout.</p>',
       }, { zone: 'offer' }),
-      staticSec(prefix, 'final-no', {
-        zone: 'offer',
-        content_style: 'plainText',
-        icon: 'none',
-        text_alignment: 'center',
-        text_color: '#6B7280',
-        font_size: 13,
-        font_weight: '500',
-        heading: '',
-        content: '',
-        link_text: 'No, I don\'t like this offer',
-        link_url: '#',
-      }),
       policyLinks(prefix),
     ];
   }
@@ -1381,40 +1369,31 @@
             : '<p>Add this exclusive offer without re-entering your payment or delivery details.</p>',
         },
       },
-      {
-        id: prefix + '-product',
-        kind: 'checkout-offer-product',
-        settings: {
-          recommendation_rule: 'best_sellers',
-          specific_products: [],
-          maximum_products: 4,
-          fill_default_products: false,
-          default_products: [],
-          card_layout: 'side',
-          layout: 'list',
-          multi_display: 'list',
-          image_position: 'image_left',
-          image_ratio: 'square',
-          show_quantity: true,
-          show_variant: true,
-          show_rating: true,
-          show_savings: true,
-          show_compare_price: true,
-          show_shipping: true,
+      product(prefix, downsell, {
+        product_chrome: 'regular',
+        card_layout: 'side',
+        image_position: 'image_left',
+        image_ratio: 'square',
+        show_quantity: true,
+        show_variant: true,
+        show_rating: true,
+        show_offer_panel: false,
+        offer_pitch: '',
+        offer_limit: '',
+        trust_line: '',
+        accept_text: 'Add to my order · {amount}',
+        decline_text: downsell ? 'No thanks, complete my order' : 'No thanks, continue',
+        button_background: '#282828',
+        border_radius: 12,
+        extra: {
           discount_type: 'percentage',
           discount_value: downsell ? 20 : 15,
-          offer_pitch: '',
-          offer_limit: '',
-          trust_line: '',
-          accept_text: 'Add to my order · {amount}',
-          decline_text: downsell ? 'No thanks, complete my order' : 'No thanks, continue',
+          show_savings: true,
+          show_compare_price: true,
           show_payment_note: true,
-          payment_note: 'Uses the payment method from your completed checkout',
           card_background: '#FFFFFF',
-          border_radius: 12,
-          button_background: '#282828',
         },
-      },
+      }),
       policyLinks(prefix),
     ];
   }

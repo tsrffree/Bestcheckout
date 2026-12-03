@@ -16,6 +16,7 @@
 
   OS.register('checkout-product-upsell', {
     name: 'Product upsell', icon: 'tag',
+    singleton: true,
     defaultZone: 'cta',
     schema: [
       { info: 'Recommends extra products on the checkout. Buyers add them in one tap; the Order Summary updates.' },

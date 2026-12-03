@@ -501,9 +501,12 @@
     { kind: 'checkout-testimonials', name: 'Testimonials', desc: 'Customer reviews (bottom area only)' },
     { kind: 'checkout-fb-comments', name: 'Facebook-style Comments', desc: 'Social-proof comment thread' },
     { kind: 'checkout-static-content', name: 'Static content', desc: 'Notice / card / rich-text block' },
+    { kind: 'checkout-dynamic', name: 'Custom component', desc: 'Bind a published custom component from the store library' },
     // Storefront reuse on Upsell/Downsell only (OFFER_FLEX); not in CK_CONTENT_FLEX / Checkout catalog.
     { kind: 'media-with-text', name: 'Media with text', desc: 'Image beside copy; Image position Left/Right; rich text' },
     { kind: 'checkout-offer-video', name: 'Offer video', desc: 'Page-level video above the offer card (Upsell / Downsell)', align: 'new' },
+    { kind: 'checkout-offer-image', name: 'Image', desc: 'Single image with width, alignment, link, and padding', align: 'new' },
+    { kind: 'checkout-offer-divider', name: 'Separator', desc: 'Full-width line with color, thickness, and vertical padding', align: 'new' },
     { kind: 'checkout-footer', name: 'Footer', desc: 'Checkout footer (bottom of page only)' },
   ];
   // The 7 content components that may live in any of the standard insertion zones
@@ -684,7 +687,7 @@
       { kind: 'checkout-countdown', name: 'Countdown', desc: 'Urgency timer with text, clock frames, and progress bar', align: 'update' },
     ] },
     { label: 'Content & structure', entries: [
-      { kind: 'checkout-static-content', name: 'Static content', desc: 'Notice / rich-text content block' },
+      { kind: 'checkout-static-content', name: 'Static content', desc: 'Notice / plain / chip·capsule; padding & type' },
       { kind: 'checkout-footer', name: 'Footer', desc: 'Checkout footer (bottom of page only)' },
     ] },
   ];
@@ -697,7 +700,7 @@
   // ==========================================================================
   // media-with-text: reuse storefront section on Upsell/Downsell (Left/Right + richtext); no new section kind.
   const OFFER_FLEX = ['checkout-countdown', 'checkout-offer-video', 'checkout-offer-image', 'checkout-offer-divider', 'checkout-trust-badges', 'checkout-static-content',
-    'media-with-text', 'checkout-dynamic',
+    'media-with-text', 'checkout-dynamic', 'checkout-offer-accept', 'checkout-offer-decline',
     'checkout-payment-icons', 'checkout-trustpilot', 'checkout-review-card', 'checkout-fb-comments'];
   const OFFER_ZONES = [
     { id: 'header', label: 'Below order confirmation', after: 'checkout-offer-header', col: 'main', allow: OFFER_FLEX.slice() },
@@ -712,6 +715,8 @@
       { kind: 'checkout-offer-progress', name: 'Progress', desc: 'Three-step order / offer / complete indicator' },
       { kind: 'checkout-offer-video', name: 'Offer video', desc: 'Video above the offer card', align: 'new', defaultZone: 'progress' },
       { kind: 'checkout-offer-product', name: 'Product', desc: 'Post-purchase single product card and accept/decline', align: 'update' },
+      { kind:'checkout-offer-accept', name:'Accept offer button', desc:'Add the current Product to the order', defaultZone:'offer' },
+      { kind:'checkout-offer-decline', name:'Decline offer link', desc:'Continue without the current Product', defaultZone:'offer' },
     ] },
     { label: 'Content & media', entries: [
       { kind: 'checkout-offer-image', name: 'Image', desc: 'Single image with width, alignment, link, and padding', align: 'new', defaultZone: 'progress' },
