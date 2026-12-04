@@ -919,12 +919,12 @@
     { value: 'accessories', label: 'Accessories', children: [{ value: 'travel-accessories', label: 'Travel accessories' }, { value: 'home-accessories', label: 'Home accessories' }] }
   ];
   var FLOW_CART_CATALOG = [
-    { id: 'product-travel-wellness-kit', name: 'Travel wellness kit', handle: 'travel-wellness-kit', category: 'Travel wellness', categoryIds: ['health-wellness', 'wellness', 'travel-wellness'], status: 'Active', inventory: 218, price: 29.00, variants: [{ id: 'variant-travel-vanilla', name: 'Vanilla', sku: 'TWK-VAN-001', inventory: 110, price: 29.00 }, { id: 'variant-travel-citrus', name: 'Citrus', sku: 'TWK-CIT-002', inventory: 108, price: 29.00 }] },
-    { id: 'product-sleep-support', name: 'Sleep support capsules', handle: 'sleep-support-capsules', category: 'Sleep support', categoryIds: ['health-wellness', 'supplements', 'sleep-support'], status: 'Active', inventory: 64, price: 24.00, variants: [{ id: 'variant-sleep-60', name: '60 capsules', sku: 'SLP-060', inventory: 46, price: 24.00 }, { id: 'variant-sleep-120', name: '120 capsules', sku: 'SLP-120', inventory: 18, price: 42.00 }] },
-    { id: 'product-sleep-reset-bundle', name: 'Sleep Reset Bundle', handle: 'sleep-reset-bundle', category: 'Sleep routines', categoryIds: ['bundles', 'sleep-routines'], status: 'Active', inventory: 32, price: 48.00, variants: [{ id: 'variant-sleep-reset-blue', name: 'Blue', sku: 'SLEEP-SET-BLUE', inventory: 14, price: 48.00 }, { id: 'variant-sleep-reset-green', name: 'Green', sku: 'SLEEP-SET-GREEN', inventory: 18, price: 48.00 }] },
-    { id: 'product-daily-essentials', name: 'Daily essentials bundle', handle: 'daily-essentials-bundle', category: 'Starter kits', categoryIds: ['bundles', 'starter-kits'], status: 'Active', inventory: 142, price: 36.00, variants: [{ id: 'variant-daily-standard', name: 'Standard bundle', sku: 'DEB-STD-01', inventory: 94, price: 36.00 }, { id: 'variant-daily-family', name: 'Family bundle', sku: 'DEB-FAM-02', inventory: 48, price: 54.00 }] },
-    { id: 'product-hydration', name: 'Electrolyte hydration pack', handle: 'electrolyte-hydration-pack', category: 'Electrolytes', categoryIds: ['health-wellness', 'hydration', 'electrolytes'], status: 'Draft', inventory: 0, price: 18.00, variants: [{ id: 'variant-hydration-berry', name: 'Berry', sku: 'EHP-BER-12', inventory: 0, price: 18.00 }, { id: 'variant-hydration-lemon', name: 'Lemon', sku: 'EHP-LEM-12', inventory: 0, price: 18.00 }] },
-    { id: 'product-daily-defense', name: 'Daily Defense multivitamin', handle: 'daily-defense-multivitamin', category: 'Daily nutrition', categoryIds: ['health-wellness', 'supplements', 'daily-nutrition'], status: 'Active', inventory: 186, price: 28.00, variants: [{ id: 'variant-defense-30', name: '30-day supply', sku: 'DDM-030', inventory: 102, price: 28.00 }, { id: 'variant-defense-90', name: '90-day supply', sku: 'DDM-090', inventory: 84, price: 72.00 }] },
+    { id: 'product-travel-wellness-kit', name: 'Travel wellness kit', handle: 'travel-wellness-kit', productType: 'Accessories', category: 'Travel wellness', categoryIds: ['health-wellness', 'wellness', 'travel-wellness'], status: 'Active', inventory: 218, price: 29.00, variants: [{ id: 'variant-travel-vanilla', name: 'Vanilla', sku: 'TWK-VAN-001', inventory: 110, price: 29.00 }, { id: 'variant-travel-citrus', name: 'Citrus', sku: 'TWK-CIT-002', inventory: 108, price: 29.00 }] },
+    { id: 'product-sleep-support', name: 'Sleep support capsules', handle: 'sleep-support-capsules', productType: 'Supplements', category: 'Sleep support', categoryIds: ['health-wellness', 'supplements', 'sleep-support'], status: 'Active', inventory: 64, price: 24.00, variants: [{ id: 'variant-sleep-60', name: '60 capsules', sku: 'SLP-060', inventory: 46, price: 24.00 }, { id: 'variant-sleep-120', name: '120 capsules', sku: 'SLP-120', inventory: 18, price: 42.00 }] },
+    { id: 'product-sleep-reset-bundle', name: 'Sleep Reset Bundle', handle: 'sleep-reset-bundle', productType: 'Bundles', category: 'Sleep routines', categoryIds: ['bundles', 'sleep-routines'], status: 'Active', inventory: 32, price: 48.00, variants: [{ id: 'variant-sleep-reset-blue', name: 'Blue', sku: 'SLEEP-SET-BLUE', inventory: 14, price: 48.00 }, { id: 'variant-sleep-reset-green', name: 'Green', sku: 'SLEEP-SET-GREEN', inventory: 18, price: 48.00 }] },
+    { id: 'product-daily-essentials', name: 'Daily essentials bundle', handle: 'daily-essentials-bundle', productType: 'Bundles', category: 'Starter kits', categoryIds: ['bundles', 'starter-kits'], status: 'Active', inventory: 142, price: 36.00, variants: [{ id: 'variant-daily-standard', name: 'Standard bundle', sku: 'DEB-STD-01', inventory: 94, price: 36.00 }, { id: 'variant-daily-family', name: 'Family bundle', sku: 'DEB-FAM-02', inventory: 48, price: 54.00 }] },
+    { id: 'product-hydration', name: 'Electrolyte hydration pack', handle: 'electrolyte-hydration-pack', productType: 'Fitness', category: 'Electrolytes', categoryIds: ['health-wellness', 'hydration', 'electrolytes'], status: 'Draft', inventory: 0, price: 18.00, variants: [{ id: 'variant-hydration-berry', name: 'Berry', sku: 'EHP-BER-12', inventory: 0, price: 18.00 }, { id: 'variant-hydration-lemon', name: 'Lemon', sku: 'EHP-LEM-12', inventory: 0, price: 18.00 }] },
+    { id: 'product-daily-defense', name: 'Daily Defense multivitamin', handle: 'daily-defense-multivitamin', productType: 'Supplements', category: 'Daily nutrition', categoryIds: ['health-wellness', 'supplements', 'daily-nutrition'], status: 'Active', inventory: 186, price: 28.00, variants: [{ id: 'variant-defense-30', name: '30-day supply', sku: 'DDM-030', inventory: 102, price: 28.00 }, { id: 'variant-defense-90', name: '90-day supply', sku: 'DDM-090', inventory: 84, price: 72.00 }] },
     { id: 'product-magnesium-night', name: 'Magnesium Night Powder', handle: 'magnesium-night-powder', category: 'Sleep support', categoryIds: ['health-wellness', 'supplements', 'sleep-support'], status: 'Active', inventory: 92, price: 31.00, variants: [{ id: 'variant-magnesium-moon', name: 'Moon milk', sku: 'MNP-MON-01', inventory: 52, price: 31.00 }, { id: 'variant-magnesium-cocoa', name: 'Cocoa', sku: 'MNP-COC-01', inventory: 40, price: 31.00 }] },
     { id: 'product-focus-drops', name: 'Calm Focus Drops', handle: 'calm-focus-drops', category: 'Daily wellness', categoryIds: ['health-wellness', 'wellness', 'daily-wellness'], status: 'Active', inventory: 75, price: 22.00, variants: [{ id: 'variant-focus-30', name: '30 ml', sku: 'CFD-030', inventory: 75, price: 22.00 }] },
     { id: 'product-electrolyte-tubes', name: 'Electrolyte tubes', handle: 'electrolyte-tubes', category: 'Electrolytes', categoryIds: ['health-wellness', 'hydration', 'electrolytes'], status: 'Active', inventory: 310, price: 16.00, variants: [{ id: 'variant-tubes-citrus', name: 'Citrus', sku: 'ELT-CIT-08', inventory: 158, price: 16.00 }, { id: 'variant-tubes-berry', name: 'Berry', sku: 'ELT-BER-08', inventory: 152, price: 16.00 }] },
@@ -1021,6 +1021,12 @@
     (flows || []).forEach(function (flow) {
       if (!flow || !Array.isArray(flow.entryConditions)) return;
       var before = JSON.stringify(flow.entryConditions);
+      var retired = flow.entryConditions.filter(function (c) { return c && c.field === 'session_country'; });
+      if (retired.length) {
+        flow.archivedSessionCountryConditions = retired;
+        flow.entryConditions = flow.entryConditions.filter(function (c) { return !c || c.field !== 'session_country'; });
+        if (!flow.entryConditions.length) flow.entry = flow.audience = 'All customers';
+      }
       var next = flow.entryConditions.map(flowEntryNormalizedEntityCondition);
       if (JSON.stringify(next) !== before) { flow.entryConditions = next; changed = true; }
     });
@@ -1305,6 +1311,7 @@
   // Shopify customers; guests never satisfy them (including "is not" forms).
   var FLOW_ENTRY_CUSTOMER_ONLY = { purchase_relation: true, customer_type: true, customer_tag: true, email_marketing_consent: true, marketing_consent: true, past_orders: true, customer_total_spend: true, lifetime_value: true, days_since_last_order: true, last_order: true };
   var FLOW_ENTRY_FIELDS = {
+    product_type: { group: 'Product', label: 'Product type', kind: 'select', placeholder: 'Select product type', operators: FLOW_ENTRY_SELECT_OPERATORS, options: flowProductTypes() },
     account_status: { group: 'Customer', label: 'Account status', kind: 'select', operators: FLOW_ENTRY_SELECT_OPERATORS, options: [{ value: 'signed_in', label: 'Signed in' }, { value: 'guest', label: 'Guest' }] },
     purchase_relation: { group: 'Customer', label: 'First order or returning', kind: 'select', operators: FLOW_ENTRY_SELECT_OPERATORS, options: [{ value: 'first_order', label: 'First order' }, { value: 'repeat_order', label: 'Repeat order' }] },
     customer_type: { group: 'Customer', label: 'First order or returning', kind: 'select', operators: FLOW_ENTRY_SELECT_OPERATORS, options: [{ value: 'new', label: 'First order' }, { value: 'returning', label: 'Repeat order' }] },
@@ -1331,9 +1338,92 @@
   var FLOW_ENTRY_FIELD_GROUPS = [
     { label: 'Customer', keys: ['account_status', 'purchase_relation', 'customer_tag', 'email_marketing_consent', 'past_orders', 'customer_total_spend', 'days_since_last_order'] },
     { label: 'Storefront context', keys: ['storefront_market', 'storefront_country', 'storefront_locale'] },
-    { label: 'Cart', keys: ['cart_subtotal', 'cart_total', 'cart_currency', 'cart_item_count', 'cart_contains_products'] }
+    { label: 'Cart', keys: ['cart_subtotal', 'cart_total', 'cart_currency', 'cart_item_count', 'cart_contains_products'] },
+    { label: 'Product', keys: ['product_type'] }
   ];
+  function flowProductTypes() {
+    return Array.from(new Set(FLOW_CART_CATALOG.map(function (p) { return (p.productType || '').trim(); }).filter(Boolean))).sort(function (a, b) {
+      return a.localeCompare(b, 'en');
+    }).map(function (value) { return { value: value, label: value }; });
+  }
+  function flowChoiceMarkup(index, condition, field) {
+    var opt = field.options.find(function (o) { return o.value === condition.value; });
+    var id = 'flow-entry-choices-' + index;
+    var placeholder = !field.options.length ? 'No product types found.' : field.placeholder;
+    return '<input class="input" style="width:100%" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" data-flow-choice="' + index + '" aria-controls="' + id + '" placeholder="' + esc(t(placeholder)) + '" aria-label="' + esc(t(field.label)) + '" title="' + esc(t(field.hint || field.label)) + '" value="' + esc(opt ? opt.label : '') + '"><div popover="manual" role="listbox" id="' + id + '" style="position:fixed;inset:auto;margin:0;box-sizing:border-box;overflow:auto;padding:4px;background:white;border:1px solid var(--ctl);border-radius:6px;box-shadow:var(--float-shadow)"></div>';
+  }
+  function bindFlowChoices(modal, rows) {
+    modal.querySelectorAll('[data-flow-choice]').forEach(function (input) {
+      var row = rows[Number(input.dataset.flowChoice)], options = FLOW_ENTRY_FIELDS[row.field].options;
+      var menu = input.nextElementSibling, active = -1;
+      function close() {
+        menu.hidePopover(); input.setAttribute('aria-expanded', 'false'); input.removeAttribute('aria-activedescendant');
+        window.removeEventListener('resize', close); document.removeEventListener('scroll', onScroll, true);
+      }
+      function onScroll(e) { if (!menu.contains(e.target)) close(); }
+      function pick(el) { input.value = el.textContent; row.value = el.dataset.value; close(); }
+      function show(query) {
+        var rect = input.getBoundingClientRect(), below = window.innerHeight - rect.bottom - 8;
+        var above = below < 160 && rect.top > below;
+        Object.assign(menu.style, {left:rect.left+'px', width:rect.width+'px', top:above?'auto':(rect.bottom+3)+'px', bottom:above?(innerHeight-rect.top+3)+'px':'auto', maxHeight:Math.min(230, Math.max(40, above?rect.top-8:below))+'px'});
+        active = -1; input.removeAttribute('aria-activedescendant');
+        var term = query.trim().toLowerCase();
+        menu.innerHTML = options.filter(function(o){
+          var label = o.label.toLowerCase();
+          return label.includes(term);
+        }).map(function(o,i){
+          return '<div role="option" id="'+menu.id+'-'+i+'" data-value="'+esc(o.value)+'" style="padding:6px 8px;cursor:pointer;font-size:13px">'+esc(o.label)+'</div>';
+        }).join('') || '<small>'+esc(t('No matching options.'))+'</small>';
+        menu.showPopover(); input.setAttribute('aria-expanded','true');
+        window.addEventListener('resize', close); document.addEventListener('scroll', onScroll, true);
+      }
+      input.onfocus = function(){ input.select(); show(''); };
+      input.onclick = function(){ if (!menu.matches(':popover-open')) show(''); };
+      input.onblur = close;
+      menu.onmousedown = function(e){ e.preventDefault(); };
+      menu.onclick = function(e){ var el=e.target.closest('[role=option]'); if(el) pick(el); };
+      input.onkeydown = function(e){
+        if (e.key === 'Escape') { if(menu.matches(':popover-open')) { e.preventDefault(); e.stopPropagation(); close(); } return; }
+        if (e.key === 'Enter' && menu.matches(':popover-open') && menu.children[active]) { e.preventDefault(); pick(menu.children[active]); return; }
+        if (!['ArrowDown','ArrowUp'].includes(e.key)) return;
+        e.preventDefault(); if (!menu.matches(':popover-open')) show('');
+        var items = menu.querySelectorAll('[role=option]'); if(!items.length) return;
+        if(items[active]) items[active].style.background='';
+        active=Math.max(0,Math.min(items.length-1,active+(e.key==='ArrowDown'?1:-1)));
+        items[active].style.background='#edf5ff'; input.setAttribute('aria-activedescendant',items[active].id); items[active].scrollIntoView({block:'nearest'});
+      };
+      input.oninput = function () {
+        var match = options.find(function (o) { return o.label.toLowerCase() === input.value.trim().toLowerCase(); });
+        row.value = match ? match.value : '';
+        show(input.value);
+      };
+    });
+  }
+  function checkedFlowChoices(modal, rows) {
+    modal.querySelectorAll('[data-flow-choice-error]').forEach(function (el) { el.remove(); });
+    var result = [];
+    for (var i = 0; i < rows.length; i++) {
+      var row = rows[i], field = FLOW_ENTRY_FIELDS[row.field];
+      if (field && field.placeholder) {
+        var others = result.filter(function (r) { return r.field === row.field; });
+        var invalid = !field.options.some(function (o) { return o.value === row.value; });
+        var conflict = others.some(function (r) {
+          return r.value === row.value && r.op !== row.op;
+        });
+        if (invalid || conflict) {
+          var input = modal.querySelector('[data-flow-choice="' + i + '"]'), msg = document.createElement('small');
+          msg.dataset.flowChoiceError = ''; msg.setAttribute('role', 'alert'); msg.style.color = 'var(--err)';
+          msg.textContent = t(conflict ? 'This condition conflicts with another condition.' : 'Select a value from the list.');
+          input.after(msg); input.focus(); return null;
+        }
+        if (others.some(function (r) { return r.op === row.op && r.value === row.value; })) continue;
+      }
+      result.push(row);
+    }
+    return result;
+  }
   function flowEntryEmptyValue(field) {
+    if (field.placeholder) return '';
     if (field.kind === 'tags' || field.kind === 'entity') return [];
     if (field.kind === 'select') return field.options[0].value;
     return '';
@@ -1966,6 +2056,7 @@
   }
   function flowEntryConditionPreview(condition) {
     var field = FLOW_ENTRY_FIELDS[condition.field] || {}, value = condition.value;
+    if (field.placeholder) return flowEntryConditionText(condition);
     var compactValues = function (values) {
       var list = (values || []).filter(Boolean);
       return list.slice(0, 2).join(', ') + (list.length > 2 ? ' +' + (list.length - 2) : '');
@@ -2211,6 +2302,7 @@
     };
     var valueControl = function (index, condition) {
       var field = FLOW_ENTRY_FIELDS[condition.field] || FLOW_ENTRY_FIELDS.customer_type;
+      if (field.placeholder) return flowChoiceMarkup(index, condition, field);
       if (field.kind === 'select') return '<select class="input fcw-condition-value" data-fcw-condition-value="' + index + '">' + field.options.map(function (option) { return '<option value="' + esc(option.value) + '"' + (option.value === condition.value ? ' selected' : '') + '>' + t(option.label) + '</option>'; }).join('') + '</select>';
       if (field.kind === 'tags') {
         var tags = Array.isArray(condition.value) ? condition.value : [];
@@ -2256,6 +2348,7 @@
         '.fcw-conditions{margin-top:14px;border:1px solid var(--hair);border-radius:9px;background:#fff;padding:11px}.fcw-conditions>header{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:10px}.fcw-conditions>header strong{display:block;color:var(--ink);font-size:13px}.fcw-conditions>header p{margin:3px 0 0;color:var(--ink-muted);font-size:11.5px;line-height:1.45}.fcw-conditions>header span{border-radius:999px;background:#f1f3f5;color:#6b7280;padding:3px 7px;font-size:10px;white-space:nowrap}.fcw-condition-list{display:flex;flex-direction:column;gap:7px}.fcw-condition-row{display:grid;grid-template-columns:minmax(164px,.82fr) minmax(148px,.92fr) minmax(206px,1.26fr) 26px;gap:6px;align-items:center;border:1px solid var(--ctl);border-radius:7px;background:#fff;padding:6px}.fcw-condition-row .input{height:33px;min-width:0;background:#fff}.fcw-condition-value{min-width:0}.fcw-number{display:flex;align-items:center;gap:5px;min-width:0}.fcw-number>span{color:var(--ink-muted);font-size:11px;white-space:nowrap}.fcw-number .input{flex:1;width:100%;min-width:0}.fcw-between{gap:4px}.fcw-between .input{min-width:45px}.fcw-tags{display:flex;align-items:center;gap:5px;min-width:0}.fcw-tag-list{display:flex;align-items:center;flex-wrap:wrap;gap:4px}.fcw-tag-list span{display:inline-flex;align-items:center;gap:4px;padding:3px 6px;border-radius:5px;background:#e6f0ff;color:#225ec0;font-size:11px;white-space:nowrap}.fcw-tag-list button{border:0;background:transparent;color:inherit;padding:0;line-height:1;cursor:pointer;font-size:14px}.fcw-tags .input{flex:1;width:100%;min-width:82px}.fcw-condition-remove{width:26px;height:26px;border:0;border-radius:6px;background:transparent;color:#9aa4b3;font-size:17px;cursor:pointer}.fcw-condition-remove:hover{background:#fdeaea;color:var(--err)}.fcw-condition-add{width:100%;height:31px;margin-top:8px;border:1px dashed #9cbbe9;border-radius:7px;background:#fbfdff;color:var(--brand);font-size:12px;font-weight:600;cursor:pointer}.fcw-condition-add:hover{border-color:var(--brand);background:#f3f8ff}.fcw-condition-help{margin:9px 1px 0;color:var(--ink-muted);font-size:10.5px;line-height:1.45}.fcw-condition-empty{border:1px dashed var(--ctl);border-radius:7px;padding:13px;color:var(--ink-muted);font-size:12px}.fcw-msg{min-height:18px;margin:9px 0 0;color:var(--err);font-size:12px}.fcw-msg:empty{display:none}@media(max-width:650px){.fcw-conditions>header{flex-direction:column}.fcw-condition-row{grid-template-columns:1fr 1fr 26px}.fcw-condition-value{grid-column:1 / 3}.fcw-tags{flex-wrap:wrap}.fcw-tags .input{min-width:100%}}' +
         '</style><section class="fcw"><header class="fcw-head"><div><h2>' + t('Create a purchase flow') + '</h2><p>' + (step === 'goal' ? t('Choose the business result first. We will prepare a starter flow for you.') : t('Name the draft and set customer conditions directly.')) + '</p></div><button type="button" class="fcw-close" data-fcw-close aria-label="' + t('Close') + '">×</button></header><div class="fcw-body">' + steps + body + '</div><footer class="fcw-foot"><button type="button" class="btn btn-default" data-fcw-' + (step === 'goal' ? 'close' : 'back') + '>' + t(step === 'goal' ? 'Cancel' : 'Back') + '</button><div class="fcw-foot-right"><button type="button" class="btn btn-primary" data-fcw-next>' + t(step === 'goal' ? 'Continue' : 'Create draft purchase flow') + '</button></div></footer></section>';
       mountStyle(); bcI18n(modal); mountFlowTagComposerStyle(modal);
+      bindFlowChoices(modal, entryConditions);
       modal.querySelectorAll('[data-fcw-close]').forEach(function (button) { button.onclick = close; });
       var back = modal.querySelector('[data-fcw-back]'); if (back) back.onclick = function () { step = 'goal'; render(); };
       modal.querySelectorAll('[data-fcw-goal]').forEach(function (button) { button.onclick = function () { selectedGoal = goals.filter(function (goal) { return goal.id === button.getAttribute('data-fcw-goal'); })[0] || selectedGoal; flowName = defaultName(selectedGoal); render(); }; });
@@ -2275,9 +2368,12 @@
         if (step === 'goal') { step = 'details'; render(); return; }
         var input = modal.querySelector('#fcw-name'); flowName = input ? input.value.trim() : '';
         if (!flowName) { if (input) { input.classList.add('is-error'); input.setAttribute('aria-invalid', 'true'); var nameError = modal.querySelector('[data-fcw-name-error]'); if (nameError) { nameError.textContent = t('Enter a purchase flow name.'); nameError.classList.add('is-visible'); } input.focus(); } return; }
-        if (entryConditions.some(invalidCondition)) { var message = modal.querySelector('[data-fcw-msg]'); if (message) message.textContent = t('Complete or remove every condition before applying.'); return; }
+        var checked = checkedFlowChoices(modal, entryConditions);
+        if (!checked) return;
+        if (checked.some(invalidCondition)) { var message = modal.querySelector('[data-fcw-msg]'); if (message) message.textContent = t('Complete or remove every condition before applying.'); return; }
         var flows = bcFlowList(), id = 'flow-' + Date.now(), priority = Math.round(Number(flowPriority));
         if (!priority || priority < 1 || flows.some(function (flow) { return Number(flow.priority) === priority; })) { var priorityMessage = modal.querySelector('[data-fcw-msg]'); if (priorityMessage) priorityMessage.textContent = t('Choose an unused priority greater than 0.'); if (wizardPriority) { wizardPriority.focus(); wizardPriority.select(); } return; }
+        entryConditions = checked;
         var audience = entryConditions.length ? 'Custom audience' : 'All customers';
         flows.push({ id: id, name: flowName, description: selectedGoal.desc, audience: audience, entry: audience, entryConditions: JSON.parse(JSON.stringify(entryConditions)), priority: priority, status: 'Draft', traffic: '—', conversion: '—', aov: '—', updated: t('Just now'), summary: selectedGoal.summary, everLive: false });
         bcFlowListSave(flows); bcFunnelSaveFor(id, fnStarter(selectedGoal.id)); activeFlowId = id; close(); location.hash = '#/flows/' + id;
@@ -3226,7 +3322,7 @@
       modal.querySelectorAll('[data-entry-field-toggle][aria-expanded="true"]').forEach(function (trigger) { trigger.setAttribute('aria-expanded', 'false'); });
     };
     function fieldOptions(selected) {
-      return ['Customer identity', 'Storefront context', 'Cart'].map(function (group) {
+      return FLOW_ENTRY_FIELD_GROUPS.map(function (g) { return g.label; }).map(function (group) {
         var choices = Object.keys(FLOW_ENTRY_FIELDS).filter(function (key) { return FLOW_ENTRY_FIELDS[key].group === group; });
         return '<optgroup label="' + esc(t(group)) + '">' + choices.map(function (key) { return '<option value="' + esc(key) + '"' + (key === selected ? ' selected' : '') + '>' + t(FLOW_ENTRY_FIELDS[key].label) + '</option>'; }).join('') + '</optgroup>';
       }).join('');
@@ -3236,6 +3332,7 @@
     }
     function valueControl(index, condition) {
       var field = FLOW_ENTRY_FIELDS[condition.field] || FLOW_ENTRY_FIELDS.customer_tag;
+      if (field.placeholder) return flowChoiceMarkup(index, condition, field);
       if (field.kind === 'select') return '<select class="input fe-value" data-entry-value="' + index + '">' + field.options.map(function (option) { return '<option value="' + esc(option.value) + '"' + (option.value === condition.value ? ' selected' : '') + '>' + t(option.label) + '</option>'; }).join('') + '</select>';
       if (field.kind === 'tags') {
         var tags = Array.isArray(condition.value) ? condition.value : [];
@@ -3267,6 +3364,7 @@
         '</style><div class="xp-mc fe-modal"><div class="xp-mh"><div class="fe-modal-title">' + t('Configure customer entry') + '</div><button type="button" class="fe-close" data-entry-cancel aria-label="' + t('Close') + '">×</button></div><div class="xp-mb"><section class="fe-layer"><span class="fe-layer-icon">1</span><div><b>' + t('Layer 1: Purchase flow routing') + '</b><strong>' + t('Choose the purchase flow first, then its Checkout page.') + '</strong><p>' + t('Customers who do not match this flow continue to Shopify Checkout.') + '</p></div></section><section class="fe-routing"><div class="fe-control"><label>' + t('Purchase flow priority') + '</label><input class="input" type="number" min="1" step="1" data-entry-priority value="' + esc(flow.priority) + '"></div><div class="fe-control"><label>' + t('Conflict handling') + '</label><div class="fe-readonly">' + t('Highest priority match') + '</div></div><p class="fe-routing-hint">' + t('Higher values win. If several purchase flows match, customers enter only the highest-priority flow.') + '</p></section><section class="fe-conditions"><header class="fe-conditions-head"><div><strong>' + t('Who enters this purchase flow? (AND)') + '</strong><p>' + t('A customer enters only when every condition below matches.') + '</p></div><span class="fe-fallback">' + t('No match → Shopify Checkout') + '</span></header><div class="fe-list" data-entry-list>' + conditions + '</div><button type="button" class="fe-add" data-entry-add>+ ' + t('Add condition') + '</button><p class="fe-helper">' + t('Combine customer identity, storefront context, and cart conditions. Customer history fields never match guests — including “is not” rules.') + '</p></section><p class="fe-msg" data-entry-msg></p></div><div class="xp-mf"><button type="button" class="btn btn-default" data-entry-cancel>' + t('Cancel') + '</button><button type="button" class="btn btn-primary" data-entry-save>' + t('Save customer entry') + '</button></div></div>';
       bcI18n(modal); mountFlowTagComposerStyle(modal);
       var routingSummary = modal.querySelector('.fe-layer');
+      bindFlowChoices(modal, buf);
       if (routingSummary) {
         routingSummary.className = 'fe-routing-summary';
         routingSummary.innerHTML = '<div class="fe-routing-summary-head"><span class="fe-routing-step">1</span><strong>' + t('Purchase flow routing') + '</strong><em>' + t('No match → Shopify Checkout') + '</em></div><div class="fe-routing-summary-path"><span>Shopify cart</span><i aria-hidden="true">→</i><b>' + t('Matches entry conditions') + '</b><i aria-hidden="true">→</i><span>' + t('Checkout page') + '</span></div>';
@@ -3326,7 +3424,10 @@
         var priority = Math.round(Number(modal.querySelector('[data-entry-priority]').value));
         if (!priority || priority < 1) { modal.querySelector('[data-entry-msg]').textContent = t('Priority must be a positive whole number.'); return; }
         if (bcFlowList().some(function (candidate) { return candidate.id !== flow.id && Number(candidate.priority) === priority; })) { modal.querySelector('[data-entry-msg]').textContent = t('Each purchase flow needs a unique priority.'); return; }
-        if (buf.some(invalidCondition)) { modal.querySelector('[data-entry-msg]').textContent = t('Complete or remove every condition before applying.'); return; }
+        var checked = checkedFlowChoices(modal, buf);
+        if (!checked) return;
+        if (checked.some(invalidCondition)) { modal.querySelector('[data-entry-msg]').textContent = t('Complete or remove every condition before applying.'); return; }
+        buf = checked;
         bcFlowUpdate(flow.id, { entryConditions: buf, entry: buf.length ? 'Custom audience' : 'All customers', audience: buf.length ? 'Custom audience' : 'All customers', priority: priority, updated: t('Just now') });
         close(); toast(t('Customer entry saved')); renderFunnel(flow.id);
       };
@@ -4896,6 +4997,15 @@
     'First order or returning': '首单或复购',
     'Email marketing consent': '邮件营销订阅',
     'Last order date': '最近下单日期',
+    'Session': '会话',
+    'Session country': '会话国家',
+    'Country determined by the visitor IP address.': '按访客 IP 地址定位国家.',
+    'Product type': '商品类型',
+    'Select country': '选择国家',
+    'Select product type': '选择商品类型',
+    'No product types found.': '没有可选的商品类型.',
+    'Select a value from the list.': '请从列表中选择一个值.',
+    'This condition conflicts with another condition.': '此条件与另一条条件冲突.',
     'Storefront country': '店铺前台国家',
     'Cart subtotal': '购物车商品小计',
     'Cart currency': '购物车币种',
