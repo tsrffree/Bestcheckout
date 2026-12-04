@@ -69,7 +69,7 @@
           '<div class="ck-fl-row3">' +
             '<label class="ck-fl"><span class="ck-fl-lbl">City</span><input class="ck-fl-in" type="text"></label>' +
             '<label class="ck-fl"><span class="ck-fl-lbl">State</span><span class="ck-fl-wrap"><select class="ck-fl-in">' + sOpts + '</select><span class="ck-fl-chev">▾</span></span></label>' +
-            '<label class="ck-fl"><span class="ck-fl-lbl">ZIP code</span><input class="ck-fl-in" type="text"></label>' +
+            '<label class="ck-fl"><span class="ck-fl-lbl">Postal code</span><input class="ck-fl-in" type="text"></label>' +
           '</div>' +
           '<label class="ck-fl ck-fl-ico"><span class="ck-fl-lbl">Phone</span>' +
             '<span class="ck-fl-wrap"><input class="ck-fl-in" type="tel"' + val(addr && addr.phone) + '><span class="ck-fl-ricon">' + HELP + '</span></span></label>' +
@@ -116,14 +116,16 @@
     name: 'Shipping Information', icon: 'layers',
     schema: [
       { key: 'heading', label: 'Heading', control: 'text', default: 'Delivery', placeholder: 'Delivery' },
-      { key: 'first_name_placeholder', label: 'First name placeholder', control: 'text', default: 'First name' },
-      { key: 'last_name_placeholder', label: 'Last name placeholder', control: 'text', default: 'Last name' },
-      { key: 'address_placeholder', label: 'Address placeholder', control: 'text', default: 'Address' },
-      { key: 'apartment_placeholder', label: 'Apartment placeholder', control: 'text', default: 'Apt, suite, unit, etc (optional)' },
-      { key: 'state_placeholder', label: 'State placeholder', control: 'text', default: 'State/province' },
-      { key: 'city_placeholder', label: 'City placeholder', control: 'text', default: 'City' },
-      { key: 'zip_placeholder', label: 'ZIP placeholder', control: 'text', default: 'ZIP code' },
-      { key: 'phone_placeholder', label: 'Phone placeholder', control: 'text', default: 'Phone number' },
+      { key: 'country_label', label: 'Country / Region label', control: 'text', default: 'Country / region' },
+      { key: 'first_name_placeholder', label: 'First name label', control: 'text', default: 'First name' },
+      { key: 'last_name_placeholder', label: 'Last name label', control: 'text', default: 'Last name' },
+      { key: 'address_placeholder', label: 'Address label', control: 'text', default: 'Address' },
+      { key: 'apartment_placeholder', label: 'Apartment label', control: 'text', default: 'Apt, suite, unit, etc (optional)' },
+      { key: 'city_placeholder', label: 'City label', control: 'text', default: 'City' },
+      { key: 'state_placeholder', label: 'State / province label', control: 'text', default: 'State/province' },
+      { key: 'zip_placeholder', label: 'ZIP label', control: 'text', default: 'Postal code' },
+      { key: 'phone_placeholder', label: 'Phone label', control: 'text', default: 'Phone number' },
+      { key: 'phone_required', label: 'Require phone number', control: 'toggle', default: false },
     ],
     render(s, blocks, ctx) {
       const mock = ctx.checkout || {};
@@ -196,19 +198,25 @@
 
       // ---- Signed OUT (default): the empty editable address form ----
       const countries = (mock.countries || ['United States']);
-      const opts = countries.map((c) => '<option' + (c === mock.country ? ' selected' : '') + '>' + esc(c) + '</option>').join('');
+      const opts = countries.map((c) => '<option value="' + esc(c) + '"' + (c === (mock.country || 'United States') ? ' selected' : '') + '>' + esc(c) + '</option>').join('');
       const inp = (ph, type) => ckFloat('<input class="ck-input" type="' + (type || 'text') + '" placeholder="' + esc(ph) + '">', ph);
       const sel = (ph, items) => '<div class="ck-selwrap">' + ckFloat('<select class="ck-input ck-select">' +
         '<option value="" selected></option>' +
         (items || []).map((o) => '<option>' + esc(o) + '</option>').join('') +
         '</select>', ph) + '</div>';
-      const dial = DIAL[mock.country] || '+1';
+      const dial = DIAL[mock.country || 'United States'] || '+1';
+      const phoneLabel = s.phone_placeholder || 'Phone number';
       const phone = '<div class="ck-phone">' +
         '<span class="ck-phone-cc" data-ck-dial>' + esc(dial) + '</span>' +
-        ckFloat('<input class="ck-input ck-phone-num" type="tel" placeholder="' + esc(s.phone_placeholder || 'Phone number') + '">', s.phone_placeholder || 'Phone number') +
+        ckFloat('<input class="ck-input ck-phone-num" type="tel" placeholder="' + esc(phoneLabel) + '"' +
+          (s.phone_required ? ' required' : '') + '>', phoneLabel) +
       '</div>';
+      // Live editor preview surfaces this when city/state catalogs are not wired.
+      const addrUnavailable = '<div class="ck-addr-unavailable" data-ck-addr-unavailable>Address data is unavailable in this preview</div>';
+      const countryLabel = s.country_label || 'Country / region';
       return '<div class="cksec ck-shipinfo">' + heading +
-        '<div class="ck-field"><div class="ck-selwrap">' + ckFloat('<select class="ck-input ck-select" data-ck-country>' + opts + '</select>', 'Country/Region') + '</div></div>' +
+        '<div class="ck-field"><div class="ck-selwrap">' + ckFloat('<select class="ck-input ck-select" data-ck-country>' + opts + '</select>', countryLabel) + '</div></div>' +
+        addrUnavailable +
         '<div class="ck-row2">' +
           '<div class="ck-field">' + inp(s.first_name_placeholder || 'First name') + '</div>' +
           '<div class="ck-field">' + inp(s.last_name_placeholder || 'Last name') + '</div>' +
@@ -218,7 +226,7 @@
         '<div class="ck-row3">' +
           '<div class="ck-field">' + sel(s.city_placeholder || 'City', mock.cities) + '</div>' +
           '<div class="ck-field">' + sel(s.state_placeholder || 'State/province', mock.states) + '</div>' +
-          '<div class="ck-field">' + inp(s.zip_placeholder || 'ZIP code') + '</div>' +
+          '<div class="ck-field">' + inp(s.zip_placeholder || 'Postal code') + '</div>' +
         '</div>' +
         '<div class="ck-field ck-field-phone">' + phone + '</div>' +
       '</div>';
@@ -294,4 +302,8 @@
       }));
     },
   });
+
+  OS.css('ck-shipinfo-addr', `
+  .ck-addr-unavailable{margin:8px 0 2px;padding:10px 12px;border:1px solid #f0d3a8;border-radius:var(--ck-input-radius);background:#fff8eb;color:#8a5a00;font-size:var(--ck-small-fs);line-height:1.4}
+  `);
 })();

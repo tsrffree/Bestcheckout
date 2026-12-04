@@ -1,8 +1,4 @@
-/* Thank you · Order status (Thank you PRD §12) — the core confirmation block.
-   Success icon + confirmation number + thank-you text + a bordered "order
-   confirmed" card + email-confirmation hint. Required, pinned to the very top of
-   the main column (nothing inserts above it, PRD §9.3/§9.4). Reads the Final
-   Order Snapshot for the confirmation number / customer name. */
+/* Thank you · Order status — live schema: Content / Style / Advanced. */
 (function () {
   if (!window.OS) return;
   const { esc } = OS;
@@ -12,20 +8,22 @@
   OS.register('thankyou-order-status', {
     name: 'Order status', icon: 'layers', pinnedTop: true,
     schema: [
+      { sub: 'Content' },
       { info: 'Required component — always sits at the top of the confirmation. Reads the confirmation number and customer name from the final order.' },
       { key: 'thankyou_text', label: 'Thank you text', control: 'text', default: 'Thank you, {{customer_name}}', info: 'Use {{customer_name}} to insert the buyer name. If the name is empty it falls back to “Thank you”.' },
       { key: 'show_confirmation_number', label: 'Show confirmation number', control: 'toggle', default: true },
       { key: 'success_message', label: 'Success message', control: 'text', default: 'Your order is confirmed' },
       { key: 'email_message', label: 'Email message', control: 'text', default: "You'll receive a confirmation email soon", info: 'Leave empty to hide the email hint.' },
       { sub: 'Style' },
-      { key: 'success_icon_color', label: 'Success icon color', control: 'color', default: '', info: 'Leave empty to inherit the Accent color.' },
+      { key: 'success_icon_color', label: 'Success icon color', control: 'color', default: '', allowTransparent: true, info: 'Leave empty to inherit the Accent color.' },
+      { sub: 'Advanced' },
+      { key: 'custom_css', label: 'Custom CSS', control: 'custom_css', default: '' },
     ],
 
     render(s, blocks, ctx) {
       const snap = ctx.snapshot || {};
       const cust = snap.customer || {};
       const name = (cust.name || cust.fullName || '').trim();
-      // {{customer_name}} → the buyer name; when empty the whole text collapses to "Thank you".
       let text = s.thankyou_text || 'Thank you, {{customer_name}}';
       if (/\{\{\s*customer_name\s*\}\}/.test(text)) {
         text = name ? text.replace(/\{\{\s*customer_name\s*\}\}/g, name) : 'Thank you';
@@ -53,6 +51,7 @@
           '<span class="tyos-check" style="color:' + iconColor + '" role="img" aria-label="Order confirmed">' + CHECK + '</span>' +
           '<div class="tyos-head">' + conf + '<h2 class="tyos-thanks">' + esc(text) + '</h2></div>' +
         '</div>' + card +
+        (s.custom_css ? '<style>' + s.custom_css + '</style>' : '') +
       '</div>';
     },
   });

@@ -8,10 +8,13 @@
   OS.register('thankyou-contact-us', {
     name: 'Contact us', icon: 'layers', pinned: true,
     schema: [
+      { sub: 'Content' },
       { key: 'show_contact_us', label: 'Show contact us', control: 'toggle', default: true },
       { key: 'help_text', label: 'Help text', control: 'text', default: 'Need help?' },
       { key: 'link_text', label: 'Link text', control: 'text', default: 'Contact us' },
       { key: 'contact_link', label: 'Contact link', control: 'url', default: '', placeholder: 'Store contact page', info: 'Leave empty to link to the store contact page.' },
+      { sub: 'Advanced' },
+      { key: 'custom_css', label: 'Custom CSS', control: 'custom_css', default: '' },
     ],
 
     render(s) {
@@ -20,6 +23,7 @@
       return '<div class="cksec tycu">' +
         (s.help_text ? '<span class="tycu-help">' + esc(s.help_text) + '</span> ' : '') +
         '<a class="tycu-link" href="' + esc(href) + '">' + esc(s.link_text || 'Contact us') + '</a>' +
+        (s.custom_css ? '<style>' + s.custom_css + '</style>' : '') +
       '</div>';
     },
   });

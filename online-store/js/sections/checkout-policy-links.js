@@ -36,23 +36,34 @@
     document.addEventListener('keydown', onKey);
   }
 
+  OS.openCheckoutPolicyPage = openPageModal;
+  const POLICY_SCHEMA = [
+    // Live policyLinks: flat page + style fields + Advanced/Custom CSS (MCP may omit CSS).
+    { key: 'refund_policy_page', label: 'Refund policy page', control: 'page', default: '' },
+    { key: 'privacy_policy_page', label: 'Privacy policy page', control: 'page', default: '' },
+    { key: 'terms_of_service_page', label: 'Terms of service page', control: 'page', default: '' },
+    { key: 'shipping_policy_page', label: 'Shipping policy page', control: 'page', default: '' },
+    { key: 'contact_page', label: 'Contact page', control: 'page', default: '' },
+    { key: 'link_color', label: 'Link color', control: 'color', default: '' },
+    { key: 'text_size', label: 'Text size', control: 'select', default: 'small', options: [
+      { value: 'small', label: 'Small' }, { value: 'medium', label: 'Medium' } ] },
+    { key: 'text_alignment', label: 'Text alignment', control: 'select', default: 'left', options: [
+      { value: 'left', label: 'Left' }, { value: 'center', label: 'Center' }, { value: 'right', label: 'Right' } ] },
+    { sub: 'Advanced' },
+    { key: 'custom_css', label: 'Custom CSS', control: 'custom_css', default: '' },
+  ];
+
   OS.register('checkout-policy-links', {
     name: 'Policy Links', icon: 'layers',
-    // Required (locked) component, but can be hidden from the tree's eye toggle — merchants
-    // who don't want policy links on a transaction template can switch the region off.
+    // Live: hide / delete / re-add via Add section on all four page types (footer group).
+    singleton: true,
     hideable: true,
-    schema: [
-      { info: 'Choose the store policy pages shown on this transaction template.' },
-      { key: 'refund_policy_page', label: 'Refund policy page', control: 'page', default: '' },
-      { key: 'privacy_policy_page', label: 'Privacy policy page', control: 'page', default: '' },
-      { key: 'terms_of_service_page', label: 'Terms of service page', control: 'page', default: '' },
-      { key: 'shipping_policy_page', label: 'Shipping policy page', control: 'page', default: '' },
-      { key: 'contact_page', label: 'Contact page', control: 'page', default: '' },
-      { sub: 'Style' },
-      { key: 'link_color', label: 'Link color', control: 'color', default: '', info: 'Leave empty to inherit the Accent color.' },
-      { key: 'text_size', label: 'Text size', control: 'select', default: 'small', options: [
-        { value: 'small', label: 'Small' }, { value: 'medium', label: 'Medium' } ] },
-    ],
+    // Live Upsell/Downsell Policy Links panel: "This section has no settings."
+    // Settings are owned on Checkout / Thank you and mirrored onto offer pages.
+    schema(ctx) {
+      if (ctx && ctx.isOffer) return [];
+      return POLICY_SCHEMA;
+    },
     render(s, blocks, ctx) {
       const pages = (ctx.sample && ctx.sample.pages) || [];
       // Each configured slot resolves to its selected page; render the page's real
@@ -63,11 +74,17 @@
       if (!links.length) {
         return '<div class="cksec ck-policy-empty">No policy pages selected — this region is hidden on the live checkout.</div>';
       }
-      const color = s.link_color || 'var(--ck-accent)';
+      const offer = ctx && (ctx.checkoutPage === 'upsell' || ctx.checkoutPage === 'downsell');
+      const color = s.link_color || (offer ? 'var(--ck-text)' : 'var(--ck-accent)');
+      const align = s.text_alignment || 'left';
       const cls = 'ck-policy' + (s.text_size === 'medium' ? ' med' : '');
-      return '<div class="cksec"><div class="' + cls + '">' +
-        links.map((p) => '<a href="#" style="color:' + color + '" data-ck-policy-page="' + esc(p.id) + '">' + esc(p.title) + '</a>').join('') +
-      '</div></div>';
+      return '<div class="cksec"><nav class="' + cls + '" aria-label="Policies" style="text-align:' + align + ';justify-content:' +
+        (align === 'center' ? 'center' : align === 'right' ? 'flex-end' : 'flex-start') + '">' +
+        links.map((p) => offer
+          ? '<button type="button" style="color:' + color + '" data-ck-policy-page="' + esc(p.id) + '">' + esc(p.title) + '</button>'
+          : '<a href="#" style="color:' + color + '" data-ck-policy-page="' + esc(p.id) + '">' + esc(p.title) + '</a>'
+        ).join('') +
+      '</nav>' + (s.custom_css ? '<style>' + s.custom_css + '</style>' : '') + '</div>';
     },
     hydrate(el, settings, blocks, ctx) {
       const pages = (ctx && ctx.sample && ctx.sample.pages) || [];

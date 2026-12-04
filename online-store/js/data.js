@@ -385,24 +385,29 @@
   // built-in fallback.
   // Upsell/Downsell share one post-purchase offer builder; Funnel/Offer services provide
   // products, prices, routing and payment capability while Theme owns presentation only.
+  const offerLibraryEntries = (pageType) => {
+    const lib = (typeof window !== 'undefined' && window.BC_OFFER_LIBRARY) || null;
+    return lib && typeof lib.templateSetEntries === 'function' ? lib.templateSetEntries(pageType) : [];
+  };
+
   const CHECKOUT_TEMPLATE_SETS = {
     checkout: [
       { id: 'standard', name: 'Default checkout', isDefault: true },
       { id: 'conversion', name: 'Conversion' },
-    ],
+    ].concat(offerLibraryEntries('checkout')),
     upsell: [
       { id: 'one-click-upsell', name: 'One-click upsell', isDefault: true },
       { id: 'subscription-upsell', name: 'Subscription upsell' },
-    ],
+    ].concat(offerLibraryEntries('upsell')),
     downsell: [
       { id: 'standard-downsell', name: 'Standard', isDefault: true },
       { id: 'save-offer', name: 'Save offer' },
-    ],
+    ].concat(offerLibraryEntries('downsell')),
     thankyou: [
       { id: 'standard', name: 'Default thank you', isDefault: true, previewOrderScenario: 'standard' },
       { id: 'base-order', name: 'Base order', basedOn: 'standard', previewOrderScenario: 'base' },
       { id: 'survey-thankyou', name: 'Base order + Late Upsell order', previewOrderScenario: 'dual' },
-    ],
+    ].concat(offerLibraryEntries('thankyou')),
   };
 
   const FONT_CK = ['Default', 'Inter', 'Manrope', 'Playfair Display', 'Georgia', 'system-ui'].map((v) => ({ value: v, label: v }));
@@ -488,7 +493,7 @@
   // but most are Section + Block components with their own block lists.
   const CHECKOUT_CONTENT = [
     { kind: 'announcement-bar', name: 'Announcement Bar', desc: 'Top promo / free-shipping bar (reused from Online Store)' },
-    { kind: 'checkout-countdown', name: 'Countdown', desc: 'Static urgency / reservation timer' },
+    { kind: 'checkout-countdown', name: 'Countdown', desc: 'Urgency timer with text, clock frames, and progress bar', align: 'update' },
     { kind: 'checkout-payment-icons', name: 'Payment Icons', desc: 'Accepted-payment brand badges' },
     { kind: 'checkout-trust-badges', name: 'Trust badges', desc: 'Guarantee / security / shipping badges' },
     { kind: 'checkout-trustpilot', name: 'Trustpilot Review', desc: 'Trustpilot-style rating & reviews (static)' },
@@ -496,6 +501,12 @@
     { kind: 'checkout-testimonials', name: 'Testimonials', desc: 'Customer reviews (bottom area only)' },
     { kind: 'checkout-fb-comments', name: 'Facebook-style Comments', desc: 'Social-proof comment thread' },
     { kind: 'checkout-static-content', name: 'Static content', desc: 'Notice / card / rich-text block' },
+    { kind: 'checkout-dynamic', name: 'Custom component', desc: 'Bind a published custom component from the store library' },
+    // Storefront reuse on Upsell/Downsell only (OFFER_FLEX); not in CK_CONTENT_FLEX / Checkout catalog.
+    { kind: 'media-with-text', name: 'Media with text', desc: 'Image beside copy; Image position Left/Right; rich text' },
+    { kind: 'checkout-offer-video', name: 'Offer video', desc: 'Page-level video above the offer card (Upsell / Downsell)', align: 'new' },
+    { kind: 'checkout-offer-image', name: 'Image', desc: 'Single image with width, alignment, link, and padding', align: 'new' },
+    { kind: 'checkout-offer-divider', name: 'Separator', desc: 'Full-width line with color, thickness, and vertical padding', align: 'new' },
     { kind: 'checkout-footer', name: 'Footer', desc: 'Checkout footer (bottom of page only)' },
   ];
   // The 7 content components that may live in any of the standard insertion zones
@@ -644,6 +655,18 @@
   // "Add section" modal). Every addable checkout component belongs to exactly one group,
   // and together the groups cover all addable components (mutually exclusive + exhaustive).
   const CHECKOUT_CATALOG = [
+    { label: 'Page structure', entries: [
+      { kind: 'checkout-header', name: 'Header', desc: 'Logo and checkout header bar' },
+      { kind: 'checkout-order-summary-bar', name: 'Order Summary (Mobile)', desc: 'Collapsible order recap at the top on mobile' },
+      { kind: 'checkout-express', name: 'Express checkout', desc: 'Shop Pay / PayPal / Google Pay wallets' },
+      { kind: 'checkout-contact', name: 'Contact', desc: 'Email and phone contact fields' },
+      { kind: 'checkout-shipping-info', name: 'Delivery', desc: 'Shipping address fields' },
+      { kind: 'checkout-shipping-method', name: 'Shipping method', desc: 'Shipping rate selection' },
+      { kind: 'checkout-payment', name: 'Payment', desc: 'Card and alternative payment methods' },
+      { kind: 'checkout-cta', name: 'CTA', desc: 'Pay now / place order button' },
+      { kind: 'checkout-order-summary', name: 'Order Summary', desc: 'Cart lines, coupon, and totals (all-or-nothing)' },
+      { kind: 'checkout-policy-links', name: 'Policy Links', desc: 'Refund, privacy, terms and contact links' },
+    ] },
     { label: 'Commerce boosters', entries: [
       { kind: 'checkout-product-upsell', name: 'Product upsell', desc: 'Recommend extra products with one-tap add' },
       { kind: 'checkout-shipping-insurance', name: 'Shipping Insurance', desc: 'Tickable delivery-protection service' },
@@ -661,10 +684,10 @@
     ] },
     { label: 'Promotion & urgency', entries: [
       { kind: 'announcement-bar', name: 'Announcement Bar', desc: 'Top promo / free-shipping bar' },
-      { kind: 'checkout-countdown', name: 'Countdown', desc: 'Static urgency / reservation timer' },
+      { kind: 'checkout-countdown', name: 'Countdown', desc: 'Urgency timer with text, clock frames, and progress bar', align: 'update' },
     ] },
     { label: 'Content & structure', entries: [
-      { kind: 'checkout-static-content', name: 'Static content', desc: 'Notice / rich-text content block' },
+      { kind: 'checkout-static-content', name: 'Static content', desc: 'Notice / plain / chip·capsule; padding & type' },
       { kind: 'checkout-footer', name: 'Footer', desc: 'Checkout footer (bottom of page only)' },
     ] },
   ];
@@ -675,25 +698,62 @@
   //  content/trust components remain addable; cart-mutating commerce boosters are
   //  intentionally excluded because the original Checkout has already completed.
   // ==========================================================================
-  const OFFER_FLEX = ['checkout-countdown', 'checkout-trust-badges', 'checkout-static-content',
+  // media-with-text: reuse storefront section on Upsell/Downsell (Left/Right + richtext); no new section kind.
+  const OFFER_FLEX = ['checkout-countdown', 'checkout-offer-video', 'checkout-offer-image', 'checkout-offer-divider', 'checkout-trust-badges', 'checkout-static-content',
+    'media-with-text', 'checkout-dynamic', 'checkout-offer-accept', 'checkout-offer-decline',
     'checkout-payment-icons', 'checkout-trustpilot', 'checkout-review-card', 'checkout-fb-comments'];
   const OFFER_ZONES = [
-    { id: 'announce', label: 'Above header', after: null, col: 'announce', allow: ['announcement-bar'] },
     { id: 'header', label: 'Below order confirmation', after: 'checkout-offer-header', col: 'main', allow: OFFER_FLEX.slice() },
     { id: 'progress', label: 'Below progress', after: 'checkout-offer-progress', col: 'main', allow: OFFER_FLEX.slice() },
-    { id: 'offer', label: 'Below offer', after: 'checkout-offer-product', col: 'main', allow: OFFER_FLEX.slice() },
+    { id: 'offer', label: 'Below product', after: 'checkout-offer-product', col: 'main', allow: OFFER_FLEX.slice() },
     { id: 'policytop', label: 'Below Policy Links', after: 'checkout-policy-links', col: 'bottom', allow: ['checkout-testimonials'] },
-    { id: 'bottom', label: 'Page bottom', after: 'checkout-policy-links', col: 'bottom', allow: ['checkout-footer'] },
   ];
-  const OFFER_CATALOG = CHECKOUT_CATALOG
-    .filter((g) => g.label !== 'Commerce boosters')
-    .map((g) => ({ label: g.label, entries: g.entries.map((e) => Object.assign({}, e, {
-      defaultZone: e.kind === 'announcement-bar' ? 'announce'
-        : e.kind === 'checkout-testimonials' ? 'policytop'
-        : e.kind === 'checkout-footer' ? 'bottom'
-        : e.kind === 'checkout-countdown' || e.kind === 'checkout-static-content' ? 'progress'
-        : 'offer',
-    })) }));
+  // Upsell / Downsell add list only. Checkout skeleton, Announcement Bar, and Footer section stay off this page.
+  const OFFER_CATALOG = [
+    { label: 'Page structure', entries: [
+      { kind: 'checkout-offer-header', name: 'Order confirmation', desc: 'Logo and paid-order confirmation banner' },
+      { kind: 'checkout-offer-progress', name: 'Progress', desc: 'Three-step order / offer / complete indicator' },
+      { kind: 'checkout-offer-video', name: 'Offer video', desc: 'Video above the offer card', align: 'new', defaultZone: 'progress' },
+      { kind: 'checkout-offer-product', name: 'Product', desc: 'Post-purchase single product card and accept/decline', align: 'update' },
+      { kind:'checkout-offer-accept', name:'Accept offer button', desc:'Add the current Product to the order', defaultZone:'offer' },
+      { kind:'checkout-offer-decline', name:'Decline offer link', desc:'Continue without the current Product', defaultZone:'offer' },
+    ] },
+    { label: 'Content & media', entries: [
+      { kind: 'checkout-offer-image', name: 'Image', desc: 'Single image with width, alignment, link, and padding', align: 'new', defaultZone: 'progress' },
+      { kind: 'media-with-text', name: 'Media with text', desc: 'Image/video beside copy; width, position, colors, CSS', align: 'update', defaultZone: 'progress' },
+    ] },
+    { label: 'Reviews & social proof', entries: [
+      { kind: 'checkout-trustpilot', name: 'Trustpilot Review', desc: 'Trustpilot-style rating & reviews (static)', defaultZone: 'offer' },
+      { kind: 'checkout-review-card', name: 'Review card', desc: 'Expert / media endorsement cards', defaultZone: 'offer' },
+      { kind: 'checkout-testimonials', name: 'Testimonials', desc: 'Customer reviews (bottom area only)', defaultZone: 'policytop' },
+      { kind: 'checkout-fb-comments', name: 'Facebook-style Comments', desc: 'Social-proof comment thread', defaultZone: 'offer' },
+    ] },
+    { label: 'Trust & security', entries: [
+      { kind: 'checkout-trust-badges', name: 'Trust badges', desc: 'Guarantee / security / shipping badges', defaultZone: 'offer' },
+      { kind: 'checkout-payment-icons', name: 'Payment Icons', desc: 'Accepted-payment brand badges', defaultZone: 'offer' },
+    ] },
+    { label: 'Promotion & urgency', entries: [
+      { kind: 'checkout-countdown', name: 'Countdown', desc: 'Urgency timer banner for the one-time offer', align: 'update', defaultZone: 'progress' },
+    ] },
+    { label: 'Content & structure', entries: [
+      { kind: 'checkout-static-content', name: 'Static content', desc: 'Notice / plain / chip·capsule; padding & type', defaultZone: 'progress' },
+      { kind: 'checkout-offer-divider', name: 'Separator', desc: 'Full-width line with color, thickness, and vertical padding', align: 'new', defaultZone: 'progress' },
+    ] },
+    { label: 'Footer group', entries: [
+      { kind: 'checkout-policy-links', name: 'Policy Links', desc: 'Refund, privacy, terms and contact links' },
+    ] },
+    { label: 'Custom components', entries: [
+      { kind: 'checkout-dynamic', name: 'Custom component', desc: 'Bind a published custom component from the store library', align: 'new', defaultZone: 'progress' },
+    ] },
+  ];
+  const CHECKOUT_DYNAMIC_LIBRARY = [
+    { id: 'summary-reviews', name: 'Summary reviews', published: true, pages: ['checkout', 'thankyou', 'upsell', 'downsell'],
+      blurb: 'Star rating and short review quotes beside the order summary.' },
+    { id: 'customer-reviews', name: 'Customer reviews', published: true, pages: ['checkout', 'thankyou', 'upsell', 'downsell'],
+      blurb: 'Customer review cards for social proof on transaction pages.' },
+    { id: 'lidj-trust-strip', name: 'Trust and payment strip', published: true, pages: ['checkout', 'thankyou', 'upsell', 'downsell'],
+      blurb: 'Compact trust and payment reassurance strip.' },
+  ];
 
   // The recommendation preview resolves product + variant references from this catalog. It intentionally
   // carries product availability alongside Offer quote fields so the editor can demonstrate
@@ -708,6 +768,7 @@
         id: variant.id, title: variant.title, price: variantPrice, compareAt: variantCompare,
         total: variantPrice, savings: 'Save ' + Math.max(0, Math.round((1 - variantPrice / variantCompare) * 100)) + '%',
         available: variant.available !== false,
+        inventory: variant.inventory == null ? (product.inventory == null ? 20 : product.inventory) : variant.inventory,
       };
     });
     return {
@@ -724,108 +785,34 @@
       quantity: 1, quantityOptions: [1, 2, 3], shippingLabel: 'Free',
     };
   });
+  // Preview/mock order: purchased lines from the same SAMPLE catalog merchants can pick.
+  // Upsell Best sellers skips these ids; downsell also skips the preceding upsell offer.
+  const offerMockOrder = () => ([
+    { productId: 'p1', variantId: '', quantity: 1, paidAmount: 32.99 },
+    { productId: 'p5', variantId: '', quantity: 1, paidAmount: 44.00 },
+  ]);
+  // p3 is the first available bestseller not already in the mock order (p1 purchased, p2 draft).
+  const offerMockPrecedingUpsell = () => ([
+    { productId: 'p3', effectivePrice: +(41.5 * 0.85).toFixed(2) },
+  ]);
   const OFFER_MOCKS = {
     upsell: {
       storeName: 'AURA', confirmationNumber: 'NWRGFFKTF', orderNumber: '#1001', currency: 'USD',
       catalog: offerCatalog(),
-      mockOrderProducts: [
-        { productId: 'p1', variantId: '', quantity: 1, paidAmount: 32.99 },
-        { productId: 'p2', variantId: '', quantity: 2, paidAmount: 37.98 },
-        { productId: 'p5', variantId: '', quantity: 1, paidAmount: 44.00 },
-      ],
+      mockOrderProducts: offerMockOrder(),
       previouslyDisplayedProductIds: [],
       acceptedProductIds: [],
-      products: [
-        {
-          id: 'creatine-3', title: 'Creatine (3 Extra)', image: IMG.p3, compareAt: 49.99, price: 35.00, total: 104.98,
-          savings: 'Save 30%', rating: 4.9, reviewCount: 125,
-          description: 'Don\u2019t miss out on this offer. It expires after you leave this page.',
-          variantLabel: 'Flavor / pack', selectedVariantId: 'berry-3',
-          variants: [
-            { id: 'berry-3', title: 'Berry · 3 tubs', price: 35, compareAt: 49.99, total: 104.98, savings: 'Save 30%' },
-            { id: 'lemon-3', title: 'Lemon · 3 tubs', price: 36, compareAt: 49.99, total: 107.98, savings: 'Save 28%' },
-            { id: 'unflavored-3', title: 'Unflavored · 3 tubs', price: 32, compareAt: 47.99, total: 95.98, savings: 'Save 33%' },
-          ],
-          quantity: 3, quantityOptions: [1, 2, 3], shippingLabel: 'Free',
-        },
-        {
-          id: 'hydration-pack', title: 'Daily Hydration Pack', image: IMG.p4, compareAt: 42.00, price: 28.00, total: 28.00,
-          savings: 'Save 33%', rating: 4.8, reviewCount: 88,
-          description: 'Add an easy daily hydration boost to the order you just completed.',
-          variantLabel: 'Flavor', selectedVariantId: 'citrus',
-          variants: [
-            { id: 'citrus', title: 'Citrus', price: 28, compareAt: 42, total: 28, savings: 'Save 33%' },
-            { id: 'berry', title: 'Mixed berry', price: 28, compareAt: 42, total: 28, savings: 'Save 33%' },
-          ],
-          quantity: 1, quantityOptions: [1, 2], shippingLabel: 'Free',
-        },
-        {
-          id: 'recovery-bundle', title: 'Recovery Essentials Bundle', image: IMG.p5, compareAt: 74.00, price: 49.00, total: 49.00,
-          savings: 'Save 34%', rating: 4.7, reviewCount: 64,
-          description: 'Complete your routine with a one-time recovery bundle at a post-purchase price.',
-          variantLabel: 'Bundle', selectedVariantId: 'standard',
-          variants: [
-            { id: 'standard', title: 'Standard bundle', price: 49, compareAt: 74, total: 49, savings: 'Save 34%' },
-            { id: 'plus', title: 'Plus bundle', price: 62, compareAt: 89, total: 62, savings: 'Save 30%' },
-          ],
-          quantity: 1, quantityOptions: [1], shippingLabel: 'Free',
-        },
-        {
-          id: 'travel-shaker', title: 'Travel Shaker Set', image: IMG.p6, compareAt: 24.00, price: 16.00, total: 16.00,
-          savings: 'Save 33%', rating: 4.6, reviewCount: 51,
-          description: 'A compact shaker set ready for training days and travel.',
-          quantity: 1, quantityOptions: [1, 2, 3], shippingLabel: 'Free',
-        },
-      ],
+      // Fallback only — resolveRecommendation prefers catalog (shop SAMPLE products).
+      products: offerCatalog(),
     },
     downsell: {
       storeName: 'AURA', confirmationNumber: 'NWRGFFKTF', orderNumber: '#1001', currency: 'USD',
       catalog: offerCatalog(),
-      mockOrderProducts: [
-        { productId: 'p1', variantId: '', quantity: 1, paidAmount: 32.99 },
-        { productId: 'p2', variantId: '', quantity: 2, paidAmount: 37.98 },
-        { productId: 'p5', variantId: '', quantity: 1, paidAmount: 44.00 },
-      ],
-      precedingUpsellOfferProducts: [
-        { productId: 'p3', effectivePrice: 37.35 },
-        { productId: 'p6', effectivePrice: 34.20 },
-        { productId: 'p7', effectivePrice: 26.10 },
-        { productId: 'p8', effectivePrice: 14.40 },
-      ],
-      previouslyDisplayedProductIds: ['p3', 'p6', 'p7', 'p8'],
+      mockOrderProducts: offerMockOrder(),
+      precedingUpsellOfferProducts: offerMockPrecedingUpsell(),
+      previouslyDisplayedProductIds: ['p3'],
       acceptedProductIds: [],
-      products: [
-        {
-          id: 'creatine-1', title: 'Creatine (1 Extra)', image: IMG.p3, compareAt: 29.99, price: 19.99, total: 19.99,
-          savings: 'Save 33%', rating: 4.9, reviewCount: 125,
-          description: 'Try one extra tub at our lowest one-time price. This offer disappears when you leave.',
-          variantLabel: 'Flavor', selectedVariantId: 'berry-1',
-          variants: [
-            { id: 'berry-1', title: 'Berry', price: 19.99, compareAt: 29.99, total: 19.99, savings: 'Save 33%' },
-            { id: 'lemon-1', title: 'Lemon', price: 20.99, compareAt: 29.99, total: 20.99, savings: 'Save 30%' },
-            { id: 'unflavored-1', title: 'Unflavored', price: 18.99, compareAt: 28.99, total: 18.99, savings: 'Save 34%' },
-          ],
-          quantity: 1, quantityOptions: [1], shippingLabel: 'Free',
-        },
-        {
-          id: 'hydration-sample', title: 'Hydration Sample Pack', image: IMG.p4, compareAt: 18.00, price: 12.00, total: 12.00,
-          savings: 'Save 33%', rating: 4.8, reviewCount: 88,
-          description: 'Try a smaller hydration pack without re-entering your payment details.',
-          quantity: 1, quantityOptions: [1, 2], shippingLabel: 'Free',
-        },
-        {
-          id: 'recovery-mini', title: 'Mini Recovery Kit', image: IMG.p5, compareAt: 32.00, price: 22.00, total: 22.00,
-          savings: 'Save 31%', rating: 4.7, reviewCount: 64,
-          description: 'A compact recovery kit at a final one-time price.',
-          quantity: 1, quantityOptions: [1], shippingLabel: 'Free',
-        },
-        {
-          id: 'single-shaker', title: 'Classic Shaker', image: IMG.p6, compareAt: 16.00, price: 10.00, total: 10.00,
-          savings: 'Save 38%', rating: 4.6, reviewCount: 51,
-          description: 'Add one classic shaker before completing your order.',
-          quantity: 1, quantityOptions: [1, 2], shippingLabel: 'Free',
-        },
-      ],
+      products: offerCatalog(),
     },
   };
 
@@ -844,8 +831,17 @@
         : '<p>Due to extremely high demand, this product can sometimes go out of stock.</p><p>Your current order is already confirmed and being prepared for shipment.</p><p><strong>Add an extra supply now with this exclusive post-purchase discount.</strong></p>',
     } },
     { id: prefix + '-countdown', kind: 'checkout-countdown', zone: 'progress', settings: {
-      style: 'alert', icon: 'none', prefix_text: downsell ? 'Last chance \u2014 this offer ends in' : 'But hurry, this offer ends in',
-      duration: 5, text_alignment: 'center', background_color: '#FFF0F2', text_color: '#6E3038', border_color: '#F3CDD2',
+      start_timer: 'every_load',
+      duration_days: 0, duration_hours: 0, duration_minutes: 10, duration_seconds: 0,
+      timer_text: downsell ? 'Last chance — this offer ends in:' : 'We will reserve your order for',
+      label_days: 'Days', label_hours: 'Hours', label_minutes: 'Minutes', label_seconds: 'Seconds',
+      icon: 'warning', custom_icon: '',
+      background_color: '#FEF2F2', text_color: '#7F1D1D', border_color: '#FFE7E7',
+      text_position: 'left', text_alignment: 'center',
+      timer_layout: 'horizontal',
+      show_expired_message: true, expired_bg_color: '#D72C0D', expired_custom_fg: '#FFFFFF',
+      expired_border_color: '#D72C0D', expired_message: 'Offer expired',
+      preview_expired: false,
     } },
     { id: prefix + '-product', kind: 'checkout-offer-product', settings: {
       accept_text: downsell ? 'Add this offer · {amount}' : 'Add to my order · {amount}',
@@ -915,6 +911,15 @@
   // in the active page's catalog) so it never disturbs the Checkout page's defaults,
   // which come from each section's shared `def.defaultZone`.
   const THANKYOU_CATALOG = [
+    { label: 'Page structure', entries: [
+      { kind: 'checkout-header', name: 'Header', desc: 'Logo and thank-you header bar', defaultZone: 'header' },
+      { kind: 'thankyou-order-status', name: 'Order status', desc: 'Order confirmed banner and reference' },
+      { kind: 'thankyou-order-details', name: 'Order details', desc: 'Contact, payment, and shipping addresses' },
+      { kind: 'thankyou-contact-us', name: 'Contact us', desc: 'Support / contact card' },
+      { kind: 'thankyou-continue-shopping', name: 'Continue shopping', desc: 'Return-to-store call to action' },
+      { kind: 'checkout-order-summary', name: 'Order Summary', desc: 'Final order lines and totals (all-or-nothing)' },
+      { kind: 'checkout-policy-links', name: 'Policy Links', desc: 'Refund, privacy, terms and contact links' },
+    ] },
     { label: 'Reviews & social proof', entries: [
       { kind: 'checkout-trustpilot', name: 'Trustpilot Review', desc: 'Trustpilot-style rating & reviews (static)', defaultZone: 'summary' },
       { kind: 'checkout-review-card', name: 'Review card', desc: 'Expert / media endorsement cards', defaultZone: 'summary' },
@@ -1059,9 +1064,10 @@
 
   window.OS_DATA = {
     THEMES, PAGE_OPTIONS, CATALOG, SETTINGS_GROUPS, SAMPLE, DEFAULT_THEME,
-    CHECKOUT_PAGES, CHECKOUT_TEMPLATE_SETS, CHECKOUT_SETTINGS_GROUPS, CHECKOUT_TEMPLATE, CHECKOUT_MOCK, CHECKOUT_COMMERCE, CHECKOUT_CONTENT, CHECKOUT_ZONES, CHECKOUT_CATALOG,
+    CHECKOUT_PAGES, CHECKOUT_TEMPLATE_SETS, CHECKOUT_SETTINGS_GROUPS, CHECKOUT_TEMPLATE, CHECKOUT_MOCK, CHECKOUT_COMMERCE, CHECKOUT_CONTENT, CHECKOUT_DYNAMIC_LIBRARY, CHECKOUT_ZONES, CHECKOUT_CATALOG,
     UPSELL_TEMPLATE, DOWNSELL_TEMPLATE, OFFER_ZONES, OFFER_CATALOG, OFFER_MOCKS,
     THANKYOU_TEMPLATE, THANKYOU_ZONES, THANKYOU_CATALOG, THANKYOU_SNAPSHOT,
     CHECKOUT_TEMPLATES,
+    OFFER_LIBRARY: (typeof window !== 'undefined' && window.BC_OFFER_LIBRARY) || null,
   };
 })();

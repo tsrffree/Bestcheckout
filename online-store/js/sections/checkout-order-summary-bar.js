@@ -14,13 +14,13 @@
 
   OS.register('checkout-order-summary-bar', {
     name: 'Order Summary (top bar)', icon: 'cart',
+    singleton: true,
     schema: [
-      { info: 'Shown only on mobile, pinned under the header. Desktop uses the right-column Order Summary.' },
+      // Live mobileOrderSummary: Heading / Default state / Background / Text color / Total color (flat).
       { key: 'heading', label: 'Heading', control: 'text', default: 'Order summary' },
       { key: 'mobile_default', label: 'Default state', control: 'select', default: 'collapsed', options: [
         { value: 'collapsed', label: 'Collapsed' }, { value: 'expanded', label: 'Expanded' } ] },
-      { sub: 'Colors' },
-      { key: 'background_color', label: 'Background color', control: 'color', default: '', info: 'Leave empty to inherit Checkout settings.' },
+      { key: 'background_color', label: 'Background', control: 'color', default: '' },
       { key: 'text_color', label: 'Text color', control: 'color', default: '' },
       { key: 'total_color', label: 'Total color', control: 'color', default: '' },
     ],

@@ -14,7 +14,6 @@
     name: 'Express checkout', icon: 'lock',
     schema: [
       { key: 'heading', label: 'Heading', control: 'text', default: 'Express checkout', placeholder: 'Express checkout' },
-      { info: 'Payment methods are synchronized from Settings > Payments. They appear to buyers only when the connected provider and buyer environment are eligible.' },
     ],
     render(s) {
       const heading = '<div class="ck-exp-h">' + esc(s.heading || 'Express checkout') + '</div>';

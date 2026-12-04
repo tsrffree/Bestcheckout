@@ -9,11 +9,15 @@
   OS.register('thankyou-continue-shopping', {
     name: 'Continue shopping', icon: 'layers', pinned: true,
     schema: [
+      { sub: 'Content' },
       { key: 'show_button', label: 'Show button', control: 'toggle', default: true },
       { key: 'button_text', label: 'Button text', control: 'text', default: 'Continue shopping' },
       { key: 'link_url', label: 'Link URL', control: 'url', default: '', placeholder: 'Store homepage', info: 'Leave empty to link to the store homepage.' },
+      { sub: 'Style' },
       { key: 'button_style', label: 'Button style', control: 'select', default: 'primary', options: [
         { value: 'primary', label: 'Primary' }, { value: 'secondary', label: 'Secondary' } ] },
+      { sub: 'Advanced' },
+      { key: 'custom_css', label: 'Custom CSS', control: 'custom_css', default: '' },
     ],
 
     render(s) {
@@ -23,6 +27,7 @@
       const cls = 'tycs-btn' + (secondary ? ' secondary' : ' primary');
       return '<div class="cksec tycs">' +
         '<a class="' + cls + '" href="' + esc(href) + '">' + esc(s.button_text || 'Continue shopping') + '</a>' +
+        (s.custom_css ? '<style>' + s.custom_css + '</style>' : '') +
       '</div>';
     },
   });

@@ -431,11 +431,11 @@
     // Customer detail renders canonical order snapshots. Load the shared order data
     // first so a direct #/customers entry cannot fall back to stale duplicate mocks.
     chain = chain.then(function () {
-      if ((id === 'customers' || id === 'abandoned-checkouts') && !window.DATA_ORDERS) return loadScript('orders/js/data.js?v=20261016-ac-detail');
+      if ((id === 'customers' || id === 'abandoned-checkouts') && !window.DATA_ORDERS) return loadScript('orders/js/data.js?v=832453b');
     });
     var moduleV = id === 'settings' ? '20261127-trybe-copy7'
-      : id === 'online-store' ? '20261016-hide-pdp'
-      : id === 'bestcheckout' ? '20261016-edit-tab'
+      : id === 'online-store' ? '20261202-pxpair1'
+      : id === 'bestcheckout' ? '20261202-pxpair1'
       : id === 'bundles' ? '20261013-pdp1'
       : id === 'orders' ? '20261016-ac-detail'
       : id === 'abandoned-checkouts' ? '20261022-ac-sent-pair' : V;
@@ -443,16 +443,26 @@
       if (id === 'online-store' && !window.POST_PURCHASE_ORDER_MOCK)
         return loadScript('assets/post-purchase-order-mock.js?v=' + moduleV);
     });
+    // Shared WYSIWYG (Aa | B I list link | Insert variable | More) for theme editor richtext fields.
+    chain = chain.then(function () {
+      if ((id === 'online-store' || id === 'bestcheckout') && !window.BSRichText)
+        return loadScript('assets/richtext-editor.js?v=832453b');
+    });
+    chain = chain.then(function () {
+      // Always (re)load offer seeds with moduleV so template chrome edits are not sticky.
+      if (id === 'online-store' || id === 'bestcheckout')
+        return loadScript('online-store/js/offer-library.js?v=' + moduleV);
+    });
     chain = chain.then(function () {
       if (id === 'bundles' && !window.DATA_SETTINGS)
-        return loadScript('settings/js/data.js?v=20260920-pl-id1');
+        return loadScript('settings/js/data.js?v=832453b');
     });
     chain = chain.then(function () {
       if (id === 'subscriptions' && window.DATA_SUBS) return;
       return loadScript(id + '/js/data.js?v=' + moduleV);
     }).catch(function () {}); // optional
     chain = chain.then(function () {
-      if (id === 'settings' && !window.BestCheckoutBilling) return loadScript('settings/js/billing.js?v=20261102-paiddate1');
+      if (id === 'settings' && !window.BestCheckoutBilling) return loadScript('settings/js/billing.js?v=832453b');
     });
     chain = chain.then(function () { return loadScript(id + '/js/app.js?v=' + moduleV); });    // required
     loaded[id] = chain;
@@ -461,7 +471,7 @@
 
   function loadHomeDependencies() {
     if (homeLoaded) return homeLoaded;
-    var billingData = window.BestCheckoutBilling ? Promise.resolve() : loadScript('settings/js/billing.js?v=20261102-paiddate1');
+    var billingData = window.BestCheckoutBilling ? Promise.resolve() : loadScript('settings/js/billing.js?v=832453b');
     var homeData = window.DATA_HOME ? Promise.resolve() : loadScript('home/js/data.js?v=' + V);
     var orderData = window.DATA_ORDERS ? Promise.resolve() : loadScript('orders/js/data.js?v=' + V);
     homeLoaded = Promise.all([billingData, homeData, orderData]).catch(function () {});
@@ -1143,7 +1153,7 @@
     app.innerHTML =
       '<header class="app-header">' +
         '<button class="sidebar-toggle" aria-label="Menu">' + ICONS.menu + '</button>' +
-        '<a class="hdr-logo" href="#/home" title="BestCheckout"><img class="brand-mark" src="assets/brand-mark.svg?v=20260723brandmark1" alt="" aria-hidden="true"><span class="hdr-logo-name">BestCheckout</span></a>' +
+        '<a class="hdr-logo" href="#/home" title="BestCheckout"><img class="brand-mark" src="assets/brand-mark.svg?v=832453b" alt="" aria-hidden="true"><span class="hdr-logo-name">BestCheckout</span></a>' +
         '<div class="hdr-right">' +
           '<a class="hdr-help" href="' + helpCenterUrl() + '" target="_blank" rel="noopener" aria-label="Help Center" title="Help Center" data-tooltip="Help Center">' + ICONS.help + '</a>' +
           '<a class="hdr-ai" href="#/account/ai" aria-label="AI & MCP">' + ICONS.spark + '<span>AI & MCP</span></a>' +

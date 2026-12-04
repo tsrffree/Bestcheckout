@@ -11,12 +11,14 @@
 
   OS.register('checkout-vip-club', {
     name: 'VIP Club', icon: 'badgePercent',
+    singleton: true,
     defaultZone: 'cta',
     schema: [
       { info: 'Offers a membership the buyer can tick to join. Price & Order-Summary image are configured here.' },
       { sub: 'Content' },
       { key: 'title', label: 'Title', control: 'text', default: 'Welcome to the VIP Club!', placeholder: 'Welcome to the VIP Club!' },
-      { key: 'description', label: 'Description', control: 'richtext', default: '', info: 'Membership perks. Basic HTML allowed.' },
+      { key: 'description', label: 'Description', control: 'richtext', default: '', autoHeight: true,
+        placeholder: 'Add description...', info: 'Membership perks. Use the toolbar for formatting.' },
       { key: 'price', label: 'Price', control: 'number', default: 29.99, min: 0, step: 0.01, info: 'Membership fee added to the Order Summary when selected.' },
       { key: 'image', label: 'Order Summary image', control: 'image', default: '', info: 'Image shown in the Order Summary line.' },
       { sub: 'Behavior' },

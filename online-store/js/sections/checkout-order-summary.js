@@ -10,6 +10,7 @@
   const TAG = '<svg class="ck-tag-i" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>';
   const SUB = '<svg class="ck-tag-i" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v5h-5"/></svg>';
   const lineDealAmount = (l) => {
+    if (l.dealAmount != null && +l.dealAmount > 0) return +l.dealAmount * (l.qty || 1);
     if (!l.compareAt || l.compareAt <= l.price) return 0;
     const subSave = l.subscription && l.subscription.save ? Number(l.subscription.save) : 0;
     return Math.max(0, (l.compareAt - l.price - subSave) * (l.qty || 1));
@@ -127,31 +128,73 @@
     '</div></div>';
   }
 
+  const SUMMARY_BLOCK_KINDS_CHECKOUT = {
+    'cart-lines': { name: 'Cart Lines', fields: [] },
+    'coupon': { name: 'Coupon', fields: [
+      { key: 'show_coupon', label: 'Show coupon', control: 'toggle', default: true },
+      { key: 'placeholder', label: 'Placeholder', control: 'text', default: 'Discount code' },
+    ] },
+    // Live block setting key is `label` (keep reading legacy row_label).
+    'subtotal': { name: 'Subtotal', fields: [ { key: 'label', label: 'Label', control: 'text', default: 'Subtotal' } ] },
+    // Live discount block schema is empty (no Label field).
+    'discount': { name: 'Discount', fields: [] },
+    'shipping': { name: 'Shipping', fields: [
+      { key: 'label', label: 'Label', control: 'text', default: 'Shipping' },
+      { key: 'zero_value', label: 'When zero', control: 'select', default: 'free', options: [
+        { value: 'free', label: 'Free' }, { value: 'price', label: '$0.00' } ] },
+    ] },
+    'total': { name: 'Total', fields: [ { key: 'label', label: 'Label', control: 'text', default: 'Total' } ] },
+  };
+  const blockLabel = (settings, fallback) => (settings && (settings.label || settings.row_label)) || fallback;
+  // Live thankYouOrderSummary: no coupon / tax; discount type exists but usually unseeded.
+  const SUMMARY_BLOCK_KINDS_THANKYOU = {
+    'cart-lines': SUMMARY_BLOCK_KINDS_CHECKOUT['cart-lines'],
+    'subtotal': SUMMARY_BLOCK_KINDS_CHECKOUT.subtotal,
+    'discount': SUMMARY_BLOCK_KINDS_CHECKOUT.discount,
+    'shipping': SUMMARY_BLOCK_KINDS_CHECKOUT.shipping,
+    'total': SUMMARY_BLOCK_KINDS_CHECKOUT.total,
+  };
+
   OS.register('checkout-order-summary', {
     name: 'Order Summary', icon: 'cart',
-    schema: [
-      { key: 'heading', label: 'Heading', control: 'text', default: 'Order summary' },
-      { key: 'show_heading_pc', label: 'Show heading · PC', control: 'toggle', default: false },
-      { key: 'show_heading_mobile', label: 'Show heading · Mobile', control: 'toggle', default: true },
-      { key: 'mobile_default', label: 'Mobile default state', control: 'select', default: 'collapsed', options: [
-        { value: 'collapsed', label: 'Collapsed' }, { value: 'expanded', label: 'Expanded' } ] },
-      { sub: 'Colors' },
-      { key: 'background_color', label: 'Background color', control: 'color', default: '', info: 'Leave empty to inherit Checkout settings.' },
-      { key: 'text_color', label: 'Text color', control: 'color', default: '' },
-      { key: 'total_color', label: 'Total color', control: 'color', default: '' },
-    ],
-    blocks: { kinds: {
-      'cart-lines': { name: 'Cart Lines', fields: [] },
-      'coupon': { name: 'Coupon', fields: [
-        { key: 'show_coupon', label: 'Show coupon', control: 'toggle', default: true },
-        { key: 'placeholder', label: 'Placeholder', control: 'text', default: 'Discount code' },
-      ] },
-      'subtotal': { name: 'Subtotal', fields: [ { key: 'row_label', label: 'Label', control: 'text', default: 'Subtotal' } ] },
-      'discount': { name: 'Discount', fields: [ { key: 'row_label', label: 'Label', control: 'text', default: 'Discount' } ] },
-      'shipping': { name: 'Shipping', fields: [ { key: 'row_label', label: 'Label', control: 'text', default: 'Shipping' } ] },
-      'tax': { name: 'Tax', fields: [ { key: 'row_label', label: 'Label', control: 'text', default: 'Taxes' } ] },
-      'total': { name: 'Total', fields: [ { key: 'row_label', label: 'Label', control: 'text', default: 'Total' } ] },
-    } },
+    singleton: true,
+    // Re-add via Add section always brings the full locked block set (all-or-nothing).
+    defaultBlocks() {
+      return Object.keys(SUMMARY_BLOCK_KINDS_CHECKOUT).map((kind) => ({ kind }));
+    },
+    // Live Checkout panel also shows Advanced/Custom CSS (MCP orderSummary may omit it).
+    // Thank you: Content / Style / Advanced groups.
+    schema(ctx) {
+      const base = [
+        { key: 'heading', label: 'Heading', control: 'text', default: 'Order summary' },
+        { key: 'show_heading_pc', label: 'Show heading PC', control: 'toggle', default: true },
+        { key: 'show_heading_mobile', label: 'Show heading mobile', control: 'toggle', default: true },
+        { key: 'mobile_default', label: 'Mobile default state', control: 'select', default: 'collapsed', options: [
+          { value: 'collapsed', label: 'Collapsed' }, { value: 'expanded', label: 'Expanded' } ] },
+        { key: 'background_color', label: 'Background', control: 'color', default: '', allowTransparent: true },
+        { key: 'text_color', label: 'Text color', control: 'color', default: '', allowTransparent: true },
+        { key: 'total_color', label: 'Total color', control: 'color', default: '', allowTransparent: true },
+      ];
+      const advanced = [
+        { sub: 'Advanced' },
+        { key: 'custom_css', label: 'Custom CSS', control: 'custom_css', default: '' },
+      ];
+      if (ctx && ctx.isThankyou) {
+        return [
+          { sub: 'Content' },
+          base[0], base[1], base[2], base[3],
+          { sub: 'Style' },
+          base[4], base[5], base[6],
+          ...advanced,
+        ];
+      }
+      return base.concat(advanced);
+    },
+    blocks: {
+      kinds(ctx) {
+        return (ctx && ctx.isThankyou) ? SUMMARY_BLOCK_KINDS_THANKYOU : SUMMARY_BLOCK_KINDS_CHECKOUT;
+      },
+    },
 
     render(s, blocks, ctx) {
       // Thank-you page reads the Final Order Snapshot (read-only final order,
@@ -190,10 +233,16 @@
       const dOrder = appliedList.reduce((t, c) => t + discountPart(c, 'order'), 0);
       const dShip = appliedList.reduce((t, c) => t + discountPart(c, 'shipping'), 0);
       const discount = dProduct + dOrder + dShip;
-      const tax = snap ? (snap.tax || 0) : (mock.tax || 0);
+      const taxBlock = (blocks || []).find((b) => b.kind === 'tax');
+      const tax = snap ? (snap.tax || 0) : (taxBlock ? (mock.tax || 0) : 0);
       const addonTotal = (add.rows || []).reduce((t, r) => t + (+r.amount || 0), 0);
       const total = snap ? (snap.total != null ? snap.total : subtotal - discount + shipPrice + tax) : subtotal - discount + shipPrice + tax + addonTotal;
-      const itemCount = cart.reduce((t, l) => t + l.qty, 0);
+      const itemCount = cart.reduce((t, l) => {
+        if (l.bundle && l.bundleItems && l.bundleItems.length) {
+          return t + l.bundleItems.reduce((sum, item) => sum + (+item.qty || 1), 0);
+        }
+        return t + (+l.qty || 1);
+      }, 0);
       const lineSavings = cart.reduce((t, l) => t + (l.compareAt && l.compareAt > l.price ? (l.compareAt - l.price) * l.qty : 0), 0);
       const savings = lineSavings + discount;
 
@@ -266,7 +315,7 @@
       const row = (b, val, opts) => {
         opts = opts || {};
         const bs = (b.settings || {});
-        const lbl = esc(bs.row_label || b.kind) + (opts.suffix || '') + (opts.info ? '<span class="ck-info" title="Calculated at the next step">?</span>' : '');
+        const lbl = esc(blockLabel(bs, b.kind)) + (opts.suffix || '') + (opts.info ? '<span class="ck-info" title="Calculated at the next step">?</span>' : '');
         return blk(b.id, '<div class="ck-trow"><span class="lbl">' + lbl + '</span><span class="amt">' + val + '</span></div>', sel === b.id);
       };
       const sub = find('subtotal'), dis = find('discount'), shp = find('shipping'), tx = find('tax'), tot = find('total');
@@ -291,25 +340,26 @@
         : '';
       const shippingDiscountItems = appliedList.filter((item) => discountPart(item, 'shipping') > 0);
       const shippingNet = Math.max(0, shipPrice - dShip);
+      const shippingSettings = shp.settings || {};
+      const shippingZero = shippingSettings.zero_value === 'price' ? money(0) : 'FREE';
       const shippingAmount = dShip > 0 && shipPrice > 0
-        ? '<span class="ck-ship-prices"><s>' + money(shipPrice) + '</s><strong>' + (shippingNet > 0 ? money(shippingNet) : 'FREE') + '</strong></span>'
-        : (shipPrice ? money(shipPrice) : 'FREE');
+        ? '<span class="ck-ship-prices"><s>' + money(shipPrice) + '</s><strong>' + (shippingNet > 0 ? money(shippingNet) : shippingZero) + '</strong></span>'
+        : (shipPrice ? money(shipPrice) : shippingZero);
       const shippingCodeRows = shippingDiscountItems.map((item) =>
         '<div class="ck-trow ck-disc-code ck-ship-code"><span class="lbl">' + TAG + '<span class="code">' + discountCode(item) + '</span></span>' +
           '<span class="amt">−' + money(discountPart(item, 'shipping')) + '</span></div>'
       ).join('');
-      const shippingSettings = shp.settings || {};
       const shippingHtml = blk(shp.id,
-        '<div class="ck-trow ck-shipping-main"><span class="lbl">' + esc(shippingSettings.row_label || 'Shipping') + '</span><span class="amt">' + shippingAmount + '</span></div>' +
+        '<div class="ck-trow ck-shipping-main"><span class="lbl">' + esc(blockLabel(shippingSettings, 'Shipping')) + '</span><span class="amt">' + shippingAmount + '</span></div>' +
         shippingCodeRows,
         sel === shp.id);
       const totals = '<div class="ck-totals">' +
         row(sub, money(subtotal), { suffix: ' <span class="ck-itemc">· ' + itemCount + ' items</span>' }) +
         discountHtml +
         shippingHtml +
-        (snap ? '' : row(tx, money(tax))) +
+        (taxBlock && !snap ? row(tx, money(tax)) : '') +
         addonRows +
-        blk(tot.id, '<div class="ck-trow grand" style="color:' + totalColor + '"><span class="lbl">' + esc((tot.settings || {}).row_label || 'Total') + '</span><span class="amt"><span class="cur">' + esc(cur) + '</span>' + money(total) + '</span></div>', sel === tot.id) +
+        blk(tot.id, '<div class="ck-trow grand" style="color:' + totalColor + '"><span class="lbl">' + esc(blockLabel(tot.settings || {}, 'Total')) + '</span><span class="amt"><span class="cur">' + esc(cur) + '</span>' + money(total) + '</span></div>', sel === tot.id) +
         savingsLine +
       '</div>';
 
@@ -355,7 +405,8 @@
       // (see app.js .ckcol.side::before, driven by --ck-sum-bg), so the panel itself stays
       // transparent here — only carry the text colour when overridden.
       const heading = s.show_heading_pc ? '<h3 class="ck-sum-h">' + esc(s.heading || 'Order summary') + '</h3>' : '';
-      return '<div class="ck-summary" style="color:' + txt + '">' + heading + linesBlk + couponBlk + totals + '</div>';
+      return '<div class="ck-summary" style="color:' + txt + '">' + heading + linesBlk + couponBlk + totals +
+        (s.custom_css ? '<style>' + s.custom_css + '</style>' : '') + '</div>';
     },
 
     hydrate(el) {

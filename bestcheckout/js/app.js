@@ -63,21 +63,24 @@
     { key: 'upsell',   label: 'Upsell',    page: 'upsell',    desc: 'Post-purchase one-click add' },
     { key: 'downsell', label: 'Downsell',  page: 'downsell',  desc: 'Lower-price save' },
   ];
+  // List titles and order match the live Pages library (newest first). `name` stays the
+  // flow-facing label so purchase-flow nodes do not rename with the library card.
   var SYS_TPL = {
     checkout: [
-      { id: 'standard', name: 'Checkout', tag: 'Ready-to-use checkout for the default purchase flows', accent: '#1a1a1a', layout: '2col', rec: true, status: 'Live', cover: 'checkout-1' },
-      { id: 'checkout-a', name: 'Checkout A', tag: 'A/B test variant A', accent: '#2b62d6', layout: '2col', status: 'Live', cover: 'checkout-2' },
-      { id: 'checkout-b', name: 'Checkout B', tag: 'A/B test variant B', accent: '#7b4bd0', layout: '2col', status: 'Live', cover: 'checkout-3' }
+      { id: 'checkout-b', name: 'Checkout - Variant B', listName: 'Checkout - Variant B', tag: 'A/B test variant B', accent: '#7b4bd0', layout: '2col', status: 'Live', cover: 'checkout-3', ord: 40 },
+      { id: 'checkout-a', name: 'Checkout - Variant A', listName: 'Checkout - Variant A', tag: 'A/B test variant A', accent: '#2b62d6', layout: '2col', status: 'Live', cover: 'checkout-2', ord: 30 },
+      { id: 'returning-checkout', name: 'Returning Customer Offer', listName: 'Returning Customer Offer', tag: 'Checkout for returning customers', accent: '#246b8e', layout: '2col', status: 'Live', cover: 'checkout-1', ord: 20 },
+      { id: 'standard', name: 'New Customer Offer', listName: 'New Customer Offer', tag: 'Ready-to-use checkout for the default purchase flows', accent: '#1a1a1a', layout: '2col', rec: true, status: 'Live', cover: 'checkout-1', ord: 10 }
     ],
-    thankyou: [ { id: 'default', name: 'Thank you', tag: 'Confirmation + tracking + reviews', accent: '#1a8a5a', layout: '2col', status: 'Live', cover: 'thankyou-1' } ],
     upsell: [
-      { id: 'new-customer-upsell', name: 'New customer Upsell', tag: '20% off one-click offer for first orders', accent: '#2b62d6', layout: 'solo', status: 'Live', cover: 'upsell-1' },
-      { id: 'returning-customer-upsell', name: 'Returning customer Upsell', tag: '20% off one-click offer for repeat orders', accent: '#246b8e', layout: 'solo', status: 'Live', cover: 'upsell-2' }
+      { id: 'returning-customer-upsell', name: 'Returning Customer Offer', listName: 'Returning Customer Offer', tag: '20% off one-click offer for repeat orders', accent: '#246b8e', layout: 'solo', status: 'Live', cover: 'upsell-2', ord: 60 },
+      { id: 'new-customer-upsell', name: 'New Customer Offer', listName: 'New Customer Offer', tag: '20% off one-click offer for first orders', accent: '#2b62d6', layout: 'solo', status: 'Live', cover: 'upsell-1', ord: 50 }
     ],
     downsell: [
-      { id: 'new-customer-downsell', name: 'New customer Downsell', tag: '20% off fallback offer for first orders', accent: '#7b4bd0', layout: 'solo', status: 'Live', cover: 'downsell-1' },
-      { id: 'returning-customer-downsell', name: 'Returning customer Downsell', tag: '20% off fallback offer for repeat orders', accent: '#9b5b38', layout: 'solo', status: 'Live', cover: 'downsell-2' }
+      { id: 'returning-customer-downsell', name: 'Returning Customer Offer', listName: 'Returning Customer Offer', tag: '20% off fallback offer for repeat orders', accent: '#9b5b38', layout: 'solo', status: 'Live', cover: 'downsell-2', ord: 80 },
+      { id: 'new-customer-downsell', name: 'New Customer Offer', listName: 'New Customer Offer', tag: '20% off fallback offer for first orders', accent: '#7b4bd0', layout: 'solo', status: 'Live', cover: 'downsell-1', ord: 70 }
     ],
+    thankyou: [ { id: 'default', name: 'Default Thank You', listName: 'Default Thank You', tag: 'Confirmation + tracking + reviews', accent: '#1a8a5a', layout: '2col', status: 'Live', cover: 'thankyou-1', ord: 90 } ],
   };
   var PAGE_COVERS = {
     checkout: [
@@ -130,11 +133,42 @@
     var b = '#/online-store/edit/aura/' + bcPage(k) + '?from=bestcheckout';
     if (returnTo) b += '&return=' + encodeURIComponent(returnTo);
     if ((bcSavedTpls()[k] || []).filter(function (x) { return x.id === tplId; })[0]) return b + '&saved=' + encodeURIComponent(tplId);
-    return (k === 'checkout' && tplId && tplId !== 'default') ? b + '&tpl=' + encodeURIComponent(tplId) : b;
+    if (tplId && tplId !== 'default' && tplId !== 'standard') return b + '&tpl=' + encodeURIComponent(tplId);
+    return b;
+  }
+  function bcLibraryMeta() {
+    var lib = window.BC_OFFER_LIBRARY;
+    return (lib && typeof lib.metaList === 'function') ? lib.metaList() : [];
+  }
+  function bcLibrarySections(pageType, libraryId) {
+    var lib = window.BC_OFFER_LIBRARY;
+    if (!lib || typeof lib.sectionsFor !== 'function') return null;
+    return lib.sectionsFor(libraryId, pageType);
   }
   function bcAbs(hash) { return (location.href.split('#')[0] || '') + hash; }
   function bcEditHref(k, tplId, returnTo) { return bcAbs(bcEditHash(k, tplId, returnTo)); }
+  // Admin Edit / Edit design opens the theme editor (SSO stand-in in this prototype).
+  function bcOpenThemeEditor(k, tplId, returnTo) {
+    toast(t('Opening theme editor…'));
+    window.open(bcEditHref(k, tplId, returnTo), '_blank', 'noopener');
+  }
+  function bcThemeEditorButton(k, tplId, returnTo, label) {
+    return '<button type="button" class="btn btn-default" data-theme-editor="' + esc(k) + ':' + esc(tplId) + '" data-theme-return="' + esc(returnTo || '') + '" title="' + esc(t('Opens the theme editor')) + '">' + t(label || 'Edit design') + '</button>';
+  }
   function bcDeleteTpl(k, id) { var s = bcSavedTpls(); s[k] = (s[k] || []).filter(function (x) { return x.id !== id; }); bcSavedTplsSave(s); }
+  // Schematic card art from admin PageThumbnail — same markup for every page of a type.
+  function bcListThumb(kind) {
+    var accent = { checkout: '#2b62d6', downsell: '#a65d15', thankyou: '#16864f', upsell: '#704fc2' }[kind] || '#2b62d6';
+    var style = ' style="--page-accent:' + accent + '"';
+    if (kind === 'checkout') {
+      return '<div class="bc-thumb"' + style + '><div class="bc-ck"><div class="bc-nav"><b>Checkout</b><i></i></div><div class="bc-cols"><div class="bc-fields"><span></span><span></span><span></span><div class="bc-pay"><i></i><span></span><span></span></div><em></em></div><aside><i></i><p><b></b><b></b></p><p><b></b><b></b></p><hr><p><b></b><b></b></p></aside></div></div></div>';
+    }
+    if (kind === 'thankyou') {
+      return '<div class="bc-thumb"' + style + '><div class="bc-ty"><b>✓</b><strong>Thank you</strong><small>Tracking</small><span></span><i></i></div></div>';
+    }
+    var down = kind === 'downsell';
+    return '<div class="bc-thumb"' + style + '><div class="bc-offer' + (down ? ' is-down' : '') + '"><div class="bc-prod">' + (down ? '%' : '+') + '</div><div class="bc-copy"><small>' + (down ? 'Downsell' : 'Upsell') + '</small><strong>' + (down ? 'Save 20%' : 'Add one more item') + '</strong><span>' + (down ? 'Special price' : '$18.00') + '</span><b>Add</b></div></div></div>';
+  }
   function bcTplThumb(tp, kind) {
     if (kind) {
       var cover = bcCoverById(kind, bcPageCoverId(kind, tp)) || bcDefaultCover(kind);
@@ -147,12 +181,17 @@
     return '<div class="cg-thumb" style="--acc:' + tp.accent + '">' + (tp.urgency ? '<div class="cg-t-bar"></div>' : '<div class="cg-t-gap"></div>') + body + '<div class="cg-t-foot"></div></div>';
   }
   function bcTplName(k, id) { var l = bcTplList(k).filter(function (x) { return x.id === id; })[0]; return l ? l.name : id; }
-  function bcPageName(k, id) { return String(bcTplName(k, id) || '').replace(/^Default\s+/, ''); }
+  function bcPageName(k, id) {
+    var l = bcTplList(k).filter(function (x) { return x.id === id; })[0];
+    if (!l) return id;
+    return l.listName || l.name || id;
+  }
 
   // ---- Pages library (reusable checkout + post-purchase assets) ----
   // A page stays a reusable asset until a purchase flow chooses it. This keeps
   // design work separate from journey editing while making its reuse visible.
   var pageLibraryFilter = 'all';
+  var pageLibraryMode = 'pages';
   var pageMoreOutsideBound = false;
   function bcTplUsageCount(k, id) {
     var count = 0;
@@ -165,88 +204,459 @@
     return count;
   }
   function bcDuplicateTpl(k, id, name, coverId) {
-    var source = bcTplList(k).filter(function (item) { return item.id === id; })[0];
+    var source = bcTplList(k).filter(function (item) { return item.id === id; })[0]
+      || bcLibraryMeta().filter(function (item) { return item.id === id; })[0];
     if (!source || source.soon) return null;
     var saved = bcSavedTpls(); saved[k] = saved[k] || [];
-    var copy = { id: 'page-' + Date.now(), name: name || (source.name + ' copy'), tag: source.tag || '', accent: source.accent || '#2b62d6', layout: source.layout || '2col', urgency: !!source.urgency, cover: coverId || source.cover || bcDefaultCoverId(k) };
+    var title = name || ((source.listName || source.name) + ' copy');
+    var copy = { id: 'page-' + Date.now(), name: title, listName: title, status: 'Draft', ord: Date.now(), tag: source.tag || '', accent: source.accent || '#2b62d6', layout: source.layout || '2col', urgency: !!source.urgency, cover: coverId || source.cover || bcDefaultCoverId(k) };
+    var sections = null;
+    if (source.saved && source.sections) {
+      sections = JSON.parse(JSON.stringify(source.sections));
+      if (source.sourceTpl) copy.sourceTpl = source.sourceTpl;
+    }
+    else if (source.library || (window.BC_OFFER_LIBRARY && window.BC_OFFER_LIBRARY.find && window.BC_OFFER_LIBRARY.find(id))) {
+      sections = bcLibrarySections(k, id);
+      copy.sourceTpl = id;
+      copy.library = true;
+    } else if (source.sections) {
+      sections = JSON.parse(JSON.stringify(source.sections));
+    }
+    if (sections && sections.length) copy.sections = sections;
     saved[k].push(copy); bcSavedTplsSave(saved);
     return copy;
   }
   function pageMetricLabel(k) {
     return k === 'upsell' ? 'Take rate' : k === 'downsell' ? 'Recovery rate' : k === 'thankyou' ? 'Next-step click rate' : 'Completion rate';
   }
-  function openPageCreator() {
-    var types = PAGE_TYPES.filter(function (pt) { return bcTplList(pt.key).some(function (item) { return !item.soon; }); });
-    var selectedType = types[0] ? types[0].key : 'checkout';
-    var modal = bcModal(t('Create page'),
-      '<div class="xp-f"><label>' + t('Page type') + '</label><select class="filter-select" id="pl-create-type" style="width:100%">' + types.map(function (pt) { return '<option value="' + pt.key + '">' + t(pt.label) + '</option>'; }).join('') + '</select></div>' +
-      '<div class="xp-f"><label>' + t('Page name') + '</label><input id="pl-create-name" placeholder="' + t('Untitled page') + '"></div>' +
-      '<div class="pl-create-note">' + t('A draft page is created first. It will not affect any purchase flow until you choose it in the flow canvas and publish the flow.') + '</div>',
-      t('Create and edit'), function () {
-        var type = selectedType;
-        var name = modal.querySelector('#pl-create-name').value.trim();
-        var starter = bcTplList(type).filter(function (item) { return !item.soon; })[0];
-        var created = bcDuplicateTpl(type, starter.id, name || t('Untitled page'), bcDefaultCoverId(type));
-        if (!created) return;
-        toast(t('Draft page created'));
-        window.open(bcEditHref(type, created.id, '#/pages'), '_blank', 'noopener');
+  function bcCreateSources(type) {
+    var groups = [];
+    var starters = (SYS_TPL[type] || []).filter(function (item) { return !item.soon; });
+    if (starters.length) {
+      groups.push({
+        label: t('Starter pages'),
+        options: starters.map(function (item) {
+          return { id: item.id, name: item.listName || item.name, kind: 'starter' };
+        }),
       });
+    }
+    var libDefaults = bcLibraryMeta().filter(function (item) {
+      return item.family === 'default' && (item.pageTypes || []).indexOf(type) >= 0;
+    });
+    if (libDefaults.length) {
+      groups.push({
+        label: t('Online Default'),
+        options: libDefaults.map(function (item) {
+          return { id: item.id, name: item.listName || item.name, kind: 'library', fidelity: item.fidelity, family: 'default' };
+        }),
+      });
+    }
+    var libAdvanced = bcLibraryMeta().filter(function (item) {
+      return item.family !== 'default' && (item.pageTypes || []).indexOf(type) >= 0;
+    });
+    if (libAdvanced.length) {
+      groups.push({
+        label: t('Advanced variants'),
+        options: libAdvanced.map(function (item) {
+          return { id: item.id, name: item.listName || item.name, kind: 'library', fidelity: item.fidelity, family: 'advanced' };
+        }),
+      });
+    }
+    var existing = bcTplList(type).filter(function (item) { return item.saved && !item.soon; });
+    if (existing.length) {
+      groups.push({
+        label: t('Your pages'),
+        options: existing.map(function (item) {
+          return { id: item.id, name: item.listName || item.name, kind: 'saved' };
+        }),
+      });
+    }
+    return groups;
+  }
+  function openPageCreator(preset) {
+    // onclick passes the DOM event; only treat plain option objects as presets.
+    if (!preset || typeof preset !== 'object' || preset instanceof Event || typeof preset.preventDefault === 'function') preset = {};
+    var types = PAGE_TYPES.filter(function (pt) {
+      return bcTplList(pt.key).some(function (item) { return !item.soon; })
+        || bcLibraryMeta().some(function (item) { return (item.pageTypes || []).indexOf(pt.key) >= 0; });
+    });
+    var typeKeys = PAGE_TYPES.map(function (pt) { return pt.key; });
+    var selectedType = (preset.type && typeKeys.indexOf(preset.type) >= 0) ? preset.type : (types[0] ? types[0].key : 'checkout');
+    var selectedSource = preset.sourceId || '';
+    function sourceSelectHtml(type, sourceId) {
+      var groups = bcCreateSources(type);
+      if (!groups.length) return '<option value="">—</option>';
+      var html = '';
+      var first = '';
+      groups.forEach(function (g) {
+        html += '<optgroup label="' + esc(g.label) + '">';
+        g.options.forEach(function (opt) {
+          if (!first) first = opt.id;
+          var label = t(opt.name) + (opt.fidelity === 'seed' ? ' · ' + t('Starter') : '');
+          html += '<option value="' + esc(opt.id) + '"' + ((sourceId || first) === opt.id ? ' selected' : '') + '>' + esc(label) + '</option>';
+        });
+        html += '</optgroup>';
+      });
+      return html;
+    }
+    var defaultName = preset.name || '';
+    var modal = bcModal(t('Create page'),
+      '<div class="xp-f"><label>' + t('Page type') + '</label><select class="filter-select" id="pl-create-type" style="width:100%">' + types.map(function (pt) { return '<option value="' + pt.key + '"' + (pt.key === selectedType ? ' selected' : '') + '>' + t(pt.label) + '</option>'; }).join('') + '</select></div>' +
+      '<div class="xp-f"><label>' + t('Start from') + '</label><select class="filter-select" id="pl-create-source" style="width:100%">' + sourceSelectHtml(selectedType, selectedSource) + '</select></div>' +
+      '<div class="xp-f"><label>' + t('Page name') + '</label><input id="pl-create-name" value="' + esc(defaultName) + '" placeholder="' + t('Please enter') + '"><div class="pl-create-err" hidden>' + t('Please enter a page name') + '</div></div>' +
+      '<div class="pl-create-note">' + t('A draft page is created first. It will not affect any purchase flow until you choose it in the flow canvas and publish the flow.') + '</div>',
+      t('Create page'), function () {});
+    modal.classList.add('pl-create-dialog');
+    var head = modal.querySelector('.xp-mh');
+    var closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.className = 'pl-create-x';
+    closeBtn.setAttribute('aria-label', 'Close');
+    closeBtn.textContent = '\u00d7';
+    closeBtn.onclick = function () { modal.remove(); };
+    if (head) head.appendChild(closeBtn);
+    var createFont = document.createElement('style');
+    createFont.textContent = '.pl-create-dialog,.pl-create-dialog button,.pl-create-dialog input,.pl-create-dialog select{font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}.pl-create-dialog .xp-mc{width:520px;border-radius:8px}.pl-create-dialog .xp-mh{display:flex;align-items:center;justify-content:space-between;padding:16px 24px;font-size:16px;font-weight:600;line-height:1.5;color:rgba(0,0,0,.88)}.pl-create-dialog .pl-create-x{border:0;background:transparent;color:rgba(0,0,0,.45);font-size:18px;line-height:1;cursor:pointer;padding:0}.pl-create-dialog .xp-mb{padding:8px 24px 12px;gap:16px}.pl-create-dialog .xp-f{gap:8px}.pl-create-dialog .xp-f label{font-size:14px;font-weight:400;line-height:1.5715;color:rgba(0,0,0,.88)}.pl-create-dialog .xp-f label:before{content:"*";margin-right:4px;color:#ff4d4f;font-family:SimSun,sans-serif}.pl-create-dialog .xp-f input,.pl-create-dialog .xp-f select{height:32px;font-size:14px;font-weight:400;border-radius:6px;border-color:#d9d9d9}.pl-create-dialog .pl-create-note{margin:0;padding:10px 11px;color:#426b9d;font-size:12px;line-height:1.5;font-weight:400;background:#eff6ff;border:1px solid #cfe1ff;border-radius:8px}.pl-create-dialog .pl-create-err{color:#ff4d4f;font-size:14px;line-height:1.5715}.pl-create-dialog .xp-mf{padding:12px 24px 20px;border-top:0}.pl-create-dialog .xp-mf .btn{height:32px;padding:0 15px;font-size:14px;font-weight:400;border-radius:6px}';
+    modal.appendChild(createFont);
+    function syncNameSuggestion() {
+      var nameInput = modal.querySelector('#pl-create-name');
+      var sourceEl = modal.querySelector('#pl-create-source');
+      if (!nameInput || !sourceEl || nameInput.dataset.touched === '1') return;
+      var opt = sourceEl.options[sourceEl.selectedIndex];
+      if (opt && opt.value) nameInput.value = (opt.textContent || '').replace(/\s·\s(?:Seed|Starter|种子|起始)$/g, '').trim() + ' ' + t('draft');
+    }
+    var okBtn = modal.querySelector('#bm-ok');
+    if (okBtn) okBtn.onclick = function () {
+      var nameInput = modal.querySelector('#pl-create-name');
+      var err = modal.querySelector('.pl-create-err');
+      var name = nameInput ? nameInput.value.trim() : '';
+      if (!name) { if (err) err.hidden = false; if (nameInput) nameInput.focus(); return; }
+      if (err) err.hidden = true;
+      var type = selectedType;
+      var sourceEl = modal.querySelector('#pl-create-source');
+      var sourceId = sourceEl ? sourceEl.value : '';
+      if (!sourceId) return;
+      var created = bcDuplicateTpl(type, sourceId, name, bcDefaultCoverId(type));
+      if (!created) return;
+      modal.remove();
+      toast(t('Create successfully'));
+      pageLibraryMode = 'pages';
+      renderTemplates(pageLibraryFilter);
+      bcOpenThemeEditor(type, created.id, '#/pages');
+    };
     var typeSelect = modal.querySelector('#pl-create-type');
-    if (typeSelect) typeSelect.onchange = function () { selectedType = typeSelect.value; };
+    var sourceSelect = modal.querySelector('#pl-create-source');
+    var nameInput = modal.querySelector('#pl-create-name');
+    if (nameInput) nameInput.addEventListener('input', function () { nameInput.dataset.touched = '1'; });
+    if (typeSelect) typeSelect.onchange = function () {
+      selectedType = typeSelect.value;
+      if (sourceSelect) {
+        sourceSelect.innerHTML = sourceSelectHtml(selectedType, '');
+        sourceSelect.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+      syncNameSuggestion();
+    };
+    if (sourceSelect) sourceSelect.onchange = function () { syncNameSuggestion(); };
+    syncNameSuggestion();
     if (window.UI && window.UI.scan) window.UI.scan(modal);
+  }
+  function bcLibraryPreviewHash(pageType, libraryId, device) {
+    return bcEditHash(pageType, libraryId, '#/pages') + '&buyerPreview=1&device=' + (device === 'mobile' ? 'mobile' : 'desktop');
+  }
+  function openLibraryBuyerPreview(libraryId, pageType) {
+    pageType = pageType || 'upsell';
+    var item = bcLibraryMeta().filter(function (x) { return x.id === libraryId; })[0];
+    if (!item) return;
+    // Logical device sizes (Chrome DevTools iPhone 16 Pro Max; PC 16:10).
+    var DEVICE_LOGIC = { desktop: { w: 1440, h: 900 }, mobile: { w: 440, h: 956 } };
+    var device = 'desktop';
+    var overlay = document.createElement('div');
+    overlay.className = 'pl-tpl-preview';
+    overlay.innerHTML =
+      '<style>' +
+        '.pl-tpl-preview{position:fixed;inset:0;z-index:12000;display:flex;flex-direction:column;background:rgba(0,0,0,.6);font-family:Inter,system-ui,sans-serif}' +
+        '.pl-tpl-preview{position:fixed;inset:0;z-index:12000;display:flex;flex-direction:column;background:rgba(0,0,0,.6);font-family:Inter,system-ui,sans-serif}' +
+        '.pl-tpl-preview-bar{flex:none;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:52px;padding:0 16px;background:rgba(17,19,24,.92);border-bottom:1px solid rgba(255,255,255,.08);color:#e5e7eb;cursor:pointer}' +
+        '.pl-tpl-preview-title{font-size:14px;font-weight:600;color:#d1d5db;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}' +
+        '.pl-tpl-preview-title strong{color:#f9fafb;font-weight:650}' +
+        '.pl-tpl-preview-tools{display:flex;align-items:center;gap:8px}' +
+        '.pl-tpl-dev{display:inline-flex;align-items:center;gap:2px;padding:3px;border:1px solid rgba(255,255,255,.16);border-radius:8px;background:rgba(0,0,0,.25)}' +
+        '.pl-tpl-dev button{width:34px;height:30px;border:0;border-radius:6px;background:transparent;color:#9ca3af;cursor:pointer;display:grid;place-items:center}' +
+        '.pl-tpl-dev button.on{background:#2563eb;color:#fff}' +
+        '.pl-tpl-preview-x{width:34px;height:34px;border:0;border-radius:8px;background:transparent;color:#9ca3af;font-size:20px;line-height:1;cursor:pointer}' +
+        '.pl-tpl-preview-x:hover{background:rgba(255,255,255,.1);color:#fff}' +
+        '.pl-tpl-preview-stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:20px;box-sizing:border-box;cursor:pointer}' +
+        '.pl-tpl-preview-frame-wrap{position:relative;flex:none;overflow:hidden;border-radius:12px;background:#fff;box-shadow:0 20px 50px rgb(0 0 0 / 35%);cursor:default}' +
+        '.pl-tpl-preview-frame-wrap.is-mobile{border-radius:24px}' +
+        '.pl-tpl-preview-frame{position:absolute;left:0;top:0;border:0;background:#fff;display:block;transform-origin:top left}' +
+      '</style>' +
+      '<div class="pl-tpl-preview-bar" data-tpl-bar>' +
+        '<div class="pl-tpl-preview-title">' + t('Template preview') + ' · <strong>' + esc(t(item.listName || item.name)) + '</strong></div>' +
+        '<div class="pl-tpl-preview-tools">' +
+          '<div class="pl-tpl-dev" role="group" aria-label="Device" data-tpl-keep>' +
+            '<button type="button" class="on" data-tpl-device="desktop" title="PC" aria-label="PC">' +
+              '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M8 20h8M12 16v4"/></svg>' +
+            '</button>' +
+            '<button type="button" data-tpl-device="mobile" title="Mobile" aria-label="Mobile">' +
+              '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="8" y="2" width="8" height="20" rx="2"/><path d="M11 18h2"/></svg>' +
+            '</button>' +
+          '</div>' +
+          '<button type="button" class="pl-tpl-preview-x" data-tpl-close aria-label="' + esc(t('Close')) + '">×</button>' +
+        '</div>' +
+      '</div>' +
+      '<div class="pl-tpl-preview-stage" data-tpl-stage><div class="pl-tpl-preview-frame-wrap" data-tpl-wrap>' +
+        '<iframe class="pl-tpl-preview-frame" data-tpl-frame title="Template preview" src="' + esc(bcAbs(bcLibraryPreviewHash(pageType, libraryId, device))) + '"></iframe>' +
+      '</div></div>';
+    document.body.appendChild(overlay);
+    function fitPreviewFrame() {
+      var stage = overlay.querySelector('[data-tpl-stage]');
+      var wrap = overlay.querySelector('[data-tpl-wrap]');
+      var frame = overlay.querySelector('[data-tpl-frame]');
+      if (!stage || !wrap || !frame) return;
+      var logic = DEVICE_LOGIC[device] || DEVICE_LOGIC.desktop;
+      var cs = window.getComputedStyle(stage);
+      var padX = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
+      var padY = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
+      var maxW = Math.max(160, stage.clientWidth - padX);
+      var maxH = Math.max(160, stage.clientHeight - padY);
+      var scale = Math.min(maxW / logic.w, maxH / logic.h, 1);
+      var visW = Math.round(logic.w * scale);
+      var visH = Math.round(logic.h * scale);
+      wrap.classList.toggle('is-mobile', device === 'mobile');
+      wrap.style.width = visW + 'px';
+      wrap.style.height = visH + 'px';
+      frame.style.width = logic.w + 'px';
+      frame.style.height = logic.h + 'px';
+      frame.style.transform = 'scale(' + scale + ')';
+    }
+    function close() {
+      overlay.remove();
+      document.removeEventListener('keydown', onKey);
+      window.removeEventListener('resize', fitPreviewFrame);
+    }
+    function onKey(e) { if (e.key === 'Escape') close(); }
+    function clickedKeepControl(target) {
+      return !!(target && target.closest && target.closest('[data-tpl-keep], [data-tpl-device]'));
+    }
+    document.addEventListener('keydown', onKey);
+    window.addEventListener('resize', fitPreviewFrame);
+    overlay.querySelector('[data-tpl-close]').onclick = close;
+    overlay.querySelector('[data-tpl-bar]').onclick = function (e) {
+      if (clickedKeepControl(e.target)) return;
+      close();
+    };
+    overlay.querySelector('[data-tpl-stage]').onclick = function (e) {
+      if (e.target.closest && e.target.closest('[data-tpl-wrap]')) return;
+      close();
+    };
+    overlay.querySelector('[data-tpl-wrap]').onclick = function (e) { e.stopPropagation(); };
+    overlay.querySelectorAll('[data-tpl-device]').forEach(function (btn) {
+      btn.onclick = function (e) {
+        if (e && e.stopPropagation) e.stopPropagation();
+        device = btn.getAttribute('data-tpl-device') === 'mobile' ? 'mobile' : 'desktop';
+        overlay.querySelectorAll('[data-tpl-device]').forEach(function (b) {
+          b.classList.toggle('on', b.getAttribute('data-tpl-device') === device);
+        });
+        var frame = overlay.querySelector('[data-tpl-frame]');
+        if (frame) frame.src = bcAbs(bcLibraryPreviewHash(pageType, libraryId, device));
+        requestAnimationFrame(fitPreviewFrame);
+      };
+    });
+    requestAnimationFrame(fitPreviewFrame);
+  }
+  function pageLibraryItems() {
+    var allPages = [];
+    PAGE_TYPES.forEach(function (pt) { bcTplList(pt.key).forEach(function (tp) { if (!tp.soon) allPages.push({ type: pt, page: tp }); }); });
+    allPages.sort(function (a, b) { return (b.page.ord || 0) - (a.page.ord || 0); });
+    return allPages;
+  }
+  // Shopify Theme Store style: width-fill the card (slight overscale crops page gutters); truncate bottom.
+  // Mobile canvas matches Chrome DevTools iPhone 16 Pro Max CSS width (440).
+  var libraryThumbBaseWidth = 440;
+  var libraryThumbFitWidth = 400;
+  var libraryThumbResizeBound = false;
+  function fitLibraryLiveThumbs(scope) {
+    var host = scope || document;
+    host.querySelectorAll('.pl-lib-live').forEach(function (box) {
+      var frame = box.querySelector('.pl-lib-live-frame');
+      if (!frame) return;
+      var w = box.clientWidth || libraryThumbFitWidth;
+      var h = box.clientHeight || 320;
+      var scale = Math.max(0.2, w / libraryThumbFitWidth);
+      var scaledW = libraryThumbBaseWidth * scale;
+      frame.style.width = libraryThumbBaseWidth + 'px';
+      frame.style.height = Math.max(1400, Math.ceil(h / scale) + 80) + 'px';
+      frame.style.left = Math.round((w - scaledW) / 2) + 'px';
+      frame.style.top = '0';
+      frame.style.transform = 'scale(' + scale + ')';
+    });
+  }
+  function bindLibraryThumbResize() {
+    if (libraryThumbResizeBound) return;
+    libraryThumbResizeBound = true;
+    window.addEventListener('resize', function () {
+      if (pageLibraryMode === 'templates') fitLibraryLiveThumbs(root);
+    });
   }
   function renderTemplates(filter) {
     pageLibraryFilter = filter || pageLibraryFilter || 'all';
-    var allPages = [];
-    PAGE_TYPES.forEach(function (pt) { bcTplList(pt.key).forEach(function (tp) { if (!tp.soon) allPages.push({ type: pt, page: tp }); }); });
+    var mode = pageLibraryMode === 'templates' ? 'templates' : 'pages';
+    var modeTabs =
+      '<div class="pl-modes" role="tablist">' +
+        '<button type="button" class="pl-mode' + (mode === 'pages' ? ' active' : '') + '" data-page-mode="pages">' + t('Pages') + '</button>' +
+        '<button type="button" class="pl-mode' + (mode === 'templates' ? ' active' : '') + '" data-page-mode="templates">' + t('Templates') + '</button>' +
+      '</div>';
+    var allPages = pageLibraryItems();
     var pages = pageLibraryFilter === 'all' ? allPages : allPages.filter(function (item) { return item.type.key === pageLibraryFilter; });
     var filterTabs = [{ key: 'all', label: 'All pages' }].concat(PAGE_TYPES.map(function (pt) { return { key: pt.key, label: pt.label }; })).map(function (tab) {
       return '<button type="button" class="pl-filter' + (pageLibraryFilter === tab.key ? ' active' : '') + '" data-page-filter="' + tab.key + '">' + t(tab.label) + '</button>';
     }).join('');
-    var cards = pages.map(function (item) {
-      var pt = item.type, tp = item.page, usage = bcTplUsageCount(pt.key, tp.id);
-      var state = tp.status || (tp.soon ? 'Coming soon' : 'Draft');
-      var stateClass = state === 'Live' ? ' is-live' : '';
-      var usageText = usage === 1 ? '1 ' + t('purchase flow') : usage + ' ' + t('purchase flows');
-      var hoverActions = tp.soon ? ''
-        : '<div class="pl-visual-actions"><a class="pl-visual-edit" href="' + esc(bcEditHref(pt.key, tp.id, '#/pages')) + '" target="_blank" rel="noopener">' + t('Edit') + '</a><button type="button" class="pl-visual-preview" data-page-preview="' + pt.key + ':' + tp.id + '">' + t('Preview') + '</button></div>';
-      var moreMenu = tp.soon
-        ? '<span class="pl-coming-soon">' + t('Coming soon') + '</span>'
-        : '<details class="pl-more"><summary aria-label="More page actions">•••</summary><div class="pl-more-menu"><button type="button" data-page-preview="' + pt.key + ':' + tp.id + '">' + t('Preview') + '</button><button type="button" data-page-duplicate="' + pt.key + ':' + tp.id + '">' + t('Duplicate') + '</button></div></details>';
-      return '<article class="pl-card' + (tp.soon ? ' is-soon' : '') + '"><div class="pl-visual">' + bcTplThumb(tp, pt.key) + hoverActions + '</div>' +
-        '<div class="pl-card-body"><div class="pl-card-top"><span class="pl-type pl-type-' + pt.key + '">' + t(pt.label) + '</span><span class="pl-status' + stateClass + '"><i></i>' + t(state) + '</span></div>' +
-        '<h2>' + esc(t(tp.name)) + '</h2>' +
-        '<div class="pl-card-foot"><div class="pl-usage">' + t('Used in') + ' <b>' + usageText + '</b></div>' + moreMenu + '</div></div></article>';
+    var libraryAll = bcLibraryMeta();
+    var libraryFiltered = pageLibraryFilter === 'all' ? libraryAll : libraryAll.filter(function (tp) {
+      return (tp.pageTypes || []).indexOf(pageLibraryFilter) >= 0;
+    });
+    function libraryTypeLabel(tp) {
+      var types = tp.pageTypes || [];
+      if (types.length === 1) {
+        var one = PAGE_TYPES.filter(function (pt) { return pt.key === types[0]; })[0];
+        return one ? one.label : types[0];
+      }
+      if (types.indexOf('upsell') >= 0 && types.indexOf('downsell') >= 0) return 'Upsell / Downsell';
+      return types.join(' / ');
+    }
+    function libraryTypeClass(tp) {
+      var types = tp.pageTypes || [];
+      if (types.length === 1) return types[0];
+      if (types.indexOf('upsell') >= 0) return 'upsell';
+      return types[0] || 'upsell';
+    }
+    var libraryCards = libraryFiltered.map(function (tp) {
+      var previewType = tp.previewType || (tp.pageTypes && tp.pageTypes[0]) || 'upsell';
+      if (pageLibraryFilter === 'downsell' && (tp.pageTypes || []).indexOf('downsell') >= 0) previewType = 'downsell';
+      var liveSrc = bcAbs(bcLibraryPreviewHash(previewType, tp.id, 'mobile'));
+      var thumb = '<div class="pl-lib-live" aria-hidden="true"><iframe class="pl-lib-live-frame" src="' + esc(liveSrc) + '" loading="lazy" tabindex="-1" title=""></iframe></div>';
+      var typeKey = libraryTypeClass(tp);
+      return '<article class="pl-card pl-lib-card" data-library-id="' + esc(tp.id) + '" data-library-preview-type="' + esc(previewType) + '">' +
+        '<div class="pl-visual pl-visual-portrait" style="--page-accent:' + esc(tp.accent || '#2b62d6') + '">' + thumb +
+          '<div class="pl-visual-actions">' +
+            '<button type="button" class="pl-visual-edit" data-library-use="' + esc(tp.id) + '" data-library-create-type="' + esc(previewType) + '">' + t('Create') + '</button>' +
+            '<button type="button" class="pl-visual-preview" data-library-preview="' + esc(tp.id) + '" data-library-preview-type="' + esc(previewType) + '">' + t('Preview') + '</button>' +
+          '</div>' +
+        '</div>' +
+        '<div class="pl-card-body">' +
+          '<div class="pl-card-top"><span class="pl-type pl-type-' + esc(typeKey) + '">' + t(libraryTypeLabel(tp)) + '</span></div>' +
+          '<h2>' + esc(t(tp.listName || tp.name)) + '</h2>' +
+        '</div></article>';
     }).join('');
+    var cards = pages.map(function (item) {
+      var pt = item.type, tp = item.page;
+      var state = tp.status === 'Live' || tp.status === 'published' || tp.status === 'live' ? 'Live' : 'Draft';
+      var stateClass = state === 'Live' ? ' is-live' : '';
+      var moreMenu = '<details class="pl-more"><summary aria-label="More actions for ' + esc(tp.listName || tp.name) + '">•••</summary><div class="pl-more-menu"><button type="button" data-page-duplicate="' + pt.key + ':' + tp.id + '">' + t('Duplicate') + '</button></div></details>';
+      return '<article class="pl-card" data-page-type="' + pt.key + '"><div class="pl-visual">' + bcListThumb(pt.key) + '</div>' +
+        '<div class="pl-card-body"><div class="pl-card-top"><span class="pl-type pl-type-' + pt.key + '">' + t(pt.label) + '</span><span class="pl-status' + stateClass + '"><i></i>' + t(state) + '</span></div>' +
+        '<h2>' + esc(tp.listName || tp.name) + '</h2>' +
+        '<div class="pl-card-foot"><div class="pl-card-actions"><button type="button" class="btn btn-primary" data-theme-editor="' + esc(pt.key) + ':' + esc(tp.id) + '" data-theme-return="#/pages">' + t('Edit') + '</button>' + moreMenu + '</div></div></div></article>';
+    }).join('');
+    var gridHtml = mode === 'templates'
+      ? (libraryCards || '<div class="pl-empty">' + t('No templates in this view.') + '</div>')
+      : (cards || '<div class="pl-empty">' + t('No pages in this view.') + '</div>');
+    var filterBar = '<div class="pl-filterbar"><div class="pl-filters" role="tablist">' + filterTabs + '</div><span class="pl-count">' +
+      (mode === 'templates'
+        ? (libraryFiltered.length + ' ' + t('templates'))
+        : (pages.length === allPages.length ? t('Total') + ' ' + allPages.length + ' ' + t('pages') : t('Showing') + ' ' + pages.length + ' / ' + allPages.length + ' ' + t('pages'))) +
+      '</span></div>';
+    var infoHtml = mode === 'templates'
+      ? '<section class="pl-info"><span class="pl-info-mark">✓</span><div><strong>' + t('Templates stay read-only') + '</strong><p>' + t('Online Default templates for Checkout, Offer, and Thank you. Advanced variants are optional layouts — not the live Default pages.') + '</p></div></section>'
+      : '<section class="pl-info"><span class="pl-info-mark">✓</span><div><strong>' + t('Build once, use it in multiple purchase flows') + '</strong><p>' + t('Editing a page does not affect live purchase flows. After you confirm the changes, publish the purchase flow for shoppers to see the new version.') + '</p></div></section>';
     root.innerHTML = wrap(GSTYLE + FSTYLE + '<style>' +
       '.pl-page{width:100%;max-width:none;margin:0;padding-bottom:40px}.pl-head{display:flex;align-items:flex-end;justify-content:space-between;gap:18px;margin-bottom:18px}.pl-head h1{margin:0;font-size:20px;font-weight:600;color:var(--ink)}.pl-head p{margin:6px 0 0;font-size:13px;line-height:1.55;color:var(--ink-muted)}.pl-actions-top{display:flex;align-items:flex-end;gap:8px;flex-wrap:wrap;justify-content:flex-end}.pl-actions-top .btn{box-sizing:border-box;height:32px;text-decoration:none}.pl-info{display:flex;gap:11px;border:1px solid #bcd5ff;background:#eff6ff;border-radius:11px;padding:14px 16px;margin-bottom:14px;color:#295894}.pl-info-mark{width:20px;height:20px;display:grid;place-items:center;border:1px solid #80a9e8;border-radius:50%;font-size:12px;font-weight:750;flex:none}.pl-info strong{display:block;font-size:13px;color:#204b84}.pl-info p{margin:3px 0 0;font-size:12.5px;line-height:1.5;color:#426b9d}.pl-filterbar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}.pl-filters{display:flex;align-items:center;gap:4px;overflow:auto;padding-bottom:8px}.pl-filter{height:31px;border:0;border-radius:8px;background:transparent;padding:0 11px;color:var(--ink-body);font-size:13px;white-space:nowrap;cursor:pointer}.pl-filter:hover{background:var(--panel)}.pl-filter.active{background:#fff;border:1px solid var(--ctl);box-shadow:0 1px 2px rgb(16 24 40 / 5%);color:var(--ink);font-weight:600}.pl-count{font-size:12.5px;color:var(--ink-muted);white-space:nowrap;padding-bottom:8px}.pl-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}.pl-card{border:1px solid var(--hair);border-radius:12px;overflow:hidden;background:#fff;box-shadow:0 1px 2px rgb(16 24 40 / 4%);display:flex;flex-direction:column}.pl-card:hover{border-color:#d3d9e3;box-shadow:var(--float-shadow)}.pl-card .cg-thumb{height:156px;padding:10px}.pl-card.is-soon{opacity:.72}.pl-preview{flex:1;min-height:0;overflow:hidden;border:1px solid #dde2e8;border-radius:7px;background:#fff;color:#536174;font-size:8px;line-height:1.25}.pl-preview-checkout{display:flex;flex-direction:column}.pl-preview-nav{height:23px;padding:0 9px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #edf0f3}.pl-preview-nav b{font-size:8px;color:#1f2937}.pl-preview-nav i{width:22px;height:4px;border-radius:3px;background:var(--acc);opacity:.85}.pl-preview-checkout-body{flex:1;display:grid;grid-template-columns:1.08fr .92fr;gap:7px;padding:8px}.pl-preview-fields{display:flex;flex-direction:column;gap:4px}.pl-preview-fields small,.pl-preview-checkout aside small{font-size:7px;color:#7d8999}.pl-preview-fields span{height:10px;border:1px solid #e4e8ed;border-radius:3px;background:#fff}.pl-preview-checkout aside{border-radius:4px;background:#f6f7f9;padding:5px;display:flex;flex-direction:column;gap:4px}.pl-preview-checkout aside p{margin:0;display:flex;gap:4px;align-items:center}.pl-preview-checkout aside p i{width:13px;height:13px;border-radius:3px;background:#dfe4e9}.pl-preview-checkout aside p b{height:4px;flex:1;border-radius:2px;background:#d7dce2}.pl-preview-checkout aside em{height:8px;border-radius:3px;background:var(--acc);margin-top:auto}.pl-preview-thankyou{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;padding:10px}.pl-preview-check{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:#e5f5ed;color:#16864f;font-size:13px}.pl-preview-thankyou strong{color:#253244;font-size:10px}.pl-preview-thankyou small{font-size:7px;color:#738094}.pl-preview-thankyou span{width:60%;height:4px;border-radius:3px;background:#dfe4e9}.pl-preview-thankyou i{width:54%;height:10px;border-radius:3px;background:var(--acc)}.pl-preview-offer{display:flex;align-items:center;justify-content:center;gap:12px;padding:12px 17%;background:linear-gradient(135deg,#fff 0%,#f9fafb 100%)}.pl-preview-product{width:51px;height:51px;display:grid;place-items:center;flex:none;border-radius:7px;background:color-mix(in srgb,var(--acc) 16%,#fff);border:2px solid color-mix(in srgb,var(--acc) 35%,#fff);color:var(--acc);font-size:21px;font-weight:700}.pl-preview-offer-copy{min-width:0;display:flex;flex-direction:column;gap:3px}.pl-preview-offer-copy small{font-size:7px;color:#728096}.pl-preview-offer-copy strong{font-size:10px;white-space:nowrap;color:#273448}.pl-preview-offer-copy span{font-size:8px;color:#78869a}.pl-preview-offer-copy b{display:block;margin-top:2px;border-radius:3px;background:var(--acc);color:#fff;padding:4px 9px;text-align:center;font-size:7px}.pl-preview-downsell{background:linear-gradient(135deg,#fff 0%,#fbfaff 100%)}.pl-card-body{padding:14px;display:flex;flex-direction:column;gap:8px;flex:1}.pl-card-top{display:flex;align-items:center;justify-content:space-between;gap:8px}.pl-type{font-size:11px;font-weight:600;letter-spacing:.45px;text-transform:uppercase;color:var(--ink-muted)}.pl-status{display:inline-flex;align-items:center;gap:5px;border-radius:999px;background:#edf4ff;color:#3d73b6;padding:3px 7px;font-size:11px;font-weight:600}.pl-status i{width:5px;height:5px;border-radius:50%;background:#5d95d9}.pl-card h2{margin:0;font-size:14px;font-weight:600;line-height:1.3;color:var(--ink)}.pl-description{margin:0;color:var(--ink-muted);font-size:12.5px;line-height:1.45;min-height:34px}.pl-facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 10px;padding-top:3px}.pl-facts span{min-width:0}.pl-facts small{display:block;color:var(--ink-muted);font-size:11px;line-height:1.35}.pl-facts b{display:block;margin-top:2px;color:var(--ink-body);font-size:12px;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pl-metric{margin-top:2px;border-radius:8px;background:var(--panel);padding:10px;display:grid;grid-template-columns:1fr auto;gap:1px 8px}.pl-metric span{font-size:11px;color:var(--ink-muted)}.pl-metric strong{grid-row:2;font-size:18px;line-height:1;color:var(--ink)}.pl-metric em{align-self:end;font-size:11px;font-style:normal;font-weight:600;color:var(--ok)}.pl-actions{display:flex;gap:8px;margin-top:auto;padding-top:4px}.pl-actions .btn{flex:1;justify-content:center;text-decoration:none}.pl-create-note{padding:10px 11px;border:1px solid #cfe1ff;border-radius:8px;background:#eff6ff;color:#426b9d;font-size:12px;line-height:1.5}.pl-empty{grid-column:1/-1;min-height:220px;border:1px dashed var(--ctl);border-radius:12px;display:grid;place-items:center;color:var(--ink-muted);font-size:13px}@media(max-width:1020px){.pl-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:700px){.pl-head{flex-direction:column}.pl-actions-top{justify-content:flex-start}.pl-filterbar{align-items:flex-start;flex-direction:column}.pl-count{padding:0}.pl-grid{grid-template-columns:1fr}.pl-info{padding:12px}.pl-card .cg-thumb{height:140px}.pl-preview-offer{padding:10px 14%}}' +
       '.pl-status.is-live{background:var(--ok-bg);color:var(--ok)}.pl-status.is-live i{background:var(--ok)}' +
       '.pl-page .pl-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}.pl-page .pl-card{border-radius:13px;box-shadow:0 1px 3px rgb(16 24 40 / 5%);transition:transform .16s ease,box-shadow .16s ease,border-color .16s ease}.pl-page .pl-card:hover{border-color:#bfd2ea;box-shadow:0 10px 24px rgb(29 72 120 / 12%);transform:translateY(-2px)}.pl-page .pl-card .cg-thumb{height:138px;padding:9px;background:linear-gradient(180deg,#f8fafc 0%,#f1f4f8 100%);border-bottom-color:#e5eaf0}.pl-page .pl-preview{border-radius:8px;border-color:#e2e8f0;box-shadow:0 3px 10px rgb(16 24 40 / 7%)}.pl-page .pl-preview-nav{height:21px;padding:0 8px}.pl-page .pl-preview-checkout-body{gap:6px;padding:7px}.pl-page .pl-preview-offer{gap:9px;padding:10px 12%}.pl-page .pl-preview-product{width:43px;height:43px;border-radius:8px;font-size:18px}.pl-page .pl-card-body{padding:12px;gap:7px}.pl-page .pl-type{font-size:10px;letter-spacing:.55px}.pl-page .pl-status{padding:3px 6px;font-size:10.5px}.pl-page .pl-card h2{font-size:14px;line-height:1.25}.pl-page .pl-description{min-height:31px;font-size:12px;line-height:1.4}.pl-page .pl-facts{gap:7px 8px;padding-top:1px}.pl-page .pl-facts small{font-size:10.5px}.pl-page .pl-facts b{font-size:11.5px}.pl-page .pl-metric{margin-top:0;padding:8px}.pl-page .pl-metric strong{font-size:16px}.pl-page .pl-actions{gap:6px;padding-top:2px}.pl-page .pl-actions .btn{min-width:0;padding-left:7px;padding-right:7px;font-size:12px}@media(max-width:1320px){.pl-page .pl-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}@media(max-width:1020px){.pl-page .pl-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:700px){.pl-page .pl-grid{grid-template-columns:1fr}.pl-page .pl-card .cg-thumb{height:146px}}' +
       '.pl-page .pl-grid{gap:16px}.pl-page .pl-card{position:relative;overflow:visible;border-color:#e2e8f0;border-radius:14px;box-shadow:0 2px 7px rgb(25 40 68 / 6%)}.pl-page .pl-visual{position:relative;height:198px;overflow:hidden;border-radius:13px 13px 0 0;background:#efe8dc}.pl-page .pl-visual .cg-thumb{box-sizing:border-box;height:100%;padding:0;border:0;background:#efe8dc}.pl-page .pl-visual .pl-preview{border-radius:9px;box-shadow:0 8px 20px rgb(31 52 88 / 9%)}.pl-page .pl-visual .pl-preview-checkout-body{padding:9px;gap:8px}.pl-page .pl-visual .pl-preview-offer{gap:13px;padding:15px 17%}.pl-page .pl-visual .pl-preview-product{width:50px;height:50px;font-size:20px}.pl-preview-open{position:absolute;inset:0;display:grid;place-items:center;opacity:0;color:#fff;border:0;background:linear-gradient(180deg,rgb(24 37 60 / 8%),rgb(24 37 60 / 58%));font-size:13px;font-weight:700;cursor:pointer;transition:opacity .18s ease}.pl-visual:hover .pl-preview-open,.pl-preview-open:focus-visible{opacity:1}.pl-page .pl-card-body{padding:14px 14px 13px;gap:8px}.pl-page .pl-card-top{align-items:center}.pl-page .pl-type{font-size:10px;font-weight:700;letter-spacing:.7px}.pl-page .pl-status{padding:3px 7px;font-size:10px}.pl-page .pl-card h2{font-size:15px;line-height:1.25}.pl-page .pl-description{min-height:0;font-size:12px;line-height:1.45}.pl-usage{margin-top:2px;color:#71809a;font-size:11.5px;line-height:1.4}.pl-usage b{color:#43516a;font-weight:650}.pl-card-actions{display:flex;align-items:center;gap:8px;margin-top:3px}.pl-card-actions .btn{flex:1;justify-content:center;min-height:32px;font-size:12px;text-decoration:none}.pl-more{position:relative;z-index:3}.pl-more summary{display:grid;width:32px;height:32px;list-style:none;place-items:center;color:#52617a;border:1px solid #d7deea;border-radius:8px;background:#fff;font-size:16px;line-height:1;cursor:pointer}.pl-more summary::-webkit-details-marker{display:none}.pl-more[open] summary,.pl-more summary:hover{color:#2453d4;border-color:#aebff3;background:#f5f7ff}.pl-more-menu{position:absolute;right:0;bottom:39px;display:grid;min-width:112px;padding:5px;border:1px solid #dce3ee;border-radius:9px;background:#fff;box-shadow:0 10px 28px rgb(20 35 60 / 16%)}.pl-more-menu button{padding:8px 9px;color:#43516a;border:0;border-radius:6px;background:transparent;font:inherit;font-size:12px;text-align:left;cursor:pointer}.pl-more-menu button:hover{color:#2453d4;background:#f4f7ff}.pl-coming-soon{display:inline-flex;align-items:center;min-height:32px;color:#7a879c;font-size:12px}.pl-page .pl-facts,.pl-page .pl-metric,.pl-page .pl-actions{display:none}@media(max-width:1320px){.pl-page .pl-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}@media(max-width:1020px){.pl-page .pl-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:700px){.pl-page .pl-grid{grid-template-columns:1fr}.pl-page .pl-visual{height:184px}}' +
-      '</style><main class="pl-page"><header class="pl-head"><div><h1>' + t('Pages') + '</h1><p>' + t('Manage reusable Checkout, Upsell, Downsell and Thank you page assets.') + '</p></div><div class="pl-actions-top"><a class="btn btn-default" href="#/online-store">' + t('Theme settings') + '</a><button type="button" class="btn btn-primary" data-page-create>+ ' + t('Create page') + '</button></div></header>' +
-      '<section class="pl-info"><span class="pl-info-mark">✓</span><div><strong>' + t('Build once, use it in multiple purchase flows') + '</strong><p>' + t('Editing a page does not affect live purchase flows. After you confirm the changes, publish the purchase flow for shoppers to see the new version.') + '</p></div></section>' +
-      '<div class="pl-filterbar"><div class="pl-filters" role="tablist">' + filterTabs + '</div><span class="pl-count">' + (pages.length === allPages.length ? t('Total') + ' ' + allPages.length + ' ' + t('pages') : t('Showing') + ' ' + pages.length + ' / ' + allPages.length + ' ' + t('pages')) + '</span></div><section class="pl-grid">' + (cards || '<div class="pl-empty">' + t('No pages in this view.') + '</div>') + '</section></main>');
+      '.pl-modes{display:inline-flex;gap:4px;margin:10px 0 0;padding:3px;border:1px solid #e2e8f0;border-radius:10px;background:#f7f8fb}' +
+      '.pl-mode{height:30px;padding:0 12px;border:0;border-radius:8px;background:transparent;color:#62708d;font:600 13px/1 Inter,system-ui,sans-serif;cursor:pointer}' +
+      '.pl-mode.active{background:#fff;color:#242833;box-shadow:0 1px 2px rgb(16 24 40 / 8%)}' +
+      '.pl-lib-lead{margin:0 0 14px;font-size:13px;line-height:1.45;color:#62708d}' +
+      '.pl-page.is-templates .pl-grid{grid-template-columns:repeat(5,minmax(0,1fr));gap:16px}' +
+      '.pl-page.is-templates .pl-visual-portrait{height:auto;aspect-ratio:3/4;min-height:220px;background:#fff}' +
+      '.pl-page.is-templates .pl-lib-live{position:absolute;inset:0;overflow:hidden;pointer-events:none;background:#fff}' +
+      '.pl-page.is-templates .pl-lib-live-frame{position:absolute;left:0;top:0;width:440px;height:1600px;border:0;transform-origin:top left;pointer-events:none;background:#fff}' +
+      '.pl-page.is-templates .pl-card-foot,.pl-page.is-templates .pl-card-actions,.pl-page.is-templates .pl-description{display:none}' +
+      '@media(max-width:1480px){.pl-page.is-templates .pl-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}' +
+      '@media(max-width:1180px){.pl-page.is-templates .pl-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}' +
+      '@media(max-width:860px){.pl-page.is-templates .pl-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}' +
+      '</style><main class="pl-page' + (mode === 'templates' ? ' is-templates' : '') + '"><header class="pl-head"><div><h1>' + t('Pages') + '</h1><p>' + t('Manage reusable Checkout, Upsell, Downsell and Thank you page assets.') + '</p>' + modeTabs + '</div><div class="pl-actions-top"><button type="button" class="btn btn-default" data-theme-settings>' + t('Theme settings') + '</button><button type="button" class="btn btn-primary" data-page-create>+ ' + t('Create page') + '</button></div></header>' +
+      infoHtml + filterBar + '<section class="pl-grid">' + gridHtml + '</section></main>');
     var libraryBreakpointStyle = document.createElement('style');
     libraryBreakpointStyle.textContent = [
-      '.pl-page .pl-grid{grid-template-columns:repeat(5,minmax(0,1fr));gap:18px}',
-      '.pl-page .pl-card{overflow:visible;border:1px solid #e7edf3;border-radius:16px;box-shadow:0 1px 2px rgb(16 24 40 / 4%);transform:none}',
-      '.pl-page .pl-card:hover{border-color:#d4deea;box-shadow:0 16px 34px rgb(24 40 70 / 12%);transform:translateY(-3px)}',
-      '.pl-page .pl-visual{position:relative;z-index:0;height:auto;aspect-ratio:3/4;overflow:hidden;border-radius:16px 16px 0 0;background:#efe8dc}',
+      '.pl-page .pl-grid{grid-template-columns:repeat(5,minmax(0,1fr));gap:16px}',
+      '.pl-page .pl-card{overflow:visible;border:1px solid #e2e8f0;border-radius:14px;box-shadow:0 2px 7px rgb(25 40 68 / 6%);transform:none}',
+      '.pl-page .pl-card:hover{border-color:#bfd2ea;box-shadow:0 10px 24px rgb(29 72 120 / 12%);transform:translateY(-2px)}',
+      '.pl-page .pl-visual{position:relative;z-index:0;height:174px;aspect-ratio:auto;overflow:hidden;border-radius:13px 13px 0 0;background:linear-gradient(180deg,#f8fafc 0%,#eef2f7 100%)}',
+      '.pl-page.is-templates .pl-visual,.pl-page.is-templates .pl-visual-portrait{height:auto;min-height:240px;aspect-ratio:3/4;position:relative;background:#fff;border-bottom:1px solid #e5e7eb}',
+      '.pl-page.is-templates .pl-card-body{border-top:0;background:#fafbfc}',
       '.pl-page .pl-visual .pcv-photo{object-fit:cover;object-position:center top}',
-      '.pl-visual-actions{position:absolute;inset:0;z-index:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;opacity:0;background:rgb(17 24 39 / 44%);transition:opacity .18s ease;pointer-events:none}',
+      '.pl-visual-actions{position:absolute;inset:0;z-index:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;opacity:0;background:rgba(0,0,0,.6);transition:opacity .18s ease;pointer-events:none}',
       '.pl-card:hover .pl-visual-actions,.pl-visual-actions:focus-within{opacity:1;pointer-events:auto}',
       '.pl-visual-edit,.pl-visual-preview{box-sizing:border-box;display:grid;place-items:center;min-width:138px;height:36px;border-radius:9px;font:650 13px/1 Inter,system-ui,sans-serif;text-decoration:none;cursor:pointer}',
       '.pl-visual-edit{border:0;background:#2453d4;color:#fff}.pl-visual-edit:hover{background:#1d4bbf}',
       '.pl-visual-preview{border:1px solid rgb(255 255 255 / 55%);background:#fff;color:#1f2937}.pl-visual-preview:hover{background:#f8fafc}',
+      '.pl-page.is-templates .pl-card-foot{display:none}',
       '.pl-page .pl-card-body{position:relative;z-index:2;padding:12px 13px 13px;gap:6px;background:#fff;border-radius:0 0 16px 16px}',
-      '.pl-page .pl-card h2{font-size:14px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+      '.pl-page,.pl-page button,.pl-page a,.pl-page input{font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}',
+      '.pl-page .pl-head h1{font-size:20px;font-weight:600;line-height:1.35;color:#242833}',
+      '.pl-page .pl-head p{font-size:13px;font-weight:400;line-height:1.55;color:#62708d}',
+      '.pl-page .pl-actions-top .btn{height:32px;font-size:13px;font-weight:400}',
+      '.pl-page .pl-info strong{font-size:13px;font-weight:600;color:#204b84}',
+      '.pl-page .pl-info p{font-size:12.5px;font-weight:400;line-height:1.5;color:#426b9d}',
+      '.pl-page .pl-filter{font-size:13px;font-weight:400;color:#474f5e}',
+      '.pl-page .pl-filter.active{font-weight:600;color:#242833}',
+      '.pl-page .pl-count{font-size:12.5px;font-weight:400;color:#62708d}',
+      '.pl-page .pl-type{font-size:10px;font-weight:700;letter-spacing:.25px;line-height:18px}',
+      '.pl-page .pl-status{font-size:10px;font-weight:600}',
+      '.pl-page .pl-card h2{font-size:15px;line-height:1.25;font-weight:600;color:#242833;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}',
+      '.pl-page .pl-card-actions .btn{height:32px;font-size:12px;font-weight:400}',
+      '.pl-page .pl-more-menu button{font-size:12px;font-weight:400}',
       '.pl-card-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:1px}',
-      '.pl-page .pl-usage{min-width:0;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}.pl-page .pl-card-actions{display:none}',
+      '.pl-page .pl-usage{min-width:0;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}.pl-page .pl-card-actions{display:flex;align-items:center;gap:8px;width:100%;margin-top:2px}.pl-page .pl-card-actions .btn{flex:1;justify-content:center;min-height:32px;font-size:12px;text-decoration:none}',
       '.pl-page .pl-more{position:relative;z-index:4;flex:none}',
       '.pl-page .pl-more summary{position:relative;z-index:4}',
-      '.pl-page .pl-filters{gap:8px}.pl-page .pl-filter{height:34px;border:1px solid #e2e8f0;border-radius:999px;background:#fff;padding:0 14px;box-shadow:none}',
-      '.pl-page .pl-filter:hover{background:#f8fafc;border-color:#d5deea}',
-      '.pl-page .pl-filter.active{background:#2453d4;border-color:#2453d4;color:#fff;font-weight:650;box-shadow:none}',
+      '.pl-page .pl-filters{gap:4px}.pl-page .pl-filter{height:31px;border:1px solid transparent;border-radius:8px;background:transparent;padding:0 11px;box-shadow:none;color:#474f5e}',
+      '.pl-page .pl-filter:hover{background:#f7f8fb;border-color:transparent}',
+      '.pl-page .pl-filter.active{background:#fff;border-color:#d7dbe7;color:#242833;font-weight:600;box-shadow:0 1px 2px rgb(16 24 40 / 5%)}',
+      '.bc-thumb{box-sizing:border-box;width:100%;height:100%;padding:14px}',
+      '.bc-ck,.bc-ty,.bc-offer{width:100%;height:100%;overflow:hidden;background:#fff;border:1px solid #e2e8f0;border-radius:9px;box-shadow:0 8px 20px rgb(31 52 88 / 9%)}',
+      '.bc-ck{display:flex;flex-direction:column}',
+      '.bc-nav{display:flex;align-items:center;justify-content:space-between;height:21px;padding:0 8px;border-bottom:1px solid #edf0f3}',
+      '.bc-nav b{display:block;width:28px;height:4px;overflow:hidden;color:transparent;background:#314157;border-radius:2px;font-size:0}',
+      '.bc-nav i{width:22px;height:4px;background:var(--page-accent);border-radius:3px}',
+      '.bc-cols{display:grid;flex:1;grid-template-columns:1.08fr .92fr;gap:8px;padding:9px}',
+      '.bc-fields{display:flex;flex-direction:column;gap:5px}',
+      '.bc-fields>span,.bc-pay>span{display:block;height:8px;background:#e3e8ee;border-radius:3px}',
+      '.bc-pay{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;padding:4px;background:#f4f6f9;border-radius:5px}',
+      '.bc-pay i{grid-column:1/-1;width:28px;height:3px;background:#c5ceda;border-radius:2px}',
+      '.bc-fields em{display:block;height:8px;margin-top:auto;background:var(--page-accent);border-radius:3px}',
+      '.bc-cols aside{display:flex;flex-direction:column;gap:5px;padding:6px;background:#f6f7f9;border-radius:5px}',
+      '.bc-cols aside>i{display:block;width:32px;height:3px;background:#c5ceda;border-radius:2px}',
+      '.bc-cols aside p{display:flex;justify-content:space-between;gap:4px;margin:0}',
+      '.bc-cols aside p b{display:block;width:24px;height:3px;background:#d7dee7;border-radius:2px}',
+      '.bc-cols aside p b:last-child{width:20px;background:#cbd3de}',
+      '.bc-cols aside hr{width:100%;height:1px;margin:1px 0;background:#e2e7ee;border:0}',
+      '.bc-ty{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px}',
+      '.bc-ty>b{display:grid;width:26px;height:26px;place-items:center;color:#16864f;font-size:15px;background:#e5f5ed;border-radius:50%}',
+      '.bc-ty strong{color:#253244;font-size:11px}',
+      '.bc-ty small{color:#738094;font-size:8px}',
+      '.bc-ty span{width:60%;height:5px;background:#dfe4e9;border-radius:3px}',
+      '.bc-ty i{width:54%;height:11px;background:var(--page-accent);border-radius:3px}',
+      '.bc-offer{display:flex;align-items:center;justify-content:center;gap:13px;padding:15px 17%;background:linear-gradient(135deg,#fff 0%,#f9fafb 100%)}',
+      '.bc-offer.is-down{background:linear-gradient(135deg,#fff 0%,#fbfaff 100%)}',
+      '.bc-prod{display:grid;flex:none;width:50px;height:50px;place-items:center;color:var(--page-accent);font-size:20px;font-weight:700;background:color-mix(in srgb,var(--page-accent) 16%,#fff);border:2px solid color-mix(in srgb,var(--page-accent) 35%,#fff);border-radius:8px}',
+      '.bc-copy{display:flex;flex-direction:column;min-width:0;gap:4px}',
+      '.bc-copy small{color:#728096;font-size:8px}',
+      '.bc-copy strong{overflow:hidden;color:#273448;font-size:11px;white-space:nowrap}',
+      '.bc-copy span{color:#78869a;font-size:9px}',
+      '.bc-copy b{display:block;padding:5px 9px;color:#fff;font-size:8px;text-align:center;background:var(--page-accent);border-radius:3px}',
       '.pl-page .pl-more-menu{right:0;bottom:calc(100% + 6px);top:auto;z-index:6}',
       '@media (max-width:1480px){.pl-page .pl-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}',
       '@media (max-width:1180px){.pl-page .pl-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}',
@@ -258,9 +668,42 @@
     var pageLibraryCompactStyle = document.createElement('style');
     pageLibraryCompactStyle.textContent = '.pl-page .pl-info{margin-bottom:16px}.pl-page .pl-filters,.pl-page .pl-count{padding-bottom:0}.pl-page .pl-preview-fields{gap:5px}.pl-page .pl-preview-fields span{border-color:transparent;background:#e3e8ee}.pl-preview-form-stack{display:grid;gap:4px}.pl-preview-payment-block{display:grid;gap:4px;padding:4px;border-radius:5px;background:#f4f6f9}.pl-preview-payment-block>i{display:block;width:28px;height:3px;border-radius:2px;background:#c5ceda}.pl-preview-card-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}.pl-preview-card-fields span:first-child{grid-column:1/-1}.pl-page .pl-preview-fields .pl-preview-pay{display:block;height:8px;border-radius:3px;background:var(--acc);margin-top:auto}.pl-page-preview-surface .pl-preview-fields .pl-preview-pay{height:13px}.pl-page .pl-preview-checkout aside{gap:5px}.pl-preview-summary-title{display:block;width:32px;height:3px;border-radius:2px;background:#c5ceda}.pl-page .pl-preview-summary-divider{display:block;height:1px;margin:1px 0;background:#e2e7ee}.pl-page .pl-preview-summary-discount{display:flex;height:9px;align-items:center;gap:3px;border:0;border-radius:3px;background:#edf3f8;padding:0 4px}.pl-page .pl-preview-summary-discount i{width:5px;height:5px;flex:none;border-radius:2px;background:#9fadbc}.pl-page .pl-preview-summary-discount span{display:block;width:54%;height:3px;flex:none;border-radius:2px;background:#c4d0dc}.pl-page .pl-preview-summary-totals{display:grid;gap:3px}.pl-page .pl-preview-summary-totals p{display:flex;margin:0;align-items:center;justify-content:space-between;gap:4px}.pl-page .pl-preview-summary-totals b{width:20px;height:3px;border-radius:2px;background:#cbd3de}.pl-page .pl-preview-summary-totals p b:first-child{width:24px;background:#d7dee7}.pl-page .pl-preview-summary-totals .pl-preview-summary-grandtotal{margin-top:1px;border-top:1px solid #e2e7ee;padding-top:3px}.pl-page .pl-preview-summary-totals .pl-preview-summary-grandtotal b{height:4px;background:#9ca9ba}.pl-page .pl-preview-summary-totals .pl-preview-summary-grandtotal b:first-child{background:#c3ccd8}.pl-page .pl-visual .pl-preview-nav b{display:block;width:28px;height:4px;border-radius:2px;background:#314157;color:transparent;font-size:0}.pl-page .pl-type{display:inline-flex;min-height:20px;align-items:center;border:1px solid transparent;border-radius:999px;padding:0 7px;font-size:10px;font-weight:700;letter-spacing:.25px;line-height:18px;text-transform:uppercase}.pl-page .pl-type-checkout{border-color:#d7e4ff;background:#eef4ff;color:#2f64d6}.pl-page .pl-type-thankyou{border-color:#ccebdd;background:#ecfaf2;color:#167a56}.pl-page .pl-type-upsell{border-color:#e3d8ff;background:#f5f1ff;color:#704fc2}.pl-page .pl-type-downsell{border-color:#f6ddbd;background:#fff5e9;color:#a65d15}.pl-page .pl-more summary{width:28px;height:28px;border-radius:7px;font-size:11px;letter-spacing:-1px}.pl-page .pl-more-menu{min-width:128px;top:auto;bottom:calc(100% + 6px)}';
     root.appendChild(pageLibraryCompactStyle);
+    root.querySelectorAll('[data-page-mode]').forEach(function (button) {
+      button.onclick = function () {
+        pageLibraryMode = button.getAttribute('data-page-mode') === 'templates' ? 'templates' : 'pages';
+        renderTemplates(pageLibraryFilter);
+      };
+    });
     root.querySelectorAll('[data-page-filter]').forEach(function (button) { button.onclick = function () { renderTemplates(button.getAttribute('data-page-filter')); }; });
+    root.querySelectorAll('[data-theme-editor]').forEach(function (button) {
+      button.onclick = function () {
+        var parts = String(button.getAttribute('data-theme-editor') || '').split(':');
+        bcOpenThemeEditor(parts[0], parts.slice(1).join(':'), button.getAttribute('data-theme-return') || '#/pages');
+      };
+    });
     root.querySelectorAll('[data-page-preview]').forEach(function (button) { button.onclick = function () { var parts = button.getAttribute('data-page-preview').split(':'); var page = bcTplList(parts[0]).filter(function (item) { return item.id === parts[1]; })[0]; if (page) openPagePreview(parts[0], page); }; });
     root.querySelectorAll('[data-page-duplicate]').forEach(function (button) { button.onclick = function () { var parts = button.getAttribute('data-page-duplicate').split(':'); var copy = bcDuplicateTpl(parts[0], parts[1]); if (copy) { toast(t('Page duplicated')); renderTemplates(pageLibraryFilter); } }; });
+    root.querySelectorAll('[data-library-preview]').forEach(function (button) {
+      button.onclick = function () {
+        var id = button.getAttribute('data-library-preview');
+        var pageType = button.getAttribute('data-library-preview-type') || 'upsell';
+        openLibraryBuyerPreview(id, pageType);
+      };
+    });
+    root.querySelectorAll('[data-library-use]').forEach(function (button) {
+      button.onclick = function () {
+        var id = button.getAttribute('data-library-use');
+        var meta = bcLibraryMeta().filter(function (x) { return x.id === id; })[0];
+        var createType = button.getAttribute('data-library-create-type')
+          || (meta && meta.previewType)
+          || ((meta && meta.pageTypes && meta.pageTypes[0]) || 'upsell');
+        openPageCreator({ type: createType, sourceId: id, name: meta ? (t(meta.listName || meta.name) + ' ' + t('draft')) : '' });
+      };
+    });
+    if (mode === 'templates') {
+      bindLibraryThumbResize();
+      requestAnimationFrame(function () { fitLibraryLiveThumbs(root); });
+    }
     root.querySelectorAll('details.pl-more').forEach(function (menu) {
       menu.addEventListener('toggle', function () {
         if (!menu.open) return;
@@ -279,7 +722,14 @@
         });
       });
     }
-    var create = root.querySelector('[data-page-create]'); if (create) create.onclick = openPageCreator;
+    var create = root.querySelector('[data-page-create]'); if (create) create.onclick = function () { openPageCreator(); };
+    var themeSettings = root.querySelector('[data-theme-settings]');
+    if (themeSettings) themeSettings.onclick = function () {
+      var first = pageLibraryItems()[0];
+      if (!first) { toast(t('Please create a page template first.')); return; }
+      toast(t('Opening theme editor…'));
+      window.open(bcAbs(bcEditHash(first.type.key, first.page.id, '#/pages') + '&target=themeSetting'), '_blank', 'noopener');
+    };
     bcI18n(root);
   }
   function openPagePreview(type, page) {
@@ -440,7 +890,7 @@
   // concise; each detail view reuses the mature funnel canvas below.
   var FLOW_LIST_KEY = 'bsio_bc_purchase_flows';
   var FLOW_INITIALIZATION_VERSION_KEY = 'bsio_bc_purchase_flow_initialization_version';
-  var FLOW_INITIALIZATION_VERSION = 'default-live-flows-v2';
+  var FLOW_INITIALIZATION_VERSION = 'online-init-v2';
   var FLOW_ORDER_BUMP_CLEANUP_KEY = 'bsio_bc_remove_order_bump_v1';
   var FLOW_NAME_CLEANUP_KEY = 'bsio_bc_flow_name_v2';
   var activeFlowId = 'new-customer-offer';
@@ -469,12 +919,12 @@
     { value: 'accessories', label: 'Accessories', children: [{ value: 'travel-accessories', label: 'Travel accessories' }, { value: 'home-accessories', label: 'Home accessories' }] }
   ];
   var FLOW_CART_CATALOG = [
-    { id: 'product-travel-wellness-kit', name: 'Travel wellness kit', handle: 'travel-wellness-kit', category: 'Travel wellness', categoryIds: ['health-wellness', 'wellness', 'travel-wellness'], status: 'Active', inventory: 218, price: 29.00, variants: [{ id: 'variant-travel-vanilla', name: 'Vanilla', sku: 'TWK-VAN-001', inventory: 110, price: 29.00 }, { id: 'variant-travel-citrus', name: 'Citrus', sku: 'TWK-CIT-002', inventory: 108, price: 29.00 }] },
-    { id: 'product-sleep-support', name: 'Sleep support capsules', handle: 'sleep-support-capsules', category: 'Sleep support', categoryIds: ['health-wellness', 'supplements', 'sleep-support'], status: 'Active', inventory: 64, price: 24.00, variants: [{ id: 'variant-sleep-60', name: '60 capsules', sku: 'SLP-060', inventory: 46, price: 24.00 }, { id: 'variant-sleep-120', name: '120 capsules', sku: 'SLP-120', inventory: 18, price: 42.00 }] },
-    { id: 'product-sleep-reset-bundle', name: 'Sleep Reset Bundle', handle: 'sleep-reset-bundle', category: 'Sleep routines', categoryIds: ['bundles', 'sleep-routines'], status: 'Active', inventory: 32, price: 48.00, variants: [{ id: 'variant-sleep-reset-blue', name: 'Blue', sku: 'SLEEP-SET-BLUE', inventory: 14, price: 48.00 }, { id: 'variant-sleep-reset-green', name: 'Green', sku: 'SLEEP-SET-GREEN', inventory: 18, price: 48.00 }] },
-    { id: 'product-daily-essentials', name: 'Daily essentials bundle', handle: 'daily-essentials-bundle', category: 'Starter kits', categoryIds: ['bundles', 'starter-kits'], status: 'Active', inventory: 142, price: 36.00, variants: [{ id: 'variant-daily-standard', name: 'Standard bundle', sku: 'DEB-STD-01', inventory: 94, price: 36.00 }, { id: 'variant-daily-family', name: 'Family bundle', sku: 'DEB-FAM-02', inventory: 48, price: 54.00 }] },
-    { id: 'product-hydration', name: 'Electrolyte hydration pack', handle: 'electrolyte-hydration-pack', category: 'Electrolytes', categoryIds: ['health-wellness', 'hydration', 'electrolytes'], status: 'Draft', inventory: 0, price: 18.00, variants: [{ id: 'variant-hydration-berry', name: 'Berry', sku: 'EHP-BER-12', inventory: 0, price: 18.00 }, { id: 'variant-hydration-lemon', name: 'Lemon', sku: 'EHP-LEM-12', inventory: 0, price: 18.00 }] },
-    { id: 'product-daily-defense', name: 'Daily Defense multivitamin', handle: 'daily-defense-multivitamin', category: 'Daily nutrition', categoryIds: ['health-wellness', 'supplements', 'daily-nutrition'], status: 'Active', inventory: 186, price: 28.00, variants: [{ id: 'variant-defense-30', name: '30-day supply', sku: 'DDM-030', inventory: 102, price: 28.00 }, { id: 'variant-defense-90', name: '90-day supply', sku: 'DDM-090', inventory: 84, price: 72.00 }] },
+    { id: 'product-travel-wellness-kit', name: 'Travel wellness kit', handle: 'travel-wellness-kit', productType: 'Accessories', category: 'Travel wellness', categoryIds: ['health-wellness', 'wellness', 'travel-wellness'], status: 'Active', inventory: 218, price: 29.00, variants: [{ id: 'variant-travel-vanilla', name: 'Vanilla', sku: 'TWK-VAN-001', inventory: 110, price: 29.00 }, { id: 'variant-travel-citrus', name: 'Citrus', sku: 'TWK-CIT-002', inventory: 108, price: 29.00 }] },
+    { id: 'product-sleep-support', name: 'Sleep support capsules', handle: 'sleep-support-capsules', productType: 'Supplements', category: 'Sleep support', categoryIds: ['health-wellness', 'supplements', 'sleep-support'], status: 'Active', inventory: 64, price: 24.00, variants: [{ id: 'variant-sleep-60', name: '60 capsules', sku: 'SLP-060', inventory: 46, price: 24.00 }, { id: 'variant-sleep-120', name: '120 capsules', sku: 'SLP-120', inventory: 18, price: 42.00 }] },
+    { id: 'product-sleep-reset-bundle', name: 'Sleep Reset Bundle', handle: 'sleep-reset-bundle', productType: 'Bundles', category: 'Sleep routines', categoryIds: ['bundles', 'sleep-routines'], status: 'Active', inventory: 32, price: 48.00, variants: [{ id: 'variant-sleep-reset-blue', name: 'Blue', sku: 'SLEEP-SET-BLUE', inventory: 14, price: 48.00 }, { id: 'variant-sleep-reset-green', name: 'Green', sku: 'SLEEP-SET-GREEN', inventory: 18, price: 48.00 }] },
+    { id: 'product-daily-essentials', name: 'Daily essentials bundle', handle: 'daily-essentials-bundle', productType: 'Bundles', category: 'Starter kits', categoryIds: ['bundles', 'starter-kits'], status: 'Active', inventory: 142, price: 36.00, variants: [{ id: 'variant-daily-standard', name: 'Standard bundle', sku: 'DEB-STD-01', inventory: 94, price: 36.00 }, { id: 'variant-daily-family', name: 'Family bundle', sku: 'DEB-FAM-02', inventory: 48, price: 54.00 }] },
+    { id: 'product-hydration', name: 'Electrolyte hydration pack', handle: 'electrolyte-hydration-pack', productType: 'Fitness', category: 'Electrolytes', categoryIds: ['health-wellness', 'hydration', 'electrolytes'], status: 'Draft', inventory: 0, price: 18.00, variants: [{ id: 'variant-hydration-berry', name: 'Berry', sku: 'EHP-BER-12', inventory: 0, price: 18.00 }, { id: 'variant-hydration-lemon', name: 'Lemon', sku: 'EHP-LEM-12', inventory: 0, price: 18.00 }] },
+    { id: 'product-daily-defense', name: 'Daily Defense multivitamin', handle: 'daily-defense-multivitamin', productType: 'Supplements', category: 'Daily nutrition', categoryIds: ['health-wellness', 'supplements', 'daily-nutrition'], status: 'Active', inventory: 186, price: 28.00, variants: [{ id: 'variant-defense-30', name: '30-day supply', sku: 'DDM-030', inventory: 102, price: 28.00 }, { id: 'variant-defense-90', name: '90-day supply', sku: 'DDM-090', inventory: 84, price: 72.00 }] },
     { id: 'product-magnesium-night', name: 'Magnesium Night Powder', handle: 'magnesium-night-powder', category: 'Sleep support', categoryIds: ['health-wellness', 'supplements', 'sleep-support'], status: 'Active', inventory: 92, price: 31.00, variants: [{ id: 'variant-magnesium-moon', name: 'Moon milk', sku: 'MNP-MON-01', inventory: 52, price: 31.00 }, { id: 'variant-magnesium-cocoa', name: 'Cocoa', sku: 'MNP-COC-01', inventory: 40, price: 31.00 }] },
     { id: 'product-focus-drops', name: 'Calm Focus Drops', handle: 'calm-focus-drops', category: 'Daily wellness', categoryIds: ['health-wellness', 'wellness', 'daily-wellness'], status: 'Active', inventory: 75, price: 22.00, variants: [{ id: 'variant-focus-30', name: '30 ml', sku: 'CFD-030', inventory: 75, price: 22.00 }] },
     { id: 'product-electrolyte-tubes', name: 'Electrolyte tubes', handle: 'electrolyte-tubes', category: 'Electrolytes', categoryIds: ['health-wellness', 'hydration', 'electrolytes'], status: 'Active', inventory: 310, price: 16.00, variants: [{ id: 'variant-tubes-citrus', name: 'Citrus', sku: 'ELT-CIT-08', inventory: 158, price: 16.00 }, { id: 'variant-tubes-berry', name: 'Berry', sku: 'ELT-BER-08', inventory: 152, price: 16.00 }] },
@@ -492,10 +942,12 @@
     { id: 'product-hydration-sachets', name: 'Travel hydration sachets', handle: 'travel-hydration-sachets', category: 'Electrolytes', categoryIds: ['health-wellness', 'hydration', 'electrolytes'], status: 'Active', inventory: 208, price: 21.00, variants: [{ id: 'variant-sachets-grapefruit', name: 'Grapefruit', sku: 'THS-GRP-10', inventory: 104, price: 21.00 }, { id: 'variant-sachets-peach', name: 'Peach', sku: 'THS-PCH-10', inventory: 104, price: 21.00 }] },
     { id: 'product-storage-jars', name: 'Stacking supplement jars', handle: 'stacking-supplement-jars', category: 'Home accessories', categoryIds: ['accessories', 'home-accessories'], status: 'Active', inventory: 45, price: 18.00, variants: [{ id: 'variant-jars-small', name: 'Small set', sku: 'SSJ-SML-01', inventory: 27, price: 18.00 }, { id: 'variant-jars-large', name: 'Large set', sku: 'SSJ-LRG-01', inventory: 18, price: 24.00 }] }
   ];
+  // Online seed: three Live flows with NO entry conditions. Priority 300 takes all
+  // shoppers until merchants add conditions or lower its priority.
   var FLOW_LIST_SEED = [
-    { id: 'new-customer-offer', name: 'New customer offer', description: 'Give recognized first-time customers a ready-to-use Upsell and Downsell journey.', audience: 'Recognized customers · first order', entry: 'Recognized customers · first order', entryLabel: 'Recognized customers · first order', entryConditions: [{ field: 'account_status', op: 'equals', value: 'signed_in' }, { field: 'customer_type', op: 'equals', value: 'new' }], priority: 300, status: 'Live', traffic: '—', conversion: '—', aov: '—', updated: 'Default setup', summary: 'Default Checkout → New customer Upsell → New customer Downsell → Default Thank you', isDefault: true },
-    { id: 'returning-customer-cross-sell', name: 'Returning customer cross-sell', description: 'Give recognized returning customers a ready-to-use cross-sell and fallback offer.', audience: 'Recognized customers · returning', entry: 'Recognized customers · returning', entryLabel: 'Recognized customers · returning', entryConditions: [{ field: 'account_status', op: 'equals', value: 'signed_in' }, { field: 'customer_type', op: 'equals', value: 'returning' }], priority: 200, status: 'Live', traffic: '—', conversion: '—', aov: '—', updated: 'Default setup', summary: 'Default Checkout → Returning customer Upsell → Returning customer Downsell → Default Thank you', isDefault: true },
-    { id: 'checkout-ab-test', name: 'Checkout A/B test', description: 'Split all remaining customers 50/50 between Checkout A and Checkout B.', audience: 'All remaining customers', entry: 'All other customers', entryLabel: 'All remaining customers', entryConditions: [], priority: 100, status: 'Live', traffic: '—', conversion: '—', aov: '—', updated: 'Default setup', summary: 'Checkout A 50% / Checkout B 50% → Default Thank you', isDefault: true }
+    { id: 'new-customer-offer', name: 'New customer offer', description: 'Default Checkout → Upsell → Thank you. Seeded with no entry conditions, so it matches every shopper while it stays highest priority.', audience: 'All customers', entry: 'All customers', entryLabel: 'All customers', entryConditions: [], priority: 300, status: 'Live', traffic: '—', conversion: '—', aov: '—', updated: 'Default setup', summary: 'Checkout → Upsell → Thank you', goalId: 'aov', isDefault: true, everLive: true },
+    { id: 'returning-customer-cross-sell', name: 'Returning customer cross-sell', description: 'Default Checkout → Upsell → Downsell → Thank you. Seeded with no entry conditions; add conditions or raise priority before it can match.', audience: 'All customers', entry: 'All customers', entryLabel: 'All customers', entryConditions: [], priority: 200, status: 'Live', traffic: '—', conversion: '—', aov: '—', updated: 'Default setup', summary: 'Checkout → Upsell → Downsell → Thank you', goalId: 'upsell_recovery', isDefault: true, everLive: true },
+    { id: 'checkout-ab-test', name: 'Checkout A/B test', description: 'Split Checkout traffic 50/50 between Variant A and Variant B, then Thank you. Seeded with no entry conditions.', audience: 'All customers', entry: 'All customers', entryLabel: 'All customers', entryConditions: [], priority: 100, status: 'Live', traffic: '—', conversion: '—', aov: '—', updated: 'Default setup', summary: 'Checkout A 50% / Checkout B 50% → Thank you', goalId: 'checkout_conversion', isDefault: true, everLive: true }
   ];
   var FLOW_DEFAULT_IDS = { 'new-customer-offer': true, 'returning-customer-cross-sell': true, 'checkout-ab-test': true };
   var FLOW_LEGACY_DEFAULT_IDS = { 'first-order-boost': true, 'returning-customer-offer': true, 'smooth-checkout': true, 'seasonal-returning-offer': true };
@@ -569,18 +1021,29 @@
     (flows || []).forEach(function (flow) {
       if (!flow || !Array.isArray(flow.entryConditions)) return;
       var before = JSON.stringify(flow.entryConditions);
+      var retired = flow.entryConditions.filter(function (c) { return c && c.field === 'session_country'; });
+      if (retired.length) {
+        flow.archivedSessionCountryConditions = retired;
+        flow.entryConditions = flow.entryConditions.filter(function (c) { return !c || c.field !== 'session_country'; });
+        if (!flow.entryConditions.length) flow.entry = flow.audience = 'All customers';
+      }
       var next = flow.entryConditions.map(flowEntryNormalizedEntityCondition);
       if (JSON.stringify(next) !== before) { flow.entryConditions = next; changed = true; }
     });
     if (changed) bcFlowListSave(flows);
     return flows;
   }
-  // Purchase flows only have Draft and Live states. Retire the legacy third
-  // state without unexpectedly turning an inactive flow back on.
+  // Purchase flows use Draft / Live / Paused. Unknown legacy values fall back to Draft
+  // without unexpectedly turning an inactive flow live.
   function bcNormalizeFlowStatuses(flows) {
     var changed = false;
     (flows || []).forEach(function (flow) {
-      if (!flow || (flow.status === 'Draft' || flow.status === 'Live')) return;
+      if (!flow) return;
+      var status = String(flow.status || '');
+      if (status === 'draft') { flow.status = 'Draft'; changed = true; return; }
+      if (status === 'live') { flow.status = 'Live'; changed = true; return; }
+      if (status === 'paused') { flow.status = 'Paused'; changed = true; return; }
+      if (flow.status === 'Draft' || flow.status === 'Live' || flow.status === 'Paused') return;
       flow.status = 'Draft';
       changed = true;
     });
@@ -604,40 +1067,128 @@
     flows.forEach(function (flow) { if (flow.id === id) Object.keys(patch || {}).forEach(function (key) { flow[key] = patch[key]; }); });
     bcFlowListSave(flows);
   }
+  var flowWriteBusy = false;
+  function bcFunnelRevKey(flowId) { return 'bsio_bc_funnel_rev_' + flowId; }
+  function bcFunnelServerRevision(flowId) {
+    var raw = localStorage.getItem(bcFunnelRevKey(flowId));
+    var n = Number(raw);
+    return n > 0 ? n : 1;
+  }
+  function bcFunnelSetServerRevision(flowId, revision) {
+    try { localStorage.setItem(bcFunnelRevKey(flowId), String(revision)); } catch (e) {}
+  }
   function flowIsLive(flow) { return !!flow && flow.status === 'Live'; }
+  function flowIsPaused(flow) { return !!flow && flow.status === 'Paused'; }
   function flowPrimaryAction(flow) {
-    if (flowIsLive(flow)) return { id: 'draft', nextStatus: 'Draft', label: 'Set as draft', notice: 'Purchase flow set as draft', className: 'btn btn-default' };
-    return { id: 'publish', nextStatus: 'Live', label: 'Publish purchase flow', notice: 'Purchase flow published' };
+    if (flowIsLive(flow)) return { id: 'pause', nextStatus: 'Paused', label: 'Pause purchase flow', notice: 'Purchase flow paused', className: 'btn btn-primary', busyLabel: 'Pausing…', confirm: true };
+    if (flowIsPaused(flow)) return { id: 'resume', nextStatus: 'Live', label: 'Resume purchase flow', notice: 'Purchase flow resumed', className: 'btn btn-primary', busyLabel: 'Resuming…' };
+    return { id: 'publish', nextStatus: 'Live', label: 'Publish purchase flow', notice: 'Purchase flow published', className: 'btn btn-primary', busyLabel: 'Publishing…' };
   }
   function flowPrimaryButton(flow, className) {
     var action = flowPrimaryAction(flow);
     if (!action) return '';
-    return '<button type="button" class="' + (className || action.className || 'btn btn-primary') + '" data-flow-primary="' + esc(flow.id) + '">' + t(action.label) + '</button>';
+    var disabled = flowWriteBusy ? ' disabled aria-busy="true"' : '';
+    return '<button type="button" class="' + (className || action.className || 'btn btn-primary') + '" data-flow-primary="' + esc(flow.id) + '"' + disabled + '>' + t(flowWriteBusy ? (action.busyLabel || action.label) : action.label) + '</button>';
+  }
+  function runFlowWrite(button, busyLabel, work, done) {
+    if (flowWriteBusy) return;
+    flowWriteBusy = true;
+    var original = button ? button.textContent : '';
+    if (button) {
+      button.disabled = true;
+      button.setAttribute('aria-busy', 'true');
+      if (busyLabel) button.textContent = t(busyLabel);
+    }
+    window.setTimeout(function () {
+      var ok = false;
+      try { ok = work() !== false; } catch (e) { ok = false; }
+      flowWriteBusy = false;
+      if (button) {
+        button.disabled = false;
+        button.removeAttribute('aria-busy');
+        button.textContent = original;
+      }
+      if (done) done(ok);
+    }, 280);
+  }
+  function showJourneyConflict(flow, onReload) {
+    var options = {
+      title: t('Journey was updated elsewhere'),
+      content: t('Someone else saved this purchase journey. Your local changes are kept. Discard them and reload the latest journey before editing again.'),
+      okText: t('Discard and reload'),
+      cancelText: t('Keep editing'),
+      onOk: function () {
+        var state = bcFunnel();
+        if (fnDiscardChanges(state)) toast(t('Changes discarded'));
+        state._knownRevision = bcFunnelServerRevision(flow.id);
+        state.configRevision = state._knownRevision;
+        bcFunnelSave(state);
+        if (onReload) onReload();
+      }
+    };
+    if (window.UI && window.UI.confirm) window.UI.confirm(options);
+    else if (window.confirm(options.content)) options.onOk();
   }
   function applyFlowStatus(flow) {
     var action = flowPrimaryAction(flow);
-    if (!action) return;
+    if (!action) return false;
     activeFlowId = flow.id;
-    // Publishing and setting a flow back to Draft are standalone lifecycle
-    // actions. Updating the journey never changes this status.
-    if (action.id === 'publish') fnPublish(bcFunnel());
+    // Publishing snapshots the current journey. Pause / Resume only change matching.
+    if (action.id === 'publish') {
+      if (fnHasChanges(bcFunnel())) {
+        toast(t('Update the journey before publishing.'));
+        return false;
+      }
+      fnPublish(bcFunnel());
+      bcFlowUpdate(flow.id, {
+        status: action.nextStatus,
+        updated: t('Just now'),
+        everLive: true,
+        traffic: flow.everLive ? flow.traffic : '0.00%',
+        conversion: flow.everLive ? flow.conversion : '0.00%',
+        aov: flow.everLive ? flow.aov : '$0.00'
+      });
+      toast(t(action.notice));
+      return true;
+    }
     bcFlowUpdate(flow.id, { status: action.nextStatus, updated: t('Just now') });
     toast(t(action.notice));
+    return true;
   }
   function updateFlowChanges(flow) {
     activeFlowId = flow.id;
-    fnPublish(bcFunnel());
-    // Update saves the journey configuration only. Flow lifecycle remains a
-    // separate explicit Publish action for Draft flows.
+    var state = bcFunnel();
+    var serverRev = bcFunnelServerRevision(flow.id);
+    var known = state._knownRevision != null ? Number(state._knownRevision) : Number(state.configRevision || serverRev || 1);
+    if (serverRev !== known) {
+      showJourneyConflict(flow, function () { renderFunnel(flow.id); });
+      return false;
+    }
+    var nextRev = known + 1;
+    state.configRevision = nextRev;
+    state._knownRevision = nextRev;
+    // Online: saving journey on a Live flow auto-republishes a new snapshot for
+    // new shoppers. Shoppers already in a session keep their previous snapshot.
+    fnPublish(state);
+    bcFunnelSetServerRevision(flow.id, nextRev);
     bcFlowUpdate(flow.id, { updated: t('Just now') });
-    toast(t('Purchase flow updated'));
+    toast(flowIsLive(flow)
+      ? t('Purchase flow updated. New shoppers use the new snapshot; shoppers already in checkout keep the previous one.')
+      : t('Purchase flow updated'));
+    return true;
   }
   function deleteFlow(flow, onDeleted) {
     if (!flow) return;
+    // Online: Live flows cannot be deleted directly — pause first.
+    if (flowIsLive(flow)) {
+      toast(t('Pause this purchase flow before deleting it.'));
+      return;
+    }
     var remove = function () {
       var flows = bcFlowList().filter(function (candidate) { return candidate.id !== flow.id; });
       bcFlowListSave(flows);
       try { localStorage.removeItem(bcFunnelKeyFor(flow.id)); } catch (e) {}
+      try { localStorage.removeItem(bcFunnelRevKey(flow.id)); } catch (e) {}
       if (activeFlowId === flow.id) activeFlowId = (flows[0] || {}).id || 'new-customer-offer';
       toast(t('Purchase flow deleted'));
       if (onDeleted) onDeleted();
@@ -645,7 +1196,7 @@
     var options = {
       title: t('Delete purchase flow?'),
       content: t('This permanently deletes the flow and its page configuration. New customers will continue to the next matching live flow or Shopify Checkout. This cannot be undone.'),
-      okText: t('Delete'),
+      okText: t('Delete purchase flow'),
       cancelText: t('Cancel'),
       danger: true,
       onOk: remove
@@ -656,9 +1207,31 @@
   function bindFlowStatusActions(flow, onChange, onDelete) {
     root.querySelectorAll('[data-flow-primary]').forEach(function (button) { button.onclick = function () {
       var current = bcFlowById(button.getAttribute('data-flow-primary')) || flow;
-      if (!flowPrimaryAction(current)) return;
-      applyFlowStatus(current);
-      if (onChange) onChange();
+      var action = flowPrimaryAction(current);
+      if (!action) return;
+      if (action.id === 'publish' && fnHasChanges(bcFunnel())) {
+        toast(t('Update the journey before publishing.'));
+        return;
+      }
+      var commit = function () {
+        runFlowWrite(button, action.busyLabel, function () { return applyFlowStatus(current); }, function (ok) {
+          if (ok && onChange) onChange();
+          else if (!ok) renderFunnel(current.id);
+        });
+      };
+      if (action.confirm) {
+        var options = {
+          title: t('Pause purchase flow?'),
+          content: t(current.name) + ' ' + t('will stop matching new shoppers. They will continue to the next live purchase flow or Shopify Checkout.'),
+          okText: t('Pause purchase flow'),
+          cancelText: t('Cancel'),
+          onOk: commit
+        };
+        if (window.UI && window.UI.confirm) window.UI.confirm(options);
+        else if (window.confirm(options.title)) commit();
+        return;
+      }
+      commit();
     }; });
     root.querySelectorAll('[data-flow-delete]').forEach(function (button) { button.onclick = function () {
       var current = bcFlowById(button.getAttribute('data-flow-delete')) || flow;
@@ -704,10 +1277,12 @@
       if (!stageNodes.length) return '';
       return stageNodes.map(function (node) {
         var label = t(bcPageName(type, node.tpl));
-        if (type !== 'checkout' || !source) return label;
-        var edge = edges.filter(function (item) { return item.from === source.id && item.to === node.id; })[0];
+        if (type !== 'checkout') return label;
+        var edge = source && edges.filter(function (item) { return item.from === source.id && item.to === node.id; })[0];
         var random = edge && fnRuleConds(edge).filter(function (condition) { return condition.field === 'random'; })[0];
-        return label + (random && random.value != null ? ' ' + random.value + '%' : '');
+        if (random && random.value != null) return label + ' ' + random.value + '%';
+        if (stageNodes.length === 1) return label + ' 100% / ' + label;
+        return label;
       }).join(' / ');
     }).filter(Boolean);
     if (namedStages.length) return namedStages.join(arrow);
@@ -732,30 +1307,123 @@
   // in one field so merchants do not have to decide which condition to add first.
   var FLOW_ENTRY_CART_ITEM_OPERATORS = [{ value: 'contains_any_items', label: 'Contains any selected items' }, { value: 'contains_all_items', label: 'Contains all selected items' }, { value: 'excludes_items', label: 'Does not contain selected items' }];
   var FLOW_ENTRY_NUMBER_OPERATORS = [{ value: 'at_least', label: 'is at least' }, { value: 'at_most', label: 'is at most' }, { value: 'equals', label: 'equals' }, { value: 'not_equals', label: 'does not equal' }, { value: 'between', label: 'is between' }];
+  // Aligned to online condition_schema. Customer-history fields only match signed-in
+  // Shopify customers; guests never satisfy them (including "is not" forms).
+  var FLOW_ENTRY_CUSTOMER_ONLY = { purchase_relation: true, customer_type: true, customer_tag: true, email_marketing_consent: true, marketing_consent: true, past_orders: true, customer_total_spend: true, lifetime_value: true, days_since_last_order: true, last_order: true };
   var FLOW_ENTRY_FIELDS = {
-    account_status: { group: 'Customer identity', label: 'Account status', kind: 'select', operators: FLOW_ENTRY_SELECT_OPERATORS, options: [{ value: 'signed_in', label: 'Signed in' }, { value: 'guest', label: 'Guest' }] },
-    customer_type: { group: 'Customer identity', label: 'First order or returning', kind: 'select', operators: FLOW_ENTRY_SELECT_OPERATORS, options: [{ value: 'new', label: 'New customer' }, { value: 'returning', label: 'Returning customer' }] },
-    customer_tag: { group: 'Customer identity', label: 'Customer tags', kind: 'tags', operators: FLOW_ENTRY_TAG_OPERATORS },
-    marketing_consent: { group: 'Customer identity', label: 'Email marketing consent', kind: 'select', operators: FLOW_ENTRY_SELECT_OPERATORS, options: [{ value: 'subscribed', label: 'Subscribed' }, { value: 'not_subscribed', label: 'Not subscribed' }] },
-    past_orders: { group: 'Customer identity', label: 'Past orders', kind: 'number', unit: 'orders', operators: FLOW_ENTRY_NUMBER_OPERATORS },
-    lifetime_value: { group: 'Customer identity', label: 'Customer lifetime spend', kind: 'number', unit: '$', operators: FLOW_ENTRY_NUMBER_OPERATORS },
-    last_order: { group: 'Customer identity', label: 'Last order date', kind: 'number', unit: 'days', operators: [{ value: 'within_last', label: 'is in the last' }, { value: 'more_than', label: 'is more than' }] },
-    storefront_market: { group: 'Storefront context', label: 'Storefront country', kind: 'select', operators: FLOW_ENTRY_SELECT_OPERATORS, options: [{ value: 'US', label: 'United States' }, { value: 'CA', label: 'Canada' }, { value: 'GB', label: 'United Kingdom' }] },
-    storefront_language: { group: 'Storefront context', label: 'Storefront language', kind: 'select', operators: FLOW_ENTRY_SELECT_OPERATORS, options: [{ value: 'en', label: 'English' }, { value: 'zh-CN', label: 'Chinese' }] },
+    product_type: { group: 'Product', label: 'Product type', kind: 'select', placeholder: 'Select product type', operators: FLOW_ENTRY_SELECT_OPERATORS, options: flowProductTypes() },
+    account_status: { group: 'Customer', label: 'Account status', kind: 'select', operators: FLOW_ENTRY_SELECT_OPERATORS, options: [{ value: 'signed_in', label: 'Signed in' }, { value: 'guest', label: 'Guest' }] },
+    purchase_relation: { group: 'Customer', label: 'First order or returning', kind: 'select', operators: FLOW_ENTRY_SELECT_OPERATORS, options: [{ value: 'first_order', label: 'First order' }, { value: 'repeat_order', label: 'Repeat order' }] },
+    customer_type: { group: 'Customer', label: 'First order or returning', kind: 'select', operators: FLOW_ENTRY_SELECT_OPERATORS, options: [{ value: 'new', label: 'First order' }, { value: 'returning', label: 'Repeat order' }] },
+    customer_tag: { group: 'Customer', label: 'Customer tags', kind: 'tags', operators: FLOW_ENTRY_TAG_OPERATORS },
+    email_marketing_consent: { group: 'Customer', label: 'Email marketing consent', kind: 'select', operators: FLOW_ENTRY_SELECT_OPERATORS, options: [{ value: 'subscribed', label: 'Subscribed' }, { value: 'not_subscribed', label: 'Not subscribed' }] },
+    marketing_consent: { group: 'Customer', label: 'Email marketing consent', kind: 'select', operators: FLOW_ENTRY_SELECT_OPERATORS, options: [{ value: 'subscribed', label: 'Subscribed' }, { value: 'not_subscribed', label: 'Not subscribed' }] },
+    past_orders: { group: 'Customer', label: 'Past orders', kind: 'number', unit: 'orders', operators: FLOW_ENTRY_NUMBER_OPERATORS },
+    customer_total_spend: { group: 'Customer', label: 'Customer lifetime spend', kind: 'number', unit: '$', operators: FLOW_ENTRY_NUMBER_OPERATORS },
+    lifetime_value: { group: 'Customer', label: 'Customer lifetime spend', kind: 'number', unit: '$', operators: FLOW_ENTRY_NUMBER_OPERATORS },
+    days_since_last_order: { group: 'Customer', label: 'Last order date', kind: 'number', unit: 'days', operators: [{ value: 'within_last', label: 'is in the last' }, { value: 'more_than', label: 'is more than' }] },
+    last_order: { group: 'Customer', label: 'Last order date', kind: 'number', unit: 'days', operators: [{ value: 'within_last', label: 'is in the last' }, { value: 'more_than', label: 'is more than' }] },
+    storefront_market: { group: 'Storefront context', label: 'Shopify market', kind: 'select', operators: FLOW_ENTRY_SELECT_OPERATORS.concat([{ value: 'in_any', label: 'is any of' }, { value: 'not_in_any', label: 'is none of' }]), options: [{ value: 'US', label: 'United States' }, { value: 'CA', label: 'Canada' }, { value: 'GB', label: 'United Kingdom' }] },
+    storefront_country: { group: 'Storefront context', label: 'Storefront country', kind: 'select', operators: FLOW_ENTRY_SELECT_OPERATORS, options: [{ value: 'US', label: 'United States' }, { value: 'CA', label: 'Canada' }, { value: 'GB', label: 'United Kingdom' }] },
+    storefront_locale: { group: 'Storefront context', label: 'Storefront language', kind: 'select', operators: FLOW_ENTRY_SELECT_OPERATORS, options: [{ value: 'en-US', label: 'English (US)' }, { value: 'zh-CN', label: 'Chinese (CN)' }] },
+    storefront_language: { group: 'Storefront context', label: 'Storefront language', kind: 'select', operators: FLOW_ENTRY_SELECT_OPERATORS, options: [{ value: 'en-US', label: 'English (US)' }, { value: 'zh-CN', label: 'Chinese (CN)' }] },
     cart_subtotal: { group: 'Cart', label: 'Cart subtotal', kind: 'number', unit: '$', operators: FLOW_ENTRY_NUMBER_OPERATORS },
     cart_total: { group: 'Cart', label: 'Cart total', kind: 'number', unit: '$', operators: FLOW_ENTRY_NUMBER_OPERATORS },
-    cart_currency: { group: 'Cart', label: 'Cart currency', kind: 'select', operators: FLOW_ENTRY_SELECT_OPERATORS, options: [{ value: 'USD', label: 'USD' }, { value: 'CAD', label: 'CAD' }, { value: 'GBP', label: 'GBP' }] },
+    cart_currency: { group: 'Cart', label: 'Cart currency', kind: 'select', operators: FLOW_ENTRY_SELECT_OPERATORS, options: [{ value: 'USD', label: 'USD' }] },
+    cart_item_count: { group: 'Cart', label: 'Cart item count', kind: 'number', unit: 'items', operators: FLOW_ENTRY_NUMBER_OPERATORS },
     cart_items: { group: 'Cart', label: 'Cart item count', kind: 'number', unit: 'items', operators: FLOW_ENTRY_NUMBER_OPERATORS },
+    cart_contains_products: { group: 'Cart', label: 'Cart contains products', kind: 'entity', entity: 'product_or_sku', operators: FLOW_ENTRY_CART_ITEM_OPERATORS },
     cart_item: { group: 'Cart', label: 'Cart contains products', kind: 'entity', entity: 'product_or_sku', operators: FLOW_ENTRY_CART_ITEM_OPERATORS }
   };
-  /* Present entry fields as clear merchant-facing groups rather than one long,
-     visually flat select list. Used by both creation and later entry editing. */
   var FLOW_ENTRY_FIELD_GROUPS = [
-    { label: 'Customer', keys: ['account_status', 'customer_type', 'customer_tag', 'marketing_consent', 'past_orders', 'lifetime_value', 'last_order'] },
-    { label: 'Storefront context', keys: ['storefront_market', 'storefront_language'] },
-    { label: 'Cart', keys: ['cart_subtotal', 'cart_total', 'cart_currency', 'cart_items', 'cart_item'] }
+    { label: 'Customer', keys: ['account_status', 'purchase_relation', 'customer_tag', 'email_marketing_consent', 'past_orders', 'customer_total_spend', 'days_since_last_order'] },
+    { label: 'Storefront context', keys: ['storefront_market', 'storefront_country', 'storefront_locale'] },
+    { label: 'Cart', keys: ['cart_subtotal', 'cart_total', 'cart_currency', 'cart_item_count', 'cart_contains_products'] },
+    { label: 'Product', keys: ['product_type'] }
   ];
+  function flowProductTypes() {
+    return Array.from(new Set(FLOW_CART_CATALOG.map(function (p) { return (p.productType || '').trim(); }).filter(Boolean))).sort(function (a, b) {
+      return a.localeCompare(b, 'en');
+    }).map(function (value) { return { value: value, label: value }; });
+  }
+  function flowChoiceMarkup(index, condition, field) {
+    var opt = field.options.find(function (o) { return o.value === condition.value; });
+    var id = 'flow-entry-choices-' + index;
+    var placeholder = !field.options.length ? 'No product types found.' : field.placeholder;
+    return '<input class="input" style="width:100%" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" data-flow-choice="' + index + '" aria-controls="' + id + '" placeholder="' + esc(t(placeholder)) + '" aria-label="' + esc(t(field.label)) + '" title="' + esc(t(field.hint || field.label)) + '" value="' + esc(opt ? opt.label : '') + '"><div popover="manual" role="listbox" id="' + id + '" style="position:fixed;inset:auto;margin:0;box-sizing:border-box;overflow:auto;padding:4px;background:white;border:1px solid var(--ctl);border-radius:6px;box-shadow:var(--float-shadow)"></div>';
+  }
+  function bindFlowChoices(modal, rows) {
+    modal.querySelectorAll('[data-flow-choice]').forEach(function (input) {
+      var row = rows[Number(input.dataset.flowChoice)], options = FLOW_ENTRY_FIELDS[row.field].options;
+      var menu = input.nextElementSibling, active = -1;
+      function close() {
+        menu.hidePopover(); input.setAttribute('aria-expanded', 'false'); input.removeAttribute('aria-activedescendant');
+        window.removeEventListener('resize', close); document.removeEventListener('scroll', onScroll, true);
+      }
+      function onScroll(e) { if (!menu.contains(e.target)) close(); }
+      function pick(el) { input.value = el.textContent; row.value = el.dataset.value; close(); }
+      function show(query) {
+        var rect = input.getBoundingClientRect(), below = window.innerHeight - rect.bottom - 8;
+        var above = below < 160 && rect.top > below;
+        Object.assign(menu.style, {left:rect.left+'px', width:rect.width+'px', top:above?'auto':(rect.bottom+3)+'px', bottom:above?(innerHeight-rect.top+3)+'px':'auto', maxHeight:Math.min(230, Math.max(40, above?rect.top-8:below))+'px'});
+        active = -1; input.removeAttribute('aria-activedescendant');
+        var term = query.trim().toLowerCase();
+        menu.innerHTML = options.filter(function(o){
+          var label = o.label.toLowerCase();
+          return label.includes(term);
+        }).map(function(o,i){
+          return '<div role="option" id="'+menu.id+'-'+i+'" data-value="'+esc(o.value)+'" style="padding:6px 8px;cursor:pointer;font-size:13px">'+esc(o.label)+'</div>';
+        }).join('') || '<small>'+esc(t('No matching options.'))+'</small>';
+        menu.showPopover(); input.setAttribute('aria-expanded','true');
+        window.addEventListener('resize', close); document.addEventListener('scroll', onScroll, true);
+      }
+      input.onfocus = function(){ input.select(); show(''); };
+      input.onclick = function(){ if (!menu.matches(':popover-open')) show(''); };
+      input.onblur = close;
+      menu.onmousedown = function(e){ e.preventDefault(); };
+      menu.onclick = function(e){ var el=e.target.closest('[role=option]'); if(el) pick(el); };
+      input.onkeydown = function(e){
+        if (e.key === 'Escape') { if(menu.matches(':popover-open')) { e.preventDefault(); e.stopPropagation(); close(); } return; }
+        if (e.key === 'Enter' && menu.matches(':popover-open') && menu.children[active]) { e.preventDefault(); pick(menu.children[active]); return; }
+        if (!['ArrowDown','ArrowUp'].includes(e.key)) return;
+        e.preventDefault(); if (!menu.matches(':popover-open')) show('');
+        var items = menu.querySelectorAll('[role=option]'); if(!items.length) return;
+        if(items[active]) items[active].style.background='';
+        active=Math.max(0,Math.min(items.length-1,active+(e.key==='ArrowDown'?1:-1)));
+        items[active].style.background='#edf5ff'; input.setAttribute('aria-activedescendant',items[active].id); items[active].scrollIntoView({block:'nearest'});
+      };
+      input.oninput = function () {
+        var match = options.find(function (o) { return o.label.toLowerCase() === input.value.trim().toLowerCase(); });
+        row.value = match ? match.value : '';
+        show(input.value);
+      };
+    });
+  }
+  function checkedFlowChoices(modal, rows) {
+    modal.querySelectorAll('[data-flow-choice-error]').forEach(function (el) { el.remove(); });
+    var result = [];
+    for (var i = 0; i < rows.length; i++) {
+      var row = rows[i], field = FLOW_ENTRY_FIELDS[row.field];
+      if (field && field.placeholder) {
+        var others = result.filter(function (r) { return r.field === row.field; });
+        var invalid = !field.options.some(function (o) { return o.value === row.value; });
+        var conflict = others.some(function (r) {
+          return r.value === row.value && r.op !== row.op;
+        });
+        if (invalid || conflict) {
+          var input = modal.querySelector('[data-flow-choice="' + i + '"]'), msg = document.createElement('small');
+          msg.dataset.flowChoiceError = ''; msg.setAttribute('role', 'alert'); msg.style.color = 'var(--err)';
+          msg.textContent = t(conflict ? 'This condition conflicts with another condition.' : 'Select a value from the list.');
+          input.after(msg); input.focus(); return null;
+        }
+        if (others.some(function (r) { return r.op === row.op && r.value === row.value; })) continue;
+      }
+      result.push(row);
+    }
+    return result;
+  }
   function flowEntryEmptyValue(field) {
+    if (field.placeholder) return '';
     if (field.kind === 'tags' || field.kind === 'entity') return [];
     if (field.kind === 'select') return field.options[0].value;
     return '';
@@ -1388,6 +2056,7 @@
   }
   function flowEntryConditionPreview(condition) {
     var field = FLOW_ENTRY_FIELDS[condition.field] || {}, value = condition.value;
+    if (field.placeholder) return flowEntryConditionText(condition);
     var compactValues = function (values) {
       var list = (values || []).filter(Boolean);
       return list.slice(0, 2).join(', ') + (list.length > 2 ? ' +' + (list.length - 2) : '');
@@ -1422,17 +2091,10 @@
       var items = conditions.map(flowEntryConditionPreview).filter(Boolean);
       return items.slice(0, 2).join(' · ') + (items.length > 2 ? ' · +' + (items.length - 2) + ' ' + t('more') : '');
     }
-    var defaultEntries = ['All eligible shoppers', 'All remaining shoppers', 'All other shoppers', 'All shoppers', 'All eligible customers', 'All remaining customers', 'All other customers', 'All customers', ''];
-    if (defaultEntries.indexOf(flow.entry || '') !== -1) {
-      var hasHigherPriorityFlow = bcFlowList().some(function (candidate) {
-        return candidate.id !== flow.id && flowIsLive(candidate) && Number(candidate.priority) > Number(flow.priority);
-      });
-      return hasHigherPriorityFlow ? t('Customers not matched by higher-priority purchase flows') : t('All customers');
-    }
-    return t(flow.entry || flow.entryLabel || 'All customers');
+    return t('All customers');
   }
   function flowPill(status) {
-    var cls = status === 'Live' ? 'green' : 'gray';
+    var cls = status === 'Live' ? 'green' : status === 'Paused' ? 'orange' : 'gray';
     return '<span class="pill pill-' + cls + '"><span class="dot"></span>' + t(status) + '</span>';
   }
   function flowListPager(page, pages) {
@@ -1446,14 +2108,14 @@
     return '<div class="pg">' +
       item('‹', page - 1, { disabled: page <= 1 }) + numbers + item('›', page + 1, { disabled: page >= pages }) +
       '<select class="pg-size" data-flow-list-size>' +
-        [20, 50, 100].map(function (size) { return '<option value="' + size + '"' + (size === flowListState.size ? ' selected' : '') + '>' + size + ' ' + t('per page') + '</option>'; }).join('') +
+        [20, 50, 100].map(function (size) { return '<option value="' + size + '"' + (size === flowListState.size ? ' selected' : '') + '>' + size + ' / page</option>'; }).join('') +
       '</select></div>';
   }
   function renderFlowList(filter) {
     // Each flow opens directly in the same visual canvas editor.
     flowDetailView = 'canvas';
     var activeFilter = filter || flowListState.filter || 'all';
-    if (activeFilter !== 'all' && activeFilter !== 'live' && activeFilter !== 'draft') activeFilter = 'all';
+    if (activeFilter !== 'all' && activeFilter !== 'live' && activeFilter !== 'draft' && activeFilter !== 'paused') activeFilter = 'all';
     if (activeFilter !== flowListState.filter) flowListState.page = 1;
     flowListState.filter = activeFilter;
     var flows = bcFlowList().slice().sort(function (a, b) { return b.priority - a.priority; });
@@ -1463,9 +2125,9 @@
     if (flowListState.page > pages) flowListState.page = pages;
     var pageStart = (flowListState.page - 1) * flowListState.size;
     var pageFlows = shown.slice(pageStart, pageStart + flowListState.size);
-    var counts = { all: flows.length, live: 0, draft: 0 };
+    var counts = { all: flows.length, live: 0, draft: 0, paused: 0 };
     flows.forEach(function (flow) { counts[flow.status.toLowerCase()] = (counts[flow.status.toLowerCase()] || 0) + 1; });
-    var tabs = [['all', 'All'], ['live', 'Live'], ['draft', 'Draft']].map(function (item) {
+    var tabs = [['all', 'All'], ['live', 'Live'], ['draft', 'Draft'], ['paused', 'Paused']].map(function (item) {
       return '<button class="fl-tab' + (activeFilter === item[0] ? ' active' : '') + '" data-flow-filter="' + item[0] + '">' + t(item[1]) + '<span>' + (counts[item[0]] || 0) + '</span></button>';
     }).join('');
     var priorityCards = flows.filter(flowIsLive).map(function (flow) {
@@ -1482,7 +2144,7 @@
     root.innerHTML = wrap(GSTYLE + FSTYLE + '<style>' +
       '.fl-table tbody tr.fl-row{cursor:pointer}.fl-table tbody tr.fl-row:hover td{background:#fbfdff}.fl-table tbody tr.fl-row:focus-visible{outline:2px solid var(--brand);outline-offset:-2px}.fl-view-cell,.fl-action-head{width:52px;text-align:center!important;white-space:nowrap}.fl-view{display:inline-grid;width:30px;height:30px;place-items:center;border:0;border-radius:6px;background:transparent;color:var(--ink-muted);cursor:pointer}.fl-view:hover,.fl-view:focus-visible{background:var(--panel);color:var(--brand);outline:none}.fl-view svg{display:block}' +
       '.fl-page{width:100%;max-width:none;margin:0;padding-bottom:40px}.fl-head{display:flex;align-items:flex-end;justify-content:space-between;gap:18px;margin-bottom:20px}.fl-head h1{margin:0;font-size:20px;font-weight:600;color:var(--ink)}.fl-head p{margin:6px 0 0;font-size:13px;color:var(--ink-muted);line-height:1.55}.fl-priority{border:1px solid var(--hair);border-radius:12px;background:#fff;padding:18px;margin-bottom:16px}.fl-priority-head{display:flex;align-items:center;justify-content:space-between;gap:16px}.fl-priority h2{font-size:14px;font-weight:600;color:var(--ink);margin:0 0 4px}.fl-priority p{font-size:12.5px;color:var(--ink-muted);margin:0 0 14px;line-height:1.5}.fl-priority-head .btn{flex:none}.fl-priority-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.fl-priority-card{display:flex;align-items:center;gap:10px;border:1px solid var(--hair);border-radius:9px;padding:12px;text-decoration:none;color:var(--ink);min-width:0}.fl-priority-card:hover{border-color:#abc9f7;background:#fbfdff}.fl-priority-no{width:34px;height:30px;display:inline-flex;align-items:center;justify-content:center;border-radius:7px;background:#e9f1ff;color:var(--brand);font-size:12px;font-weight:700;flex:none}.fl-priority-copy{display:flex;flex-direction:column;min-width:0;flex:1}.fl-priority-copy strong{font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.fl-priority-copy small{font-size:12px;color:var(--ink-muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.fl-priority-card .pill{margin:0}.fl-caret{font-size:22px;color:var(--ink-muted);line-height:1}.fl-fallback{display:flex;align-items:center;gap:10px;border:1px dashed var(--ctl);border-radius:9px;background:var(--panel);padding:11px 12px;margin-top:10px;font-size:12.5px;color:var(--ink-muted)}.fl-fallback b{color:var(--ink);display:block;font-size:14px;font-weight:600}.fl-fallback-ico{width:28px;height:28px;border-radius:7px;background:#e8ebef;display:inline-flex;align-items:center;justify-content:center;color:#5d6978;font-weight:700}.fl-list{border:1px solid var(--hair);border-radius:12px;background:#fff;overflow:hidden}.fl-list-top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 16px;border-bottom:1px solid var(--hair)}.fl-tabs{display:flex;gap:2px;min-width:0}.fl-tab{height:48px;border:0;border-bottom:2px solid transparent;background:none;color:var(--ink-muted);font-size:14px;padding:0 10px;cursor:pointer}.fl-tab span{display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;border-radius:9px;background:var(--panel);font-size:11px;margin-left:4px}.fl-tab.active{color:var(--ink);font-weight:600;border-bottom-color:var(--brand)}.fl-tab.active span{color:var(--brand);background:var(--brand-50)}.fl-count{font-size:12.5px;color:var(--ink-muted);white-space:nowrap}.fl-table{width:100%;border-collapse:collapse;min-width:820px}.fl-table-wrap{overflow:auto}.fl-table th{text-align:left;background:var(--panel);padding:10px 16px;border-bottom:1px solid var(--hair);font-size:13px;font-weight:600;color:var(--ink)}.fl-table td{padding:14px 16px;border-bottom:1px solid var(--hair);vertical-align:middle;font-size:13.5px}.fl-table tr:last-child td{border-bottom:0}.fl-name{color:var(--brand);font-weight:600;text-decoration:none}.fl-sub{font-size:12.5px;color:var(--ink-body);margin-top:3px}.fl-meta,.fl-table td small{display:block;font-size:12px;color:var(--ink-muted);margin-top:4px}.fl-table td b{font-size:13.5px;color:var(--ink)}.fl-table td .pill{margin:0}.fl-row-actions{display:flex;align-items:center;gap:10px;white-space:nowrap}.fl-row-action{height:30px;padding:0 10px;font-size:12px}.fl-open{color:var(--brand);font-weight:600;text-decoration:none;white-space:nowrap}.fl-pagination{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;border-top:1px solid var(--hair)}.fl-pagination-summary{font-size:13px;color:var(--ink-muted);white-space:nowrap}@media(max-width:860px){.fl-head{display:block}.fl-head .btn{margin-top:12px}.fl-priority-grid{grid-template-columns:1fr}.fl-priority-head{display:block}.fl-priority-head .btn{margin-top:8px}.fl-list-top{align-items:flex-start;flex-direction:column;padding:8px 12px}.fl-tab{height:36px;padding:0 8px}.fl-count{padding-bottom:8px}.fl-pagination{align-items:flex-start;flex-direction:column}.fl-pagination .pg{flex-wrap:wrap}}' +
-      '</style><div class="fl-page"><div class="fl-head"><div><h1>' + t('Purchase flows') + '</h1><p>' + t('Create purchase flows, then open one to arrange Checkout pages, Upsells, Downsells, and Thank you pages.') + '</p></div><button class="btn btn-primary" data-create-flow>+ ' + t('Create purchase flow') + '</button></div>' +
+      '</style><div class="fl-page"><div class="fl-head"><div><h1>' + t('Purchase flows') + '</h1><p>' + t('Create purchase flows, then arrange Checkout pages, Upsells, Downsells, and Thank you pages.') + '</p></div><button class="btn btn-primary" data-create-flow>' + t('Create purchase flow') + '</button></div>' +
       '<section class="fl-priority"><div class="fl-priority-head"><div><h2>' + t('Which purchase flow does a cart enter?') + '</h2><p>' + t('Only live purchase flows participate in matching. When several live purchase flows match, the flow with the higher priority value is used. Carts that do not match continue to Shopify Checkout.') + '</p></div><button type="button" class="btn btn-default" data-flow-priorities>' + t('Manage priorities') + '</button></div><div class="fl-priority-grid">' + priorityCards + '</div><div class="fl-fallback"><span class="fl-fallback-ico">S</span><div><small>' + t('Default fallback') + '</small><b>Shopify Checkout</b><span>' + t('Used when no purchase flow matches.') + '</span></div></div></section>' +
       '<section class="fl-list"><div class="fl-list-top"><div class="fl-tabs">' + tabs + '</div></div><div class="fl-table-wrap"><table class="fl-table"><thead><tr><th>' + t('Purchase flow') + '</th><th>' + t('Status') + '</th><th>' + t('Traffic') + '</th><th>' + t('Conversion') + '</th><th>' + t('AOV') + '</th><th class="fl-action-head">' + t('Action') + '</th></tr></thead><tbody>' + (tableRows || '<tr><td colspan="6"><div class="placeholder" style="min-height:180px">' + t('No purchase flows in this view.') + '</div></td></tr>') + '</tbody></table></div><div class="fl-pagination"><span class="fl-pagination-summary">' + t('Total') + ' ' + totalRecords + ' ' + t('purchase flows') + '</span>' + flowListPager(flowListState.page, pages) + '</div></section></div>');
     var fallbackShopifyIcon = root.querySelector('.fl-fallback-ico');
@@ -1597,7 +2259,7 @@
         var priority = Math.round(Number(modal.querySelector('#flow-new-priority').value));
         var flows = bcFlowList(), id = 'flow-' + Date.now();
         if (!priority || priority < 1 || flows.some(function (flow) { return Number(flow.priority) === priority; })) { toast(t('Choose an unused priority greater than 0.')); return; }
-        flows.push({ id: id, name: selected.name, description: selected.flowDescription, audience: 'All remaining customers', entry: 'All remaining customers', priority: priority, status: 'Draft', traffic: '0%', conversion: '—', aov: '—', updated: 'Just now', summary: selected.summary });
+        flows.push({ id: id, name: selected.name, description: selected.flowDescription, audience: 'All customers', entry: 'All customers', priority: priority, status: 'Draft', traffic: '—', conversion: '—', aov: '—', updated: 'Just now', summary: selected.summary, everLive: false });
         bcFlowListSave(flows); bcFunnelSaveFor(id, fnStarter(selected.id)); activeFlowId = id; close(); location.hash = '#/flows/' + id;
       };
     };
@@ -1640,6 +2302,7 @@
     };
     var valueControl = function (index, condition) {
       var field = FLOW_ENTRY_FIELDS[condition.field] || FLOW_ENTRY_FIELDS.customer_type;
+      if (field.placeholder) return flowChoiceMarkup(index, condition, field);
       if (field.kind === 'select') return '<select class="input fcw-condition-value" data-fcw-condition-value="' + index + '">' + field.options.map(function (option) { return '<option value="' + esc(option.value) + '"' + (option.value === condition.value ? ' selected' : '') + '>' + t(option.label) + '</option>'; }).join('') + '</select>';
       if (field.kind === 'tags') {
         var tags = Array.isArray(condition.value) ? condition.value : [];
@@ -1673,7 +2336,7 @@
           return '<button type="button" class="fcw-goal' + (selected ? ' is-selected' : '') + '" data-fcw-goal="' + goal.id + '" aria-pressed="' + selected + '"><span class="fcw-radio"></span><span><strong>' + t(goal.label) + (goal.recommended ? '<em>' + t('Recommended') + '</em>' : '') + '</strong><small>' + t(goal.desc) + '</small><span class="fcw-path">' + t(goal.path) + '</span></span></button>';
         }).join('') + '</div><div class="fcw-safe"><b>' + t('Nothing goes live when you create it') + '</b><span>' + t('BestCheckout creates a draft. Shopify Checkout remains the safety fallback until you publish.') + '</span></div>';
       } else {
-        var conditions = entryConditions.length ? entryConditions.map(function (condition, index) { return conditionRow(index, condition); }).join('') : '<div class="fcw-condition-empty">' + t('No conditions added. All eligible customers can enter this purchase flow.') + '</div>';
+        var conditions = entryConditions.length ? entryConditions.map(function (condition, index) { return conditionRow(index, condition); }).join('') : '<div class="fcw-condition-empty">' + t('No conditions added. All customers can enter this purchase flow.') + '</div>';
         if (flowPriority == null) flowPriority = nextPriority();
         body = '<div class="fcw-basics"><label class="fcw-field">' + t('Purchase flow name') + '<input class="input" id="fcw-name" value="' + esc(flowName) + '" maxlength="80" autofocus aria-describedby="fcw-name-error"><span class="fcw-name-error" id="fcw-name-error" data-fcw-name-error role="alert"></span></label><div class="fcw-field fcw-priority-field"><span class="fcw-priority-label"><label for="fcw-priority">' + t('Priority') + '</label><button type="button" class="fcw-priority-help" aria-label="' + t('Explain priority') + '" data-tooltip="' + t('When multiple live purchase flows match the same cart, the one with the higher number is used first.') + '">?</button></span><input class="input" id="fcw-priority" type="number" min="1" step="10" value="' + esc(flowPriority) + '"></div></div><div class="fcw-journey"><small>' + t('Starting journey') + '</small><strong>' + t(selectedGoal.label) + '</strong><span class="fcw-path">' + t(selectedGoal.path) + '</span></div><section class="fcw-conditions"><header><div><strong>' + t('Who enters this purchase flow? (AND)') + '</strong><p>' + t('Add customer attributes, storefront, or cart conditions directly. Every condition must match.') + '</p></div><span>' + t('No match → Shopify Checkout') + '</span></header><div class="fcw-condition-list">' + conditions + '</div><button type="button" class="fcw-condition-add" data-fcw-condition-add>+ ' + t('Add condition') + '</button><p class="fcw-condition-help">' + t('Customer order history and tags apply only to recognized Shopify customers.') + '</p></section><p class="fcw-msg" data-fcw-msg></p>';
       }
@@ -1685,6 +2348,7 @@
         '.fcw-conditions{margin-top:14px;border:1px solid var(--hair);border-radius:9px;background:#fff;padding:11px}.fcw-conditions>header{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:10px}.fcw-conditions>header strong{display:block;color:var(--ink);font-size:13px}.fcw-conditions>header p{margin:3px 0 0;color:var(--ink-muted);font-size:11.5px;line-height:1.45}.fcw-conditions>header span{border-radius:999px;background:#f1f3f5;color:#6b7280;padding:3px 7px;font-size:10px;white-space:nowrap}.fcw-condition-list{display:flex;flex-direction:column;gap:7px}.fcw-condition-row{display:grid;grid-template-columns:minmax(164px,.82fr) minmax(148px,.92fr) minmax(206px,1.26fr) 26px;gap:6px;align-items:center;border:1px solid var(--ctl);border-radius:7px;background:#fff;padding:6px}.fcw-condition-row .input{height:33px;min-width:0;background:#fff}.fcw-condition-value{min-width:0}.fcw-number{display:flex;align-items:center;gap:5px;min-width:0}.fcw-number>span{color:var(--ink-muted);font-size:11px;white-space:nowrap}.fcw-number .input{flex:1;width:100%;min-width:0}.fcw-between{gap:4px}.fcw-between .input{min-width:45px}.fcw-tags{display:flex;align-items:center;gap:5px;min-width:0}.fcw-tag-list{display:flex;align-items:center;flex-wrap:wrap;gap:4px}.fcw-tag-list span{display:inline-flex;align-items:center;gap:4px;padding:3px 6px;border-radius:5px;background:#e6f0ff;color:#225ec0;font-size:11px;white-space:nowrap}.fcw-tag-list button{border:0;background:transparent;color:inherit;padding:0;line-height:1;cursor:pointer;font-size:14px}.fcw-tags .input{flex:1;width:100%;min-width:82px}.fcw-condition-remove{width:26px;height:26px;border:0;border-radius:6px;background:transparent;color:#9aa4b3;font-size:17px;cursor:pointer}.fcw-condition-remove:hover{background:#fdeaea;color:var(--err)}.fcw-condition-add{width:100%;height:31px;margin-top:8px;border:1px dashed #9cbbe9;border-radius:7px;background:#fbfdff;color:var(--brand);font-size:12px;font-weight:600;cursor:pointer}.fcw-condition-add:hover{border-color:var(--brand);background:#f3f8ff}.fcw-condition-help{margin:9px 1px 0;color:var(--ink-muted);font-size:10.5px;line-height:1.45}.fcw-condition-empty{border:1px dashed var(--ctl);border-radius:7px;padding:13px;color:var(--ink-muted);font-size:12px}.fcw-msg{min-height:18px;margin:9px 0 0;color:var(--err);font-size:12px}.fcw-msg:empty{display:none}@media(max-width:650px){.fcw-conditions>header{flex-direction:column}.fcw-condition-row{grid-template-columns:1fr 1fr 26px}.fcw-condition-value{grid-column:1 / 3}.fcw-tags{flex-wrap:wrap}.fcw-tags .input{min-width:100%}}' +
         '</style><section class="fcw"><header class="fcw-head"><div><h2>' + t('Create a purchase flow') + '</h2><p>' + (step === 'goal' ? t('Choose the business result first. We will prepare a starter flow for you.') : t('Name the draft and set customer conditions directly.')) + '</p></div><button type="button" class="fcw-close" data-fcw-close aria-label="' + t('Close') + '">×</button></header><div class="fcw-body">' + steps + body + '</div><footer class="fcw-foot"><button type="button" class="btn btn-default" data-fcw-' + (step === 'goal' ? 'close' : 'back') + '>' + t(step === 'goal' ? 'Cancel' : 'Back') + '</button><div class="fcw-foot-right"><button type="button" class="btn btn-primary" data-fcw-next>' + t(step === 'goal' ? 'Continue' : 'Create draft purchase flow') + '</button></div></footer></section>';
       mountStyle(); bcI18n(modal); mountFlowTagComposerStyle(modal);
+      bindFlowChoices(modal, entryConditions);
       modal.querySelectorAll('[data-fcw-close]').forEach(function (button) { button.onclick = close; });
       var back = modal.querySelector('[data-fcw-back]'); if (back) back.onclick = function () { step = 'goal'; render(); };
       modal.querySelectorAll('[data-fcw-goal]').forEach(function (button) { button.onclick = function () { selectedGoal = goals.filter(function (goal) { return goal.id === button.getAttribute('data-fcw-goal'); })[0] || selectedGoal; flowName = defaultName(selectedGoal); render(); }; });
@@ -1704,11 +2368,14 @@
         if (step === 'goal') { step = 'details'; render(); return; }
         var input = modal.querySelector('#fcw-name'); flowName = input ? input.value.trim() : '';
         if (!flowName) { if (input) { input.classList.add('is-error'); input.setAttribute('aria-invalid', 'true'); var nameError = modal.querySelector('[data-fcw-name-error]'); if (nameError) { nameError.textContent = t('Enter a purchase flow name.'); nameError.classList.add('is-visible'); } input.focus(); } return; }
-        if (entryConditions.some(invalidCondition)) { var message = modal.querySelector('[data-fcw-msg]'); if (message) message.textContent = t('Complete or remove every condition before applying.'); return; }
+        var checked = checkedFlowChoices(modal, entryConditions);
+        if (!checked) return;
+        if (checked.some(invalidCondition)) { var message = modal.querySelector('[data-fcw-msg]'); if (message) message.textContent = t('Complete or remove every condition before applying.'); return; }
         var flows = bcFlowList(), id = 'flow-' + Date.now(), priority = Math.round(Number(flowPriority));
         if (!priority || priority < 1 || flows.some(function (flow) { return Number(flow.priority) === priority; })) { var priorityMessage = modal.querySelector('[data-fcw-msg]'); if (priorityMessage) priorityMessage.textContent = t('Choose an unused priority greater than 0.'); if (wizardPriority) { wizardPriority.focus(); wizardPriority.select(); } return; }
-        var audience = entryConditions.length ? 'Custom audience' : 'All eligible customers';
-        flows.push({ id: id, name: flowName, description: selectedGoal.desc, audience: audience, entry: audience, entryConditions: JSON.parse(JSON.stringify(entryConditions)), priority: priority, status: 'Draft', traffic: '0%', conversion: '—', aov: '—', updated: t('Just now'), summary: selectedGoal.summary });
+        entryConditions = checked;
+        var audience = entryConditions.length ? 'Custom audience' : 'All customers';
+        flows.push({ id: id, name: flowName, description: selectedGoal.desc, audience: audience, entry: audience, entryConditions: JSON.parse(JSON.stringify(entryConditions)), priority: priority, status: 'Draft', traffic: '—', conversion: '—', aov: '—', updated: t('Just now'), summary: selectedGoal.summary, everLive: false });
         bcFlowListSave(flows); bcFunnelSaveFor(id, fnStarter(selectedGoal.id)); activeFlowId = id; close(); location.hash = '#/flows/' + id;
       };
     };
@@ -1765,7 +2432,7 @@
         ? { upsell: 'returning-customer-upsell', downsell: 'returning-customer-downsell', upsellProduct: 'sleep-support', downsellProduct: 'starter-kit' }
         : { upsell: 'default', downsell: 'default' };
     var s = {
-      nodes: [{ id: 'src', type: 'shopify' }, { id: 'co', type: 'checkout', tpl: isAbTest ? 'checkout-a' : 'standard' }, { id: 'ctrl', type: 'control' }, { id: 'ty', type: 'thankyou', tpl: 'default' }],
+      nodes: [{ id: 'src', type: 'shopify' }, { id: 'co', type: 'checkout', tpl: isAbTest ? 'checkout-a' : (goal === 'returning-customer' ? 'returning-checkout' : 'standard') }, { id: 'ctrl', type: 'control' }, { id: 'ty', type: 'thankyou', tpl: 'default' }],
       edges: [
         { from: 'src', to: 'co', rule: { type: 'expression', conditions: isAbTest ? [{ field: 'random', op: 'pct', value: 50 }] : [] } },
         { from: 'src', to: 'ctrl', rule: { type: 'expression', conditions: [], fallback: true } }
@@ -1775,15 +2442,20 @@
       s.nodes.push({ id: 'co2', type: 'checkout', tpl: 'checkout-b' });
       s.edges.push({ from: 'src', to: 'co2', rule: { type: 'expression', conditions: [{ field: 'random', op: 'pct', value: 50 }] } });
       s.edges.push({ from: 'co', to: 'ty' }, { from: 'co2', to: 'ty' });
-    } else if (goal === 'aov' || goal === 'recover' || goal === 'new-customer' || goal === 'returning-customer') {
-      s.nodes.push({ id: 'up', type: 'upsell', tpl: offerTemplates.upsell, offer: offerTemplates.upsellProduct ? fnSeedOffer(offerTemplates.upsellProduct) : undefined });
+    } else if (goal === 'aov' || goal === 'new-customer') {
+      // Online aov / New customer offer: Checkout → Upsell → Thank you (accept and decline both continue).
+      s.nodes.push({ id: 'up', type: 'upsell', tpl: offerTemplates.upsell });
       s.edges.push({ from: 'co', to: 'up' });
-      if (goal === 'recover' || goal === 'new-customer' || goal === 'returning-customer') {
-        s.nodes.push({ id: 'down', type: 'downsell', tpl: offerTemplates.downsell, offer: offerTemplates.downsellProduct ? fnSeedOffer(offerTemplates.downsellProduct) : undefined });
-        s.edges.push({ from: 'up', to: 'ty', fromY: 0.34, rule: { type: 'expression', conditions: [{ field: 'action.upsell', op: 'eq', value: 'accept' }] } });
-        s.edges.push({ from: 'up', to: 'down', fromY: 0.72, rule: { type: 'expression', conditions: [{ field: 'action.upsell', op: 'eq', value: 'decline' }], fallback: true } });
-        s.edges.push({ from: 'down', to: 'ty' });
-      } else s.edges.push({ from: 'up', to: 'ty' });
+      s.edges.push({ from: 'up', to: 'ty', rule: { type: 'expression', conditions: [{ field: 'action.upsell', op: 'eq', value: 'accept' }] } });
+      s.edges.push({ from: 'up', to: 'ty', rule: { type: 'expression', conditions: [{ field: 'action.upsell', op: 'eq', value: 'decline' }], fallback: true } });
+    } else if (goal === 'recover' || goal === 'upsell_recovery' || goal === 'returning-customer') {
+      // Online upsell_recovery / Returning customer cross-sell: declined Upsell → Downsell.
+      s.nodes.push({ id: 'up', type: 'upsell', tpl: offerTemplates.upsell });
+      s.nodes.push({ id: 'down', type: 'downsell', tpl: offerTemplates.downsell });
+      s.edges.push({ from: 'co', to: 'up' });
+      s.edges.push({ from: 'up', to: 'ty', fromY: 0.34, rule: { type: 'expression', conditions: [{ field: 'action.upsell', op: 'eq', value: 'accept' }] } });
+      s.edges.push({ from: 'up', to: 'down', fromY: 0.72, rule: { type: 'expression', conditions: [{ field: 'action.upsell', op: 'eq', value: 'decline' }], fallback: true } });
+      s.edges.push({ from: 'down', to: 'ty' });
     } else s.edges.push({ from: 'co', to: 'ty' });
     fnAutoLayout(s); s._pub = fnSnap(s);
     return s;
@@ -1888,6 +2560,19 @@
     return !!(source && control && source.id === from && control.id === to);
   }
 
+  function bcEnsureJourneyRevision(s, flowId) {
+    if (!s) return s;
+    var id = flowId || activeFlowId;
+    var serverRev = bcFunnelServerRevision(id);
+    var localRev = Number(s.configRevision || 0);
+    if (!(localRev > 0)) {
+      s.configRevision = serverRev;
+      localRev = serverRev;
+    }
+    if (serverRev < localRev) bcFunnelSetServerRevision(id, localRev);
+    if (s._knownRevision == null) s._knownRevision = Math.max(serverRev, localRev);
+    return s;
+  }
   function bcFunnel() {
     try {
       var key = bcFunnelKey();
@@ -1896,7 +2581,7 @@
         // Before flow-specific starters existed, every new flow loaded the same
         // checkout + Upsell + Downsell graph. Migrate only that untouched seed.
         if (fnIsLegacySharedDefault(s)) {
-          var scoped = fnDefault(activeFlowId); scoped._pub = fnSnap(scoped); bcFunnelSave(scoped);
+          var scoped = fnDefault(activeFlowId); scoped._pub = fnSnap(scoped); bcEnsureJourneyRevision(scoped); bcFunnelSave(scoped);
           return scoped;
         }
         var migrated = fnMigrateRules(s);
@@ -1907,6 +2592,7 @@
         // would mark a newly added / swapped / deleted page as already updated.
         if (!s._pub) {
           s._pub = fnSnap(s);
+          bcEnsureJourneyRevision(s);
           bcFunnelSave(s);
         } else if (migrated || fallbackRepaired) {
           try {
@@ -1914,13 +2600,17 @@
             fnMigrateRules(applied);
             fnEnsureSystemFallback(applied);
             s._pub = fnSnap(applied);
+            bcEnsureJourneyRevision(s);
             bcFunnelSave(s);
           } catch (e) {
             // A malformed legacy baseline cannot support Discard safely; recover
             // it once from the normalized current graph.
             s._pub = fnSnap(s);
+            bcEnsureJourneyRevision(s);
             bcFunnelSave(s);
           }
+        } else {
+          bcEnsureJourneyRevision(s);
         }
         return s;
       }
@@ -1929,6 +2619,7 @@
     // First-ever load — treat the default funnel as already published so red edges
     // only appear when the merchant makes a real change.
     def._pub = fnSnap(def);
+    bcEnsureJourneyRevision(def);
     return def;
   }
   function bcFunnelSave(s) { try { fnEnsureSystemFallback(s); localStorage.setItem(bcFunnelKey(), JSON.stringify(s)); } catch (e) {} }
@@ -2092,7 +2783,7 @@
   }
   function fnRuleSummary(edge) {
     var label = fnRuleLabel(edge || {});
-    return label ? t(label) : t('All eligible customers');
+    return label ? t(label) : t('All customers');
   }
   function fnTrafficSummary(edge) {
     var traffic = fnRuleConds(edge).filter(function (condition) { return condition.field === 'random'; })[0];
@@ -2163,13 +2854,11 @@
       var nodeIcon = checkoutNumber || copy.icon || '•';
       var nodeName = t(bcPageName(type, node.tpl) || fnLabel(type));
       var traffic = type === 'checkout' ? '<span class="fj-node-traffic">' + t('Traffic') + ': ' + esc(String(fnCheckoutTrafficPercent(st, node.id))) + '%</span>' : '';
-      var meta = isOffer
-        ? '<span class="fj-node-meta fj-offer-meta">' + esc(fnOfferSummary(node)) + '</span>'
-        : '';
       var buttons = '<button type="button" class="btn btn-default" data-flow-template="' + esc(node.id) + '">' + t('Change page') + '</button>';
-      buttons += '<a class="btn btn-default" href="' + esc(bcEditHref(node.type, node.tpl, '#/flows/' + activeFlowId)) + '" target="_blank" rel="noopener">' + t('Edit design') + '</a>';
-      if (type === 'checkout' && index > 0) buttons += '<button type="button" class="btn btn-default fj-delete-checkout" data-flow-delete-checkout="' + esc(node.id) + '">' + t('Delete') + '</button>';
-      return '<article class="fj-node fj-node-' + esc(type) + '"><div class="fj-node-head"><span class="fj-stage-icon">' + esc(nodeIcon) + '</span><div><div class="fj-node-title"><strong>' + esc(nodeName) + '</strong>' + traffic + '</div>' + meta + '</div></div><div class="fj-node-actions">' + buttons + '</div>' + (isOffer ? flowJourneyOutcomes(st, node) : '') + '</article>';
+      buttons += bcThemeEditorButton(node.type, node.tpl, '#/flows/' + activeFlowId, 'Edit design');
+      // Product rule: only Checkout templates can be removed, and only when more than one remains.
+      if (type === 'checkout' && nodes.length > 1) buttons += '<button type="button" class="btn btn-default fj-delete-checkout" data-flow-delete-checkout="' + esc(node.id) + '">' + t('Remove') + '</button>';
+      return '<article class="fj-node fj-node-' + esc(type) + '"><div class="fj-node-head"><span class="fj-stage-icon">' + esc(nodeIcon) + '</span><div><div class="fj-node-title"><strong>' + esc(nodeName) + '</strong>' + traffic + '</div></div></div><div class="fj-node-actions">' + buttons + '</div>' + (isOffer ? flowJourneyOutcomes(st, node) : '') + '</article>';
     }).join('');
     var cardList = type === 'checkout' && nodes.length > 1 ? '<div class="fj-checkout-branches">' + cards + '</div>' : cards;
     var empty = '<div class="fj-empty"><span>' + t(copy.empty || 'No page yet') + '</span></div>';
@@ -2317,11 +3006,27 @@
     root.querySelectorAll('[data-flow-add-checkout]').forEach(function (button) { button.onclick = function () { openPagePicker({ mode: 'add', type: 'checkout', lockType: true, parentId: source && source.id, title: 'Add Checkout page' }); }; });
     root.querySelectorAll('[data-flow-delete-checkout]').forEach(function (button) { button.onclick = function () { fnDeletePage(button.getAttribute('data-flow-delete-checkout')); }; });
     root.querySelectorAll('[data-flow-template]').forEach(function (button) { button.onclick = function () { var node = fnNode(bcFunnel(), button.getAttribute('data-flow-template')); if (node) openPagePicker({ mode: 'swap', id: node.id, type: node.type }); }; });
-    root.querySelectorAll('[data-flow-offer]').forEach(function (button) { button.onclick = function () { openOfferConfig(button.getAttribute('data-flow-offer')); }; });
+    root.querySelectorAll('[data-theme-editor]').forEach(function (button) {
+      button.onclick = function () {
+        var parts = String(button.getAttribute('data-theme-editor') || '').split(':');
+        bcOpenThemeEditor(parts[0], parts.slice(1).join(':'), button.getAttribute('data-theme-return') || '#/flows/' + flow.id);
+      };
+    });
     var update = root.querySelector('[data-act="funnel-update"]');
-    if (update) update.onclick = function () { updateFlowChanges(flow); renderFunnel(flow.id); };
+    if (update) update.onclick = function () {
+      runFlowWrite(update, 'Saving…', function () { return updateFlowChanges(flow); }, function (ok) {
+        if (ok) renderFunnel(flow.id);
+      });
+    };
     var discard = root.querySelector('[data-act="funnel-discard"]');
-    if (discard) discard.onclick = function () { if (fnDiscardChanges(bcFunnel())) toast(t('Changes discarded')); renderFunnel(flow.id); };
+    if (discard) discard.onclick = function () {
+      var state = bcFunnel();
+      if (fnDiscardChanges(state)) toast(t('Changes discarded'));
+      state._knownRevision = bcFunnelServerRevision(flow.id);
+      state.configRevision = state._knownRevision;
+      bcFunnelSave(state);
+      renderFunnel(flow.id);
+    };
     bcI18n(root);
   }
 
@@ -2582,7 +3287,7 @@
       var conditions = buf.length ? buf.map(row).join('') : '<div class="fe-empty">' + t('No user attributes added. All customers can enter this flow.') + '</div>';
       modal.innerHTML = XSTYLE + FSTYLE + '<style>' +
         '.fe-modal{width:min(720px,calc(100vw - 32px))}.fe-intro{margin:0 0 14px;color:var(--ink-muted);font-size:13px;line-height:1.55}.fe-list{display:flex;flex-direction:column;gap:8px}.fe-row{display:grid;grid-template-columns:152px 118px minmax(0,1fr) 28px;gap:8px;align-items:center;border:1px solid var(--hair);border-radius:9px;background:var(--panel);padding:8px}.fe-row .input{height:34px;min-width:0;background:#fff}.fe-value-wrap{min-width:0}.fe-number{display:flex;align-items:center;gap:5px}.fe-number>span{color:var(--ink-muted);font-size:12px;white-space:nowrap}.fe-number .input{flex:1;width:100%}.fe-tags{display:flex;align-items:center;gap:6px;min-width:0}.fe-tag-list{display:flex;align-items:center;flex-wrap:wrap;gap:4px}.fe-tag-list span{display:inline-flex;align-items:center;gap:4px;padding:3px 6px;border-radius:5px;background:#e6f0ff;color:#225ec0;font-size:12px;white-space:nowrap}.fe-tag-list button{border:0;background:transparent;color:inherit;padding:0;line-height:1;cursor:pointer;font-size:15px}.fe-tags .input{flex:1;width:100%;min-width:110px}.fe-remove{width:28px;height:28px;border:0;border-radius:6px;background:transparent;color:#9aa4b3;font-size:18px;cursor:pointer}.fe-remove:hover{background:#fdeaea;color:var(--err)}.fe-add{margin-top:10px}.fe-recognized{margin-top:14px;border-radius:8px;background:#fff8e8;color:#805d15;padding:10px 12px;font-size:12px;line-height:1.5}.fe-empty{border:1px dashed var(--ctl);border-radius:8px;padding:14px;color:var(--ink-muted);font-size:12.5px}.fe-msg{min-height:18px;margin:10px 0 0;color:var(--err);font-size:12px}.fe-msg:empty{display:none}@media(max-width:650px){.fe-row{grid-template-columns:1fr 1fr 28px}.fe-value-wrap{grid-column:1 / 3}.fe-tags{flex-wrap:wrap}.fe-tags .input{min-width:100%}}' +
-        '</style><div class="xp-mc fe-modal"><div class="xp-mh">' + t('Configure customer entry') + '</div><div class="xp-mb"><p class="fe-intro"><strong>' + t('Who can enter this purchase flow?') + '</strong><br>' + t('Add cart, storefront, or customer conditions. Every condition must match before a customer enters this flow.') + '</p><div class="fe-list" data-entry-list>' + conditions + '</div><button type="button" class="btn btn-default fe-add" data-entry-add>+ ' + t('Add condition') + '</button><div class="fe-recognized">' + t('Customer attributes apply only to recognized Shopify customers. Customers who are not recognized or do not match continue to Shopify Checkout.') + '</div><p class="fe-msg" data-entry-msg></p></div><div class="xp-mf"><button type="button" class="btn btn-default" data-entry-cancel>' + t('Cancel') + '</button><button type="button" class="btn btn-primary" data-entry-save>' + t('Apply') + '</button></div></div>';
+        '</style><div class="xp-mc fe-modal"><div class="xp-mh">' + t('Configure customer entry') + '</div><div class="xp-mb"><p class="fe-intro"><strong>' + t('Who can enter this purchase flow?') + '</strong><br>' + t('Add cart, storefront, or customer conditions. Every condition must match before a customer enters this flow.') + '</p><div class="fe-list" data-entry-list>' + conditions + '</div><button type="button" class="btn btn-default fe-add" data-entry-add>+ ' + t('Add condition') + '</button><div class="fe-recognized">' + t('Customer history fields (first order, tags, past orders, spend, last order, email consent) only match signed-in Shopify customers. Guests never match those fields — including “is not” rules — and continue to Shopify Checkout unless other conditions match.') + '</div><p class="fe-msg" data-entry-msg></p></div><div class="xp-mf"><button type="button" class="btn btn-default" data-entry-cancel>' + t('Cancel') + '</button><button type="button" class="btn btn-primary" data-entry-save>' + t('Apply') + '</button></div></div>';
       bcI18n(modal); mountFlowTagComposerStyle(modal);
       modal.querySelector('[data-entry-cancel]').onclick = close;
       modal.querySelector('[data-entry-add]').onclick = function () { buf.push(flowEntryNewCondition(flowEntryNextAvailableFieldKey(buf))); render(); };
@@ -2599,7 +3304,7 @@
       modal.querySelector('[data-entry-save]').onclick = function () {
         var invalid = buf.some(function (condition) { var field = FLOW_ENTRY_FIELDS[condition.field] || {}; return field.kind === 'tags' || field.kind === 'entity' ? !Array.isArray(condition.value) || !condition.value.length : condition.value === '' || condition.value == null; });
         if (invalid) { modal.querySelector('[data-entry-msg]').textContent = t('Complete or remove every condition before applying.'); return; }
-        bcFlowUpdate(flow.id, { entryConditions: buf, entry: buf.length ? 'Custom audience' : 'All eligible customers', audience: buf.length ? 'Custom audience' : 'All eligible customers', updated: t('Just now') });
+        bcFlowUpdate(flow.id, { entryConditions: buf, entry: buf.length ? 'Custom audience' : 'All customers', audience: buf.length ? 'Custom audience' : 'All customers', updated: t('Just now') });
         close(); toast(t('Customer entry saved')); renderFunnel(flow.id);
       };
     }
@@ -2617,7 +3322,7 @@
       modal.querySelectorAll('[data-entry-field-toggle][aria-expanded="true"]').forEach(function (trigger) { trigger.setAttribute('aria-expanded', 'false'); });
     };
     function fieldOptions(selected) {
-      return ['Customer identity', 'Storefront context', 'Cart'].map(function (group) {
+      return FLOW_ENTRY_FIELD_GROUPS.map(function (g) { return g.label; }).map(function (group) {
         var choices = Object.keys(FLOW_ENTRY_FIELDS).filter(function (key) { return FLOW_ENTRY_FIELDS[key].group === group; });
         return '<optgroup label="' + esc(t(group)) + '">' + choices.map(function (key) { return '<option value="' + esc(key) + '"' + (key === selected ? ' selected' : '') + '>' + t(FLOW_ENTRY_FIELDS[key].label) + '</option>'; }).join('') + '</optgroup>';
       }).join('');
@@ -2627,6 +3332,7 @@
     }
     function valueControl(index, condition) {
       var field = FLOW_ENTRY_FIELDS[condition.field] || FLOW_ENTRY_FIELDS.customer_tag;
+      if (field.placeholder) return flowChoiceMarkup(index, condition, field);
       if (field.kind === 'select') return '<select class="input fe-value" data-entry-value="' + index + '">' + field.options.map(function (option) { return '<option value="' + esc(option.value) + '"' + (option.value === condition.value ? ' selected' : '') + '>' + t(option.label) + '</option>'; }).join('') + '</select>';
       if (field.kind === 'tags') {
         var tags = Array.isArray(condition.value) ? condition.value : [];
@@ -2652,12 +3358,13 @@
       return condition.value === '' || condition.value == null;
     }
     function render() {
-      var conditions = buf.length ? buf.map(function (condition, index) { return row(index, condition); }).join('') : '<div class="fe-empty">' + t('No conditions added. All eligible customers can enter this purchase flow.') + '</div>';
+      var conditions = buf.length ? buf.map(function (condition, index) { return row(index, condition); }).join('') : '<div class="fe-empty">' + t('No conditions added. All customers can enter this purchase flow.') + '</div>';
       modal.innerHTML = XSTYLE + FSTYLE + '<style>' +
         '.fe-modal{width:min(760px,calc(100vw - 32px))}.fe-modal .xp-mh{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}.fe-modal-title{font-size:18px;line-height:1.3;color:var(--ink);font-weight:400}.fe-close{border:0;background:transparent;color:var(--ink-muted);font-size:22px;line-height:1;padding:0;cursor:pointer}.fe-layer{display:flex;gap:10px;border:1px solid #cfe1ff;border-radius:8px;background:#f5f9ff;padding:11px 12px}.fe-layer-icon{display:grid;place-items:center;width:24px;height:24px;border-radius:7px;background:#e6f0ff;color:var(--brand);font-size:13px;font-weight:750;flex:none}.fe-layer b{display:block;color:#294f89;font-size:11.5px;line-height:1.35}.fe-layer strong{display:block;margin-top:2px;color:var(--ink);font-size:13px}.fe-layer p{margin:3px 0 0;color:var(--ink-muted);font-size:11.5px;line-height:1.45}.fe-routing{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}.fe-control label{display:block;margin-bottom:5px;color:var(--ink-body);font-size:12px;font-weight:650}.fe-control .input,.fe-readonly{box-sizing:border-box;width:100%;height:35px}.fe-readonly{display:flex;align-items:center;border:1px solid var(--ctl);border-radius:7px;background:var(--panel);padding:0 10px;color:var(--ink-body);font-size:12.5px;font-weight:600}.fe-routing-hint{grid-column:1 / -1;margin:-4px 0 0;color:var(--ink-muted);font-size:10.5px;line-height:1.4}.fe-conditions{margin-top:14px;border:1px solid var(--hair);border-radius:9px;background:#fff;padding:10px}.fe-conditions-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:9px}.fe-conditions-head strong{display:block;color:var(--ink);font-size:12.5px}.fe-conditions-head p{margin:3px 0 0;color:var(--ink-muted);font-size:10.5px;line-height:1.4}.fe-fallback{display:inline-flex;align-items:center;border-radius:999px;background:#f1f3f5;color:#6b7280;padding:3px 7px;font-size:10px;white-space:nowrap}.fe-list{display:flex;flex-direction:column;gap:8px}.fe-row{display:grid;grid-template-columns:minmax(164px,.82fr) minmax(148px,.92fr) minmax(206px,1.26fr) 26px;gap:6px;align-items:center;border:1px solid var(--ctl);border-radius:7px;background:#fff;padding:6px}.fe-row .input{height:33px;min-width:0;background:#fff}.fe-value-wrap{min-width:0}.fe-number{display:flex;align-items:center;gap:5px;min-width:0}.fe-number>span{color:var(--ink-muted);font-size:11px;white-space:nowrap}.fe-number .input{flex:1;width:100%;min-width:0}.fe-between{gap:4px}.fe-between .input{min-width:48px}.fe-tags{display:flex;align-items:center;gap:5px;min-width:0}.fe-tag-list{display:flex;align-items:center;flex-wrap:wrap;gap:4px}.fe-tag-list span{display:inline-flex;align-items:center;gap:4px;padding:3px 6px;border-radius:5px;background:#e6f0ff;color:#225ec0;font-size:11px;white-space:nowrap}.fe-tag-list button{border:0;background:transparent;color:inherit;padding:0;line-height:1;cursor:pointer;font-size:14px}.fe-tags .input{flex:1;width:100%;min-width:88px}.fe-remove{width:26px;height:26px;border:0;border-radius:6px;background:transparent;color:#9aa4b3;font-size:17px;cursor:pointer}.fe-remove:hover{background:#fdeaea;color:var(--err)}.fe-add{width:100%;height:31px;margin-top:8px;border:1px dashed #9cbbe9;border-radius:7px;background:#fbfdff;color:var(--brand);font-size:12px;font-weight:600;cursor:pointer}.fe-add:hover{border-color:var(--brand);background:#f3f8ff}.fe-helper{margin:9px 1px 0;color:var(--ink-muted);font-size:10px;line-height:1.4}.fe-empty{border:1px dashed var(--ctl);border-radius:7px;padding:13px;color:var(--ink-muted);font-size:12px}.fe-msg{min-height:18px;margin:9px 0 0;color:var(--err);font-size:12px}.fe-msg:empty{display:none}@media(max-width:650px){.fe-routing{grid-template-columns:1fr}.fe-routing-hint{grid-column:auto}.fe-conditions-head{flex-direction:column}.fe-row{grid-template-columns:1fr 1fr 26px}.fe-value-wrap{grid-column:1 / 3}.fe-tags{flex-wrap:wrap}.fe-tags .input{min-width:100%}}' +
-        '</style><div class="xp-mc fe-modal"><div class="xp-mh"><div class="fe-modal-title">' + t('Configure customer entry') + '</div><button type="button" class="fe-close" data-entry-cancel aria-label="' + t('Close') + '">×</button></div><div class="xp-mb"><section class="fe-layer"><span class="fe-layer-icon">1</span><div><b>' + t('Layer 1: Purchase flow routing') + '</b><strong>' + t('Choose the purchase flow first, then its Checkout page.') + '</strong><p>' + t('Customers who do not match this flow continue to Shopify Checkout.') + '</p></div></section><section class="fe-routing"><div class="fe-control"><label>' + t('Purchase flow priority') + '</label><input class="input" type="number" min="1" step="1" data-entry-priority value="' + esc(flow.priority) + '"></div><div class="fe-control"><label>' + t('Conflict handling') + '</label><div class="fe-readonly">' + t('Highest priority match') + '</div></div><p class="fe-routing-hint">' + t('Higher values win. If several purchase flows match, customers enter only the highest-priority flow.') + '</p></section><section class="fe-conditions"><header class="fe-conditions-head"><div><strong>' + t('Who enters this purchase flow? (AND)') + '</strong><p>' + t('A customer enters only when every condition below matches.') + '</p></div><span class="fe-fallback">' + t('No match → Shopify Checkout') + '</span></header><div class="fe-list" data-entry-list>' + conditions + '</div><button type="button" class="fe-add" data-entry-add>+ ' + t('Add condition') + '</button><p class="fe-helper">' + t('Combine customer identity, storefront context, and cart conditions. Customer order and tag conditions apply only to signed-in customers.') + '</p></section><p class="fe-msg" data-entry-msg></p></div><div class="xp-mf"><button type="button" class="btn btn-default" data-entry-cancel>' + t('Cancel') + '</button><button type="button" class="btn btn-primary" data-entry-save>' + t('Save customer entry') + '</button></div></div>';
+        '</style><div class="xp-mc fe-modal"><div class="xp-mh"><div class="fe-modal-title">' + t('Configure customer entry') + '</div><button type="button" class="fe-close" data-entry-cancel aria-label="' + t('Close') + '">×</button></div><div class="xp-mb"><section class="fe-layer"><span class="fe-layer-icon">1</span><div><b>' + t('Layer 1: Purchase flow routing') + '</b><strong>' + t('Choose the purchase flow first, then its Checkout page.') + '</strong><p>' + t('Customers who do not match this flow continue to Shopify Checkout.') + '</p></div></section><section class="fe-routing"><div class="fe-control"><label>' + t('Purchase flow priority') + '</label><input class="input" type="number" min="1" step="1" data-entry-priority value="' + esc(flow.priority) + '"></div><div class="fe-control"><label>' + t('Conflict handling') + '</label><div class="fe-readonly">' + t('Highest priority match') + '</div></div><p class="fe-routing-hint">' + t('Higher values win. If several purchase flows match, customers enter only the highest-priority flow.') + '</p></section><section class="fe-conditions"><header class="fe-conditions-head"><div><strong>' + t('Who enters this purchase flow? (AND)') + '</strong><p>' + t('A customer enters only when every condition below matches.') + '</p></div><span class="fe-fallback">' + t('No match → Shopify Checkout') + '</span></header><div class="fe-list" data-entry-list>' + conditions + '</div><button type="button" class="fe-add" data-entry-add>+ ' + t('Add condition') + '</button><p class="fe-helper">' + t('Combine customer identity, storefront context, and cart conditions. Customer history fields never match guests — including “is not” rules.') + '</p></section><p class="fe-msg" data-entry-msg></p></div><div class="xp-mf"><button type="button" class="btn btn-default" data-entry-cancel>' + t('Cancel') + '</button><button type="button" class="btn btn-primary" data-entry-save>' + t('Save customer entry') + '</button></div></div>';
       bcI18n(modal); mountFlowTagComposerStyle(modal);
       var routingSummary = modal.querySelector('.fe-layer');
+      bindFlowChoices(modal, buf);
       if (routingSummary) {
         routingSummary.className = 'fe-routing-summary';
         routingSummary.innerHTML = '<div class="fe-routing-summary-head"><span class="fe-routing-step">1</span><strong>' + t('Purchase flow routing') + '</strong><em>' + t('No match → Shopify Checkout') + '</em></div><div class="fe-routing-summary-path"><span>Shopify cart</span><i aria-hidden="true">→</i><b>' + t('Matches entry conditions') + '</b><i aria-hidden="true">→</i><span>' + t('Checkout page') + '</span></div>';
@@ -2717,14 +3424,18 @@
         var priority = Math.round(Number(modal.querySelector('[data-entry-priority]').value));
         if (!priority || priority < 1) { modal.querySelector('[data-entry-msg]').textContent = t('Priority must be a positive whole number.'); return; }
         if (bcFlowList().some(function (candidate) { return candidate.id !== flow.id && Number(candidate.priority) === priority; })) { modal.querySelector('[data-entry-msg]').textContent = t('Each purchase flow needs a unique priority.'); return; }
-        if (buf.some(invalidCondition)) { modal.querySelector('[data-entry-msg]').textContent = t('Complete or remove every condition before applying.'); return; }
-        bcFlowUpdate(flow.id, { entryConditions: buf, entry: buf.length ? 'Custom audience' : 'All eligible customers', audience: buf.length ? 'Custom audience' : 'All eligible customers', priority: priority, updated: t('Just now') });
+        var checked = checkedFlowChoices(modal, buf);
+        if (!checked) return;
+        if (checked.some(invalidCondition)) { modal.querySelector('[data-entry-msg]').textContent = t('Complete or remove every condition before applying.'); return; }
+        buf = checked;
+        bcFlowUpdate(flow.id, { entryConditions: buf, entry: buf.length ? 'Custom audience' : 'All customers', audience: buf.length ? 'Custom audience' : 'All customers', priority: priority, updated: t('Just now') });
         close(); toast(t('Customer entry saved')); renderFunnel(flow.id);
       };
     }
     document.body.appendChild(modal); window.addEventListener('resize', onEntryPickerViewportChange); modal.addEventListener('pointerdown', function (event) { var target = event.target; if (openEntryFieldPicker !== null && (!target.closest || !target.closest('.entry-field-picker, .entry-field-menu-floating'))) closeEntryFieldPicker(); }); modal.addEventListener('click', function (event) { var target = event.target; if (openEntryFieldPicker !== null && (!target.closest || !target.closest('.entry-field-picker, .entry-field-menu-floating'))) closeEntryFieldPicker(); }); render();
   }
   function flowDetailHeader(flow) {
+    // Online: Live flows must be paused before delete. Draft / Paused show Delete.
     var deleteButton = flowIsLive(flow) ? '' : '<button type="button" class="btn btn-default fd-delete" data-flow-delete="' + esc(flow.id) + '">' + t('Delete purchase flow') + '</button>';
     return '<div class="fd-head"><style>' +
       '.fd-head{margin-bottom:18px}.fd-main{display:flex;align-items:center;justify-content:space-between;gap:18px}.fd-title{display:flex;align-items:center;gap:12px;min-width:0}.fd-title h1{margin:0;font-size:20px;font-weight:600;letter-spacing:normal;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.fd-title .back-btn{text-decoration:none;font-size:21px;line-height:1}.fd-actions{display:flex;gap:8px;flex:none;flex-wrap:wrap;justify-content:flex-end}.fd-delete{color:var(--err)!important;border-color:#f0c9bf!important}.fd-delete:hover{background:#fff4f2!important;border-color:var(--err)!important}.fd-purpose{display:none}@media(max-width:760px){.fd-main{align-items:flex-start;flex-direction:column}.fd-actions{justify-content:flex-start}}' +
@@ -2746,29 +3457,9 @@
         '<div class="fc-node-body"><div class="fc-ctrl-tag">' + t('System fallback — unmatched shoppers continue to Shopify native checkout.') + '</div><span class="fc-system-lock">' + t('Always enabled. This route cannot be edited or removed.') + '</span></div>' +
       '</div>';
     }
-    var n = nd, body;
-    if (n.ab) {
-      var splitA = n.ab.splitA != null ? n.ab.splitA : 50;
-      var sA = n.ab.sA || 0, oA = n.ab.oA || 0, sB = n.ab.sB || 0, oB = n.ab.oB || 0;
-      var crA = sA ? oA / sA * 100 : 0, crB = sB ? oB / sB * 100 : 0, has = sA > 0 && sB > 0;
-      var lead = crB > crA ? 'B' : 'A', up = has ? Math.abs(crB - crA) / Math.max(0.01, Math.min(crA, crB)) * 100 : 0;
-      var byUser = n.ab.splitBy === 'user';
-      var abRow = function (k, col, seg, pct, cr) {
-        var meter = byUser ? '<span class="fn-ab-seg">' + esc(seg) + '</span>' : '<span class="fn-ab-track"><span style="width:' + pct + '%;background:' + col + '"></span></span>';
-        var metric = byUser ? (has ? cr.toFixed(1) + '%' : '·') : (pct + '%' + (has ? ' · ' + cr.toFixed(1) + '%' : ''));
-        return '<div class="fn-ab-row"><b>' + k + '</b>' + meter + '<i>' + metric + '</i></div>';
-      };
-      body = '<div class="fn-ab"><div class="fn-ab-h">A/B · ' + esc(bcTplName(n.type, n.tpl)) + ' vs ' + esc(bcTplName(n.type, n.ab.b)) + (byUser ? ' <span class="fn-ab-mode">' + t('by user type') + '</span>' : '') + '</div>' +
-        abRow('A', '#2b62d6', t('New'), splitA, crA) +
-        abRow('B', '#7b4bd0', t('Returning'), 100 - splitA, crB) +
-        (has
-          ? '<div class="fn-ab-win">' + t('Variant') + ' ' + lead + ' +' + up.toFixed(0) + '% · ' + (n.ab.conf || 0) + '% · <a href="#" data-win="' + n.id + '">' + t('auto-pick winner') + '</a></div>'
-          : '<div class="fn-ab-win" style="color:var(--ink-muted)">' + t('Collecting data — no winner yet') + '</div>') +
-        '<div class="fn-ab-foot"><a href="' + esc(bcEditHref(n.type, n.tpl, '#/flows/' + activeFlowId)) + '" target="_blank" rel="noopener">' + t('Edit A') + '</a> · <a href="' + esc(bcEditHref(n.type, n.ab.b, '#/flows/' + activeFlowId)) + '" target="_blank" rel="noopener">' + t('Edit B') + '</a> · <a href="#" data-rmab="' + n.id + '">' + t('Remove A/B') + '</a></div></div>';
-    } else {
-      body = '<div class="fn-tpl">' + t('Template') + ': <b>' + esc(bcTplName(n.type, n.tpl)) + '</b> · <a href="#" data-swap="' + n.id + '">' + t('Change') + '</a></div>';
-    }
-    if (n.type === 'upsell' || n.type === 'downsell') body += '<div class="fn-offer-summary">' + esc(fnOfferSummary(n)) + '</div>';
+    var n = nd;
+    // Online canvas: pick a page template only — no per-node A/B overlay or offer summary.
+    var body = '<div class="fn-tpl">' + t('Template') + ': <b>' + esc(bcTplName(n.type, n.tpl)) + '</b> · <a href="#" data-swap="' + n.id + '">' + t('Change') + '</a></div>';
     var deleteControl = fnCanRemovePage(bcFunnel(), n) ? '<button class="fc-del" data-del="' + n.id + '" title="' + t('Remove page') + '">✕</button>' : '';
     return '<div class="fc-node t-' + n.type + '" data-id="' + n.id + '" style="left:' + pos.x + 'px;top:' + pos.y + 'px">' +
       '<div class="fc-node-bar"><span class="fc-dot"></span><span class="fc-node-type">' + t(fnLabel(n.type)) + '</span>' + deleteControl + '<span class="fc-grip">⠿</span></div>' +
@@ -2811,29 +3502,8 @@
           '<div class="fc-node-body"><div class="fc-ctrl-tag">' + t('System fallback — unmatched shoppers continue to Shopify native checkout.') + '</div><span class="fc-system-lock">' + t('Always enabled. This route cannot be edited or removed.') + '</span></div>' +
         '</div>';
       }
-      var n = nd, body;
-      if (n.ab) {
-        var splitA = n.ab.splitA != null ? n.ab.splitA : 50;
-        var sA = n.ab.sA || 0, oA = n.ab.oA || 0, sB = n.ab.sB || 0, oB = n.ab.oB || 0;
-        var crA = sA ? oA / sA * 100 : 0, crB = sB ? oB / sB * 100 : 0, has = sA > 0 && sB > 0;
-        var lead = crB > crA ? 'B' : 'A', up = has ? Math.abs(crB - crA) / Math.max(0.01, Math.min(crA, crB)) * 100 : 0;
-        var byUser = n.ab.splitBy === 'user';
-        var abRow = function (k, col, seg, pct, cr) {
-          var meter = byUser ? '<span class="fn-ab-seg">' + esc(seg) + '</span>' : '<span class="fn-ab-track"><span style="width:' + pct + '%;background:' + col + '"></span></span>';
-          var metric = byUser ? (has ? cr.toFixed(1) + '%' : '·') : (pct + '%' + (has ? ' · ' + cr.toFixed(1) + '%' : ''));
-          return '<div class="fn-ab-row"><b>' + k + '</b>' + meter + '<i>' + metric + '</i></div>';
-        };
-        body = '<div class="fn-ab"><div class="fn-ab-h">A/B · ' + esc(bcTplName(n.type, n.tpl)) + ' vs ' + esc(bcTplName(n.type, n.ab.b)) + (byUser ? ' <span class="fn-ab-mode">' + t('by user type') + '</span>' : '') + '</div>' +
-          abRow('A', '#2b62d6', t('New'), splitA, crA) +
-          abRow('B', '#7b4bd0', t('Returning'), 100 - splitA, crB) +
-          (has
-            ? '<div class="fn-ab-win">' + t('Variant') + ' ' + lead + ' +' + up.toFixed(0) + '% · ' + (n.ab.conf || 0) + '% · <a href="#" data-win="' + n.id + '">' + t('auto-pick winner') + '</a></div>'
-            : '<div class="fn-ab-win" style="color:var(--ink-muted)">' + t('Collecting data — no winner yet') + '</div>') +
-          '<div class="fn-ab-foot"><a href="' + esc(bcEditHref(n.type, n.tpl, '#/flows/' + activeFlowId)) + '" target="_blank" rel="noopener">' + t('Edit A') + '</a> · <a href="' + esc(bcEditHref(n.type, n.ab.b, '#/flows/' + activeFlowId)) + '" target="_blank" rel="noopener">' + t('Edit B') + '</a> · <a href="#" data-rmab="' + n.id + '">' + t('Remove A/B') + '</a></div></div>';
-      } else {
-        body = '<div class="fn-tpl">' + t('Template') + ': <b>' + esc(bcTplName(n.type, n.tpl)) + '</b> · <a href="#" data-swap="' + n.id + '">' + t('Change') + '</a></div>';
-      }
-      if (n.type === 'upsell' || n.type === 'downsell') body += '<div class="fn-offer-summary">' + esc(fnOfferSummary(n)) + '</div>';
+      var n = nd;
+      var body = '<div class="fn-tpl">' + t('Template') + ': <b>' + esc(bcTplName(n.type, n.tpl)) + '</b> · <a href="#" data-swap="' + n.id + '">' + t('Change') + '</a></div>';
       var deleteControl = fnCanRemovePage(bcFunnel(), n) ? '<button class="fc-del" data-del="' + n.id + '" title="' + t('Remove page') + '">✕</button>' : '';
       return '<div class="fc-node t-' + n.type + '" data-id="' + n.id + '" style="left:' + pos.x + 'px;top:' + pos.y + 'px">' +
         '<div class="fc-node-bar"><span class="fc-dot"></span><span class="fc-node-type">' + t(fnLabel(n.type)) + '</span>' + deleteControl + '<span class="fc-grip">⠿</span></div>' +
@@ -3394,6 +4064,10 @@
   // dialog near the page avoids the old pattern of sending merchants to a
   // disconnected "offers" area just to finish a one-click upsell.
   function openOfferConfig(id) {
+    // Online admin does not configure offer products/discounts on the journey.
+    // Offer content lives on the Upsell / Downsell page in the theme editor.
+    toast(t('Offer products and discounts are set on the Upsell or Downsell page, not on the purchase flow.'));
+    return;
     var state = bcFunnel(), node = fnNode(state, id);
     if (!node || (node.type !== 'upsell' && node.type !== 'downsell')) return;
     var pageType = node.type === 'upsell' ? 'Upsell' : 'Downsell';
@@ -3615,8 +4289,11 @@
     };
   }
   function fnCanRemovePage(state, node) {
+    // Upsell / Downsell / Thank you can only change pages. Only Checkout supports Remove,
+    // and only when more than one Checkout template remains on the node path.
     if (!node || fnIsControl(node.type) || fnIsSource(node.type) || node.system) return false;
-    return !((node.type === 'checkout' || node.type === 'thankyou') && fnNodesOf(state, node.type).length <= 1);
+    if (node.type !== 'checkout') return false;
+    return fnNodesOf(state, 'checkout').length > 1;
   }
   function fnDeletePage(id) {
     var s = bcFunnel(), node = fnNode(s, id);
@@ -3764,6 +4441,10 @@
     });
   }
   function openFunnelAB(id) {
+    // Online: Checkout A/B is a preset journey with two Checkout nodes + traffic
+    // weights, not a per-node A/B overlay on Upsell/Downsell/Thank you.
+    toast(t('Per-page A/B testing is not available. Use a Checkout A/B purchase flow and set traffic weights.'));
+    return;
     var s0 = bcFunnel(), nd = fnNode(s0, id); if (!nd) return;
     var type = nd.type;
     var tpls = bcTplList(type).filter(function (x) { return !x.soon; });
@@ -3918,7 +4599,20 @@
     'Countdown': '倒计时', 'Pack tiers': '套餐档位', 'Add-on': '加购', 'Guarantee': '退款保证',
     'Reserve timer': '预留倒计时', 'Value props': '价值主张', 'Trust row': '信任条',
     // Funnel + Pages (新 IA)
-    'Funnel': '漏斗', 'Templates': '模板库', 'Pages': '页面', 'Manage reusable Checkout, Upsell, Downsell and Thank you page assets.': '管理可复用的结账、追加、降级和 Thank you 页面资产。', 'Theme settings': '主题设置', 'Create page': '新建页面', 'Build once, use it in multiple purchase flows': '一次装修，复用到多个购买流程', 'Editing a page does not affect live purchase flows. After you confirm the changes, publish the purchase flow for buyers to see the new version.': '编辑页面不会影响已上线的购买流程。确认无误后，在购买流程中点击“发布”，买家才会看到新版本。', 'All pages': '全部页面', 'Published version': '已发布版本', 'No published version': '尚未发布', 'Draft version': '草稿版本', 'Used in': '使用于', 'Source': '来源', 'System starter': '系统起始页', 'Saved page': '已保存页面', 'Completion rate': '完成率', 'Take rate': '接受率', 'Recovery rate': '挽回率', 'Next-step click rate': '下一步点击率', 'Not live': '未上线', 'Page name': '页面名称', 'Untitled page': '未命名页面', 'A draft page is created first. It will not affect any purchase flow until you choose it in the flow canvas and publish the flow.': '系统会先创建草稿页面；只有在购买流程画布中选用并发布流程后，才会影响买家。', 'Create and edit': '创建并装修', 'Draft page created': '草稿页面已创建', 'Page duplicated': '页面已复制', 'Page cover': '页面封面', 'Change cover': '更换封面', 'Save cover': '保存封面', 'Cover updated': '封面已更新', 'Default': '默认', 'Choose a cover. This is the card face in Pages; it does not change the live buyer page.': '选择封面。封面只用于页面列表展示，不会改买家看到的已发布页面。', 'Classic checkout': '经典结账', 'Form and order summary': '表单 + 订单摘要', 'Express pay': '快捷支付', 'Wallets first, then card': '先钱包，再银行卡', 'Product first': '商品优先', 'Larger product, quieter form': '商品更大，表单更克制', 'Hero offer': '主推加购', 'One product, one-click add': '单品一键加购', 'Bundle add-on': '组合加购', 'Pair with the last purchase': '搭配上一单商品', 'Limited offer': '限时加购', 'Countdown + one-click add': '倒计时 + 一键加购', 'Smaller size': '更小规格', 'Lower-commitment fallback': '更低门槛的挽回', 'Discount-led recovery': '折扣主导的挽回', 'Soft alternative': '温和替代', 'Quiet second chance': '更克制的第二次机会', 'Order confirmed': '订单已确认', 'Check, receipt, next step': '对号、收据、下一步', 'Receipt first': '收据优先', 'Order details up front': '先看订单明细', 'Confirmation + store return': '确认后回到店铺', 'Mobile checkout': '手机结账', 'Single-column phone layout': '单栏手机布局', 'Trust checkout': '信任结账', 'Guarantee and secure pay': '保障与安全支付', 'Dark checkout': '深色结账', 'Charcoal luxury pay': '炭黑奢华支付', 'Gift checkout': '礼物结账', 'Gift note beside the order': '订单旁的礼物留言', 'Wallet checkout': '钱包结账', 'PayPal and Shop Pay first': '先 PayPal 和 Shop Pay', 'Lifestyle offer': '生活场景加购', 'Photography-first add-on': '摄影主导的加购', 'Choice offer': '二选一加购', 'Pick one extra product': '选一件加购', 'Quantity offer': '数量加购', 'Add two in one click': '一键加两件', 'Close-up offer': '特写加购', 'Macro product, quiet UI': '商品特写，界面克制', 'Ritual kit': '护理套装', 'Three-piece add-on': '三件套加购', 'Trial size': '试用装', 'Seven-day fallback': '七日试用挽回', 'Size compare': '规格对比', 'Full size vs mini': '正装对比迷你装', 'Last chance': '最后机会', 'Final offer before close': '关单前的最后优惠', 'Sample set': '小样套装', 'Three minis instead': '改送三件小样', 'Member price': '会员价', 'Insider fallback price': '会员挽回价', 'Tracking': '物流跟踪', 'Delivery steps after pay': '付款后的配送进度', 'Ask for a review': '邀请评价', 'Stars after confirmation': '确认后的星级评价', 'Give $10, get $10': '送 $10，得 $10', 'Share after the order': '下单后分享', 'Receipt emailed': '收据已发邮件', 'Check-your-inbox confirm': '请查收确认邮件', "What's next": '接下来', 'Unbox and care tips': '开箱与护理提示', 'Total': '共', 'Showing': '显示', 'pages': '个页面', 'No pages in this view.': '当前筛选下没有页面。', 'Duplicate': '复制', 'Customize': '装修', 'Edit': '装修', 'System': '系统', 'Saved': '已保存', 'Template': '模板', 'Add one more item': '再加一件', 'Save 20%': '立省 20%', 'Special price': '优惠价', 'auto-pick winner': '自动判赢', 'leading': '领先', 'Delete': '删除', 'Template deleted': '模板已删除', 'Saved from the builder': '从装修器保存',
+    'Funnel': '漏斗', 'Templates': '模板库', 'Pages': '页面', 'Manage reusable Checkout, Upsell, Downsell and Thank you page assets.': '管理可复用的结账、追加、降级和 Thank you 页面资产。', 'Theme settings': '主题设置', 'Create page': '新建页面', 'Please enter': '请输入', 'Please enter a page name': '请输入页面名称', 'Create successfully': '创建成功', 'Build once, use it in multiple purchase flows': '一次装修，复用到多个购买流程', 'Editing a page does not affect live purchase flows. After you confirm the changes, publish the purchase flow for buyers to see the new version.': '编辑页面不会影响已上线的购买流程。确认无误后，在购买流程中点击“发布”，买家才会看到新版本。', 'All pages': '全部页面', 'Published version': '已发布版本', 'No published version': '尚未发布', 'Draft version': '草稿版本', 'Used in': '使用于', 'Source': '来源', 'System starter': '系统起始页', 'Saved page': '已保存页面', 'Completion rate': '完成率', 'Take rate': '接受率', 'Recovery rate': '挽回率', 'Next-step click rate': '下一步点击率', 'Not live': '未上线', 'Page name': '页面名称', 'Untitled page': '未命名页面', 'A draft page is created first. It will not affect any purchase flow until you choose it in the flow canvas and publish the flow.': '系统会先创建草稿页面；只有在购买流程画布中选用并发布流程后，才会影响买家。', 'Create and edit': '创建并装修', 'Draft page created': '草稿页面已创建', 'Page duplicated': '页面已复制', 'Page cover': '页面封面', 'Change cover': '更换封面', 'Save cover': '保存封面', 'Cover updated': '封面已更新', 'Default': '默认', 'Choose a cover. This is the card face in Pages; it does not change the live buyer page.': '选择封面。封面只用于页面列表展示，不会改买家看到的已发布页面。', 'Classic checkout': '经典结账', 'Form and order summary': '表单 + 订单摘要', 'Express pay': '快捷支付', 'Wallets first, then card': '先钱包，再银行卡', 'Product first': '商品优先', 'Larger product, quieter form': '商品更大，表单更克制', 'Hero offer': '主推加购', 'One product, one-click add': '单品一键加购', 'Bundle add-on': '组合加购', 'Pair with the last purchase': '搭配上一单商品', 'Limited offer': '限时加购', 'Countdown + one-click add': '倒计时 + 一键加购', 'Smaller size': '更小规格', 'Lower-commitment fallback': '更低门槛的挽回', 'Discount-led recovery': '折扣主导的挽回', 'Soft alternative': '温和替代', 'Quiet second chance': '更克制的第二次机会', 'Order confirmed': '订单已确认', 'Check, receipt, next step': '对号、收据、下一步', 'Receipt first': '收据优先', 'Order details up front': '先看订单明细', 'Confirmation + store return': '确认后回到店铺', 'Mobile checkout': '手机结账', 'Single-column phone layout': '单栏手机布局', 'Trust checkout': '信任结账', 'Guarantee and secure pay': '保障与安全支付', 'Dark checkout': '深色结账', 'Charcoal luxury pay': '炭黑奢华支付', 'Gift checkout': '礼物结账', 'Gift note beside the order': '订单旁的礼物留言', 'Wallet checkout': '钱包结账', 'PayPal and Shop Pay first': '先 PayPal 和 Shop Pay', 'Lifestyle offer': '生活场景加购', 'Photography-first add-on': '摄影主导的加购', 'Choice offer': '二选一加购', 'Pick one extra product': '选一件加购', 'Quantity offer': '数量加购', 'Add two in one click': '一键加两件', 'Close-up offer': '特写加购', 'Macro product, quiet UI': '商品特写，界面克制', 'Ritual kit': '护理套装', 'Three-piece add-on': '三件套加购', 'Trial size': '试用装', 'Seven-day fallback': '七日试用挽回', 'Size compare': '规格对比', 'Full size vs mini': '正装对比迷你装', 'Last chance': '最后机会', 'Final offer before close': '关单前的最后优惠', 'Sample set': '小样套装', 'Three minis instead': '改送三件小样', 'Member price': '会员价', 'Insider fallback price': '会员挽回价', 'Tracking': '物流跟踪', 'Delivery steps after pay': '付款后的配送进度', 'Ask for a review': '邀请评价', 'Stars after confirmation': '确认后的星级评价', 'Give $10, get $10': '送 $10，得 $10', 'Share after the order': '下单后分享', 'Receipt emailed': '收据已发邮件', 'Check-your-inbox confirm': '请查收确认邮件', "What's next": '接下来', 'Unbox and care tips': '开箱与护理提示', 'Total': '共', 'Showing': '显示', 'pages': '个页面', 'templates': '个模板', 'No pages in this view.': '当前筛选下没有页面。', 'No templates yet.': '暂无模板。', 'Duplicate': '复制', 'Customize': '装修', 'Edit': '装修', 'System': '系统', 'Saved': '已保存', 'Template': '模板', 'Add one more item': '再加一件', 'Save 20%': '立省 20%', 'Special price': '优惠价', 'auto-pick winner': '自动判赢', 'leading': '领先', 'Delete': '删除', 'Template deleted': '模板已删除', 'Saved from the builder': '从装修器保存',
+
+    'Start from': '基于', 'Starter pages': '开箱页面', 'Offer templates': '加购模板', 'Online Default': '线上 Default', 'Advanced variants': '进阶变体', 'Advanced variant': '进阶变体', 'Your pages': '已建页面', 'Seed': '种子', 'Starter': '起始', 'Ready': '可用', 'M1 ready': '可用', 'Upsell / Downsell': '追加 / 降级',
+    'Default Checkout': 'Default Checkout', 'Default Offer': 'Default Offer', 'Default Thank You': 'Default Thank You',
+    'No templates in this view.': '此分类下暂无模板。',
+    'Online Default templates for Checkout, Offer, and Thank you. Advanced variants are optional layouts — not the live Default pages.': '线上 Default 覆盖 Checkout、Offer、Thank you。进阶变体是可选布局，不是线上当前 Default 页。',
+    'Create': '新建', 'Use template': '新建', 'Create from template': '新建', 'Customer preview': '预览', 'Template preview': '模板预览',
+    'Tall Product Card': 'Tall Product Card', 'Small Product Card': 'Small Product Card', 'VSL One': 'VSL One',
+    'TSL One': 'TSL One', 'TSL Two': 'TSL Two', 'Bold Warning': 'Bold Warning', 'Classic': 'Classic',
+    'draft': '草稿', 'Draft': '草稿',
+    'Templates stay read-only': '模板库只读', 'Create copies a template into a new Pages draft. Editing the draft never changes the library.': '「新建」会把模板复制到 Pages 草稿；改草稿不会改模板库。',
+    'Use template deep-copies sections into a new Pages draft. Editing never changes the library seed.': '「新建」会把模板复制到 Pages 草稿；改草稿不会改模板库。',
+    'Single-product Upsell / Downsell starters. Create a draft page, then edit sections in Theme Editor.': '单品追加/降级起始模板。先建草稿页，再在 Theme Editor 改区块。',
+    'Editing a page does not affect live purchase flows. After you confirm the changes, publish the purchase flow for shoppers to see the new version.': '编辑页面不会影响已上线的购买流程。确认无误后，在购买流程中点击“发布”，买家才会看到新版本。',
     'Collecting data — no winner yet': '数据收集中——暂无获胜方', 'Edit A': '装修 A', 'Edit B': '装修 B', 'Remove A/B': '移除 A/B',
     'Fit': '适应', 'Reset layout': '重置布局', 'Reset funnel': '重置漏斗', 'Tidy layout': '整理布局', 'Layout tidied': '已整理布局', 'YES': '接受', 'NO': '拒绝',
     'Add page': '加页面', 'Remove page': '移除页面', 'Page added': '已加页面', 'Page removed': '已移除页面', 'Click a node to branch from it · drag the title bar to move': '点选节点,新页面从它分支 · 拖标题栏可移动',
@@ -4138,7 +4832,16 @@
   });
   Object.assign(ZH, {
     'Purchase flows': '购买流程', 'Back to purchase flows': '返回购买流程', 'Create purchase flow': '新建购买流程', 'Status': '状态',
-    'All': '全部', 'Live': '已启用', 'Draft': '草稿', 'Priority': '优先级', 'Traffic': '流量', 'Explain priority': '说明优先级', 'When multiple live purchase flows match the same cart, the one with the higher number is used first.': '当多个已上线购买流程同时匹配同一购物车时，数值更高的流程会优先使用。', 'Manage priorities': '管理优先级', 'Save priorities': '保存优先级', 'Priorities saved': '优先级已保存',
+    'All': '全部', 'Live': '已启用', 'Draft': '草稿', 'Paused': '已暂停', 'Priority': '优先级', 'Traffic': '流量', 'Explain priority': '说明优先级', 'When multiple live purchase flows match the same cart, the one with the higher number is used first.': '当多个已上线购买流程同时匹配同一购物车时，数值更高的流程会优先使用。', 'Manage priorities': '管理优先级', 'Save priorities': '保存优先级', 'Priorities saved': '优先级已保存',
+    'Pause purchase flow': '暂停购买流程', 'Resume purchase flow': '恢复购买流程', 'Pause purchase flow?': '暂停购买流程？',
+    'will stop matching new shoppers. They will continue to the next live purchase flow or Shopify Checkout.': '将停止匹配新买家。他们会进入下一条已启用的购买流程，或继续使用 Shopify Checkout。',
+    'Purchase flow paused': '购买流程已暂停', 'Purchase flow resumed': '购买流程已恢复',
+    'Update the journey before publishing.': '请先点击 Update 保存旅程，再发布。',
+    'Pausing…': '暂停中…', 'Resuming…': '恢复中…', 'Publishing…': '发布中…', 'Saving…': '保存中…',
+    'Journey was updated elsewhere': '旅程已被其他人更新',
+    'Someone else saved this purchase journey. Your local changes are kept. Discard them and reload the latest journey before editing again.': '其他人已保存此购买旅程。你的本地改动仍保留。请丢弃后重新加载最新旅程，再继续编辑。',
+    'Discard and reload': '丢弃并重新加载', 'Keep editing': '继续编辑',
+    'Opening theme editor…': '正在打开主题编辑器…', 'Opens the theme editor': '打开主题编辑器',
     'Higher numbers are checked first. Each purchase flow needs a unique priority.': '数值越大，系统越先检查；每条购买流程的优先级必须唯一。', 'Choose an unused priority greater than 0.': '请输入大于 0 且未被占用的优先级。', 'Priority must be a positive whole number.': '优先级必须是大于 0 的整数。', 'Each purchase flow needs a unique priority.': '每条购买流程的优先级必须唯一。',
     'checkout': '结账页面', 'upsell': '加购页', 'downsell': '降购页', 'Upsell page': 'Upsell 页面', 'Downsell page': 'Downsell 页面', 'No Upsell or Downsell': '不含 Upsell 或 Downsell 页面', 'offers': '优惠页面', 'No offers': '不含优惠页面',
     'Thank you page': 'Thank you 页面', 'Open': '打开', 'purchase flows': '条购买流程', 'per page': '条/页',
@@ -4243,7 +4946,7 @@
     'Split entered buyers between BestCheckout Checkout pages.': '在 BestCheckout 的多个结账页面之间分配进入流程的买家。',
     'Eligible carts begin here. Configure the Checkout page for this journey in the next step.': '符合条件的购物车从这里进入；请在下一步配置此购买路径的结账页面。',
     'After offers': '优惠之后',
-    'Purchase flow published': '购买流程已发布', 'Purchase flow updated': '购买流程已更新', 'Set as draft': '设为草稿', 'Purchase flow set as draft': '购买流程已设为草稿'
+    'Purchase flow published': '购买流程已发布', 'Purchase flow updated': '购买流程已更新', 'Delete purchase flow': '删除购买流程'
   });
   Object.assign(ZH, {
     'Set Checkout traffic rules': '设置结账流量规则',
@@ -4294,6 +4997,15 @@
     'First order or returning': '首单或复购',
     'Email marketing consent': '邮件营销订阅',
     'Last order date': '最近下单日期',
+    'Session': '会话',
+    'Session country': '会话国家',
+    'Country determined by the visitor IP address.': '按访客 IP 地址定位国家.',
+    'Product type': '商品类型',
+    'Select country': '选择国家',
+    'Select product type': '选择商品类型',
+    'No product types found.': '没有可选的商品类型.',
+    'Select a value from the list.': '请从列表中选择一个值.',
+    'This condition conflicts with another condition.': '此条件与另一条条件冲突.',
     'Storefront country': '店铺前台国家',
     'Cart subtotal': '购物车商品小计',
     'Cart currency': '购物车币种',
@@ -4352,6 +5064,7 @@
     'Arrange the pages shoppers see in this purchase flow.': '配置买家在此购买流程中看到的页面。',
     'Shoppers not matched by higher-priority purchase flows': '未被更高优先级购买流程命中的买家',
     'Create purchase flows, then open one to arrange Checkout pages, Upsells, Downsells, and Thank you pages.': '创建购买流程，再进入其中配置结账页面、Upsell、Downsell 和 Thank you 页面。',
+    'Create purchase flows, then arrange Checkout pages, Upsells, Downsells, and Thank you pages.': '创建购买流程，然后编排结账页面、Upsell、Downsell 和 Thank you 页面。',
     'A draft is created with Shopify Checkout as the safety route. Set the shopper entry from the flow after creating it.': '系统会先创建草稿，并保留 Shopify Checkout 作为安全兜底；创建后可在购买流程中配置买家入口。',
     'No conditions added. All eligible shoppers can enter this purchase flow.': '尚未添加条件，所有符合资格的买家都可进入此购买流程。',
     'Name the draft and set shopper conditions directly.': '命名草稿并直接设置买家条件。',
@@ -4392,10 +5105,19 @@
     'All other customers': '其他所有客户',
     'All eligible customers': '所有符合条件的客户',
     'All customers': '所有客户',
+    'Publish the page for shoppers to see it': '发布页面后买家才能看到',
+    'Editing creates a draft. Publishing the page updates what shoppers see. You do not need to republish the purchase flow for page content changes.': '编辑只改草稿。发布页面后买家才会看到新内容；页面内容变更不必重新发布购买流程。',
+    'A draft page is created first. Shoppers only see a page after you publish it. Choosing it in a purchase flow does not publish the page.': '系统会先创建草稿页面；只有发布页面后买家才能看到。在购买流程中选用页面不会自动发布。',
+    'Only live purchase flows participate in matching. When several live purchase flows match, the flow with the higher priority value is used. A live flow with no entry conditions matches every shopper and blocks lower-priority flows. Carts that do not match continue to Shopify Checkout.': '只有已上线的购买流程参与匹配。多条同时匹配时，优先级数值更高的生效。已上线且无进入条件的流程会匹配所有买家，并挡住更低优先级的流程。未匹配的购物车继续进入 Shopify Checkout。',
+    'Only live purchase flows participate in matching. When several live purchase flows match, the flow with the higher priority value is used. Carts that do not match continue to Shopify Checkout.': '只有已上线的购买流程参与匹配。多条同时匹配时，优先级数值更高的生效。未匹配的购物车继续进入 Shopify Checkout。',
+    'Purchase flow updated. New shoppers use the new snapshot; shoppers already in checkout keep the previous one.': '购买流程已更新。新买家走新快照；已在结账中的买家仍走原快照。',
+    'Pause this purchase flow before deleting it.': '请先暂停该购买流程，再删除。',
+    'Offer products and discounts are set on the Upsell or Downsell page, not on the purchase flow.': '报价商品与折扣在 Upsell / Downsell 页面中配置，不在购买流程里配置。',
+    'Per-page A/B testing is not available. Use a Checkout A/B purchase flow and set traffic weights.': '不支持单页 A/B。请使用结账页 A/B 购买流程并设置流量比例。',
     'Customers not matched by higher-priority purchase flows': '未被更高优先级购买流程命中的客户',
     'A focused checkout for all other customers, followed by the Thank you page.': '为其他客户提供简洁结账，完成后直接进入 Thank you 页面。',
     'A draft is created with Shopify Checkout as the safety route. Set the customer entry from the flow after creating it.': '系统会先创建草稿，并保留 Shopify Checkout 作为安全兜底；创建后可在购买流程中配置客户入口。',
-    'No conditions added. All eligible customers can enter this purchase flow.': '尚未添加条件，所有符合资格的客户都可以进入此购买流程。',
+    'No conditions added. All customers can enter this purchase flow.': '尚未添加条件，所有客户都可以进入此购买流程。',
     'How entered customers are distributed': '进入该流程的客户如何分流',
     'Split entered customers between BestCheckout Checkout pages.': '在 BestCheckout 的多个结账页面之间分配进入流程的客户。',
     'Customer entry': '客户入口',
@@ -4406,12 +5128,12 @@
     'No user attributes added. All customers can enter this flow.': '尚未添加用户属性，所有客户都可以进入这条流程。',
     'Configure customer entry': '配置客户入口',
     'Add cart, storefront, or customer conditions. Every condition must match before a customer enters this flow.': '可添加购物车、店铺上下文或客户条件；客户须同时满足全部条件，才会进入此购买流程。',
-    'Customer attributes apply only to recognized Shopify customers. Customers who are not recognized or do not match continue to Shopify Checkout.': '客户属性仅适用于已识别的 Shopify 客户；未识别或不符合条件的客户会继续进入 Shopify Checkout。',
+    'Customer history fields (first order, tags, past orders, spend, last order, email consent) only match signed-in Shopify customers. Guests never match those fields — including “is not” rules — and continue to Shopify Checkout unless other conditions match.': '客户历史类条件（首单/复购、标签、历史订单、累计消费、上次下单、邮件订阅）仅匹配已登录的 Shopify 客户。游客永远不满足这些条件（包括“不是”写法），除非还有其他可匹配条件，否则继续进入 Shopify Checkout。',
     'Customer entry saved': '客户入口已保存',
     'Customers who do not match this flow continue to Shopify Checkout.': '未命中此购买流程的客户会继续进入 Shopify Checkout。',
     'Higher values win. If several purchase flows match, customers enter only the highest-priority flow.': '优先级数值越大越先命中；多个购买流程同时命中时，客户只会进入优先级最高的一条。',
     'A customer enters only when every condition below matches.': '客户必须同时满足以下所有条件，才会进入此购买流程。',
-    'Combine customer identity, storefront context, and cart conditions. Customer order and tag conditions apply only to signed-in customers.': '可组合客户身份、店铺前台上下文和购物车条件。客户订单与标签条件仅适用于已登录的客户。',
+    'Combine customer identity, storefront context, and cart conditions. Customer history fields never match guests — including “is not” rules.': '可组合客户身份、店铺前台上下文和购物车条件。客户历史类条件永远不匹配游客（包括“不是”写法）。',
     'Save customer entry': '保存客户入口',
     'Traffic source — customers enter the funnel here': '流量来源——客户从这里进入购买流程',
     'First decide who enters this Purchase flow, then decide which Checkout those customers use.': '先确定哪些客户进入此购买流程，再决定这些客户使用哪一种结账路径。',
@@ -4429,6 +5151,12 @@
     'Default Checkout': '默认结账页',
     'Checkout A': '结账页 A',
     'Checkout B': '结账页 B',
+    'Default': '默认',
+    'Checkout - Variant A': 'Checkout - Variant A',
+    'Checkout - Variant B': 'Checkout - Variant B',
+    'Returning Customer Offer': 'Returning Customer Offer',
+    'New Customer Offer': 'New Customer Offer',
+    'Default Thank You': 'Default Thank You',
     'Default Thank you': '默认 Thank you 页面',
     'New customer Upsell': '新客户 Upsell',
     'New customer Downsell': '新客户 Downsell',
