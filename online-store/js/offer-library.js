@@ -9,7 +9,7 @@
 
   // Local preview fixtures only. Saved media settings are never backfilled.
   const MOCK_PRODUCT_IMAGES = ['front', 'side', 'top', 'detail', 'set']
-    .map(view => '../online-store/assets/mock/product-gallery.svg#' + view);
+    .map(view => 'online-store/assets/mock/product-gallery.svg#' + view);
 
   function policy() {
     return {

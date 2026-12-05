@@ -762,7 +762,7 @@
     const price = +product.price;
     const compareAt = +(product.compareAt || product.price).toFixed(2);
     const images = [product.image].concat(['side', 'top', 'detail', 'set']
-      .map(view => '../online-store/assets/mock/product-gallery.svg#' + view));
+      .map(view => 'online-store/assets/mock/product-gallery.svg#' + view));
     const variants = (product.variants || []).map((variant, variantIndex) => {
       const variantPrice = +variant.price;
       const variantCompare = +(variant.compareAt || variant.price).toFixed(2);
