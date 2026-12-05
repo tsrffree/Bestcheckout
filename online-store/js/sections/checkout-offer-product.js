@@ -179,6 +179,69 @@
   }
   const availableVariant = (variant) => variant && variant.available !== false && +variant.price > 0 &&
     (variant.inventory == null || variant.inventory > 0 || variant.allowOversell);
+  // One renderer is shared by the initial preview and interactive variant updates.
+  const variantPickerMarkup = (s, product, selectedId, alreadyAdded, cur) => {
+    const variants = product.variants || [];
+    const selected = variants.find(v => v.id === selectedId);
+    const parts = v => String(v.title || '').split(/\s*\/\s*/);
+    const selectedParts = selected ? parts(selected) : [];
+    const axes = Array.isArray(product.optionAxes) && product.optionAxes.length
+      ? product.optionAxes : Array.from({ length: Math.max(1, ...variants.map(v => parts(v).length)) }, (_, i) => ({
+        name: i === 0 && variants.some(v => parts(v).length > 1) ? 'Color' : i === 1 ? 'Size' : (s.variant_label || product.variantLabel || 'Variant'),
+        values: [...new Set(variants.map(v => parts(v)[i]).filter(Boolean))].map(value => ({ value })),
+      }));
+    const priceLabel = v => s.show_variant_price ? ' · ' + formatMoney(+v.price || +product.price || 0, cur) : '';
+    const options = variants.filter(v => !s.hide_sold_out || availableVariant(v)).map(v =>
+      '<option value="' + esc(v.id) + '" data-base-price="' + (+v.price || +product.price || 0) +
+      '" data-compare="' + (+v.compareAt || 0) + '" data-inventory="' + stockCount(product, v) +
+      '" data-image="' + esc(v.image || product.image || '') + '"' +
+      (!availableVariant(v) ? ' disabled' : '') + (v.id === selectedId ? ' selected' : '') +
+      '>' + esc(v.title) + priceLabel(v) + '</option>').join('');
+    const combined = s.combine_variants_dropdown && s.picker_type === undefined;
+    const select = '<select data-offer-variant aria-label="' + esc(s.variant_label || 'Variant') + '"' +
+      (combined ? '' : ' class="cko-variant-hidden" hidden') + (alreadyAdded ? ' disabled' : '') + '>' +
+      (!selected ? '<option value="" selected>Select</option>' : '') + options + '</select>';
+    if (combined) return '<label class="cko-choice cko-variant-choice">' +
+      (s.show_group_title === false ? '' : '<span>' + esc(s.variant_label || 'Variant') + '</span>') + select + '</label>';
+    const groups = axes.map((axis, i) => {
+      const colorAxis = /colou?r/i.test(axis.name || '') || (i === 0 && axes.length > 1);
+      const swatches = colorAxis && s.swatches !== false;
+      const dropdown = s.picker_type === 'dropdown' && !swatches;
+      const shape = swatches ? (s.shape || 'normal') : 'normal';
+      const style = swatches ? (s.swatch_style || 'color') : 'text';
+      const values = (axis.values || []).map((opt, index) => {
+        const value = String(opt.value || opt);
+        const candidates = variants.filter(v => parts(v)[i] === value);
+        const compatible = candidates.filter(v => parts(v).every((part, j) => j >= i || !selectedParts[j] || part === selectedParts[j]));
+        const available = compatible.some(availableVariant);
+        if (s.hide_sold_out && !available) return '';
+        const on = selectedParts[i] === value;
+        const match = compatible.find(availableVariant) || candidates.find(availableVariant) || candidates[0];
+        const label = value + (match ? priceLabel(match) : '');
+        if (dropdown) return '<option value="' + esc(value) + '"' + (on ? ' selected' : '') +
+          (!available ? ' disabled' : '') + '>' + esc(label) + '</option>';
+        const color = opt.color || (product.swatches || [])[index] ||
+          ({ sand: '#c8b6a6', sage: '#9fb0a0', indigo: '#4b0082' }[value.toLowerCase()]) ||
+          (window.CSS?.supports('color', value) ? value : '');
+        const image = opt.image || match?.image || product.image || '';
+        const visual = style === 'image' && image
+          ? '<img src="' + esc(image) + '" alt="' + esc(value) + '">'
+          : style === 'color' && color ? '<span style="background:' + esc(color) + '"></span>' : esc(label);
+        return '<button type="button" class="cko-variant-option' + (on ? ' on' : '') +
+          '" data-offer-axis="' + i + '" data-axis-value="' + esc(value) + '" aria-pressed="' + on +
+          '" aria-label="' + esc(axis.name + ': ' + value) + '" title="' + esc(value) + '"' +
+          (alreadyAdded || !available ? ' disabled' : '') + '>' + visual + '</button>';
+      }).join('');
+      return '<div class="cko-axis">' + (s.show_group_title === false ? '' :
+        '<div class="cko-axis-label">' + esc(axis.name) + ': <strong>' + esc(selectedParts[i] || '') + '</strong></div>') +
+        (dropdown ? '<select class="cko-axis-select" data-offer-axis-select="' + i + '" aria-label="' + esc(axis.name) + '"' +
+          (alreadyAdded ? ' disabled' : '') + '>' + (!selected ? '<option value="" selected>Select</option>' : '') + values + '</select>' :
+          '<div class="cko-variant-options" data-swatch-style="' + style + '" data-swatch-shape="' + shape +
+          '" data-swatch-ring="' + (swatches && !!s.swatch_ring) + '" data-size-style="' +
+          (!swatches && s.picker_type !== 'dropdown' ? s.size_style || 'default' : 'default') + '">' + values + '</div>') + '</div>';
+    }).join('');
+    return '<div class="cko-axes" data-variant-picker>' + groups + select + '</div>';
+  };
   const stockCount = (product, variant) => {
     if (variant && variant.inventory != null && variant.inventory !== '') return Math.max(0, +variant.inventory || 0);
     if (product && product.inventory != null && product.inventory !== '') return Math.max(0, +product.inventory || 0);
@@ -656,7 +719,9 @@
     s.show_variant = !!variant;
     if (variant) {
       const vs = variant.settings || {};
-      ['variant_preselect', 'show_variant_price', 'combine_variants_dropdown', 'variant_label'].forEach((k) => {
+      ['variant_preselect', 'show_variant_price', 'combine_variants_dropdown', 'variant_label',
+        'hide_sold_out', 'picker_type', 'swatches', 'swatch_style', 'shape', 'size_style',
+        'swatch_ring', 'show_group_title'].forEach((k) => {
         if (vs[k] !== undefined) s[k] = vs[k];
       });
     }
@@ -1097,65 +1162,9 @@
         const amount = moneyLabel(roundCurrency(quote.subtotal + fee, cur));
         const alreadyAdded = acceptedIds().indexOf(product.id) >= 0;
         const accept = alreadyAdded ? 'Added to order' : acceptTemplate.replace(/\{amount\}/g, amount);
-        const axes = variantAxes(product, variants);
-        const selectedParts = String(selectedVariant.title || '').split(/\s*\/\s*/);
-        const selectedColor = selectedParts[0] || '';
-        const selectedSize = selectedParts[1] || '';
         let variant = '';
         if (s.show_variant !== false && variants.length) {
-          const withPrice = (title, price) => s.show_variant_price
-            ? (esc(title) + ' · ' + formatMoney(price, cur)) : esc(title);
-          if (s.combine_variants_dropdown || !(axes && axes.length >= 2)) {
-            const emptyOpt = needsVariant
-              ? '<option value="" data-base-price="' + (+product.price || 0) + '" selected>Select</option>' : '';
-            const variantOptions = variants.map((v) => '<option value="' + esc(v.id) + '"' +
-              ' data-base-price="' + (+v.price || +product.price || 0) + '" data-compare="' + (+v.compareAt || 0) + '"' +
-              ' data-inventory="' + stockCount(product, v) + '"' +
-              ' data-image="' + esc(v.image || product.image || '') + '"' +
-              (!availableVariant(v) ? ' disabled' : '') +
-              (!needsVariant && v.id === selectedVariant.id ? ' selected' : '') + '>' +
-              withPrice(v.title, +v.price || +product.price || 0) + '</option>').join('');
-            variant = '<label class="cko-choice cko-variant-choice"><span>' +
-              esc(s.variant_label || product.variantLabel || 'Variant') + '</span>' +
-              '<select data-offer-variant' + (alreadyAdded ? ' disabled' : '') + '>' + emptyOpt + variantOptions + '</select></label>';
-          } else {
-            const colorAxis = axes[0]; const sizeAxis = axes[1];
-            const colorBtns = (colorAxis.values || []).map((opt) => {
-              const value = opt.value || opt;
-              const color = opt.color || '';
-              const on = !needsVariant && value === selectedColor;
-              return '<button type="button" class="cko-swatch' + (on ? ' on' : '') + '" data-offer-color="' + esc(value) + '"' +
-                ' aria-label="Color: ' + esc(value) + '" title="' + esc(value) + '" aria-pressed="' + (on ? 'true' : 'false') + '"' +
-                (alreadyAdded ? ' disabled' : '') +
-                (color ? ' style="--cko-swatch:' + esc(color) + '"' : '') +
-                '><span>' + esc(String(value).charAt(0)) + '</span></button>';
-            }).join('');
-            const sizeBtns = (sizeAxis.values || []).map((opt) => {
-              const value = opt.value || opt;
-              const match = findVariant(variants, selectedColor || ((colorAxis.values || [])[0] || {}).value || (colorAxis.values || [])[0], value);
-              const disabled = alreadyAdded || !match || !availableVariant(match);
-              const on = !needsVariant && value === selectedSize;
-              const priceBit = (s.show_variant_price && match) ? (' · ' + formatMoney(+match.price || 0, cur)) : '';
-              return '<button type="button" class="cko-size' + (on ? ' on' : '') + (disabled && !on ? ' off' : '') + '" data-offer-size="' + esc(value) + '"' +
-                (disabled ? ' disabled' : '') + '>' + esc(value) + priceBit + '</button>';
-            }).join('');
-            const hidden = variants.map((v) => '<option value="' + esc(v.id) + '"' +
-              ' data-base-price="' + (+v.price || +product.price || 0) + '" data-compare="' + (+v.compareAt || 0) + '"' +
-              ' data-inventory="' + stockCount(product, v) + '"' +
-              ' data-image="' + esc(v.image || product.image || '') + '"' +
-              ' data-color="' + esc(String(v.title || '').split(/\s*\/\s*/)[0] || '') + '"' +
-              ' data-size="' + esc(String(v.title || '').split(/\s*\/\s*/)[1] || '') + '"' +
-              (!availableVariant(v) ? ' disabled' : '') +
-              (!needsVariant && v.id === selectedVariant.id ? ' selected' : '') + '>' + esc(v.title) + '</option>').join('');
-            variant =
-              '<div class="cko-axes">' +
-                '<div class="cko-axis"><div class="cko-axis-label">Color: <strong data-offer-color-label>' + esc(selectedColor) + '</strong></div>' +
-                  '<div class="cko-swatches">' + colorBtns + '</div></div>' +
-                '<div class="cko-axis"><div class="cko-axis-label">Size: <strong data-offer-size-label>' + esc(selectedSize) + '</strong></div>' +
-                  '<div class="cko-sizes">' + sizeBtns + '</div></div>' +
-                '<select class="cko-variant-hidden" data-offer-variant hidden>' + hidden + '</select>' +
-              '</div>';
-          }
+          variant = variantPickerMarkup(s, product, selectedVariant.id, alreadyAdded, cur);
         }
         const maxQty = bounds.max;
         const minQty = bounds.min;
@@ -1621,8 +1630,10 @@
       let adding = false;
       const disableCardChoices = (card, disabled) => {
         if (!card) return;
-        card.querySelectorAll('[data-offer-variant],[data-offer-qty],[data-offer-purchase],[data-offer-color],[data-offer-size],[data-offer-qty-dec],[data-offer-qty-inc]').forEach((control) => {
-          control.disabled = !!disabled;
+        card.querySelectorAll('[data-offer-variant],[data-offer-axis],[data-offer-axis-select],[data-offer-qty],[data-offer-purchase],[data-offer-color],[data-offer-size],[data-offer-qty-dec],[data-offer-qty-inc]').forEach((control) => {
+          if (disabled && !control.hasAttribute('data-before-accept-disabled')) control.dataset.beforeAcceptDisabled = String(control.disabled);
+          control.disabled = disabled || control.dataset.beforeAcceptDisabled === 'true';
+          if (!disabled) delete control.dataset.beforeAcceptDisabled;
         });
         if (qtyHost(card) !== card) qtyHost(card).querySelectorAll('[data-offer-qty],[data-offer-qty-dec],[data-offer-qty-inc]').forEach(control => { control.disabled = !!disabled; });
       };
@@ -1847,7 +1858,30 @@
       el.querySelectorAll('[data-offer-card]').forEach((card) => {
         const variant = card.querySelector('[data-offer-variant]');
         const qty = qtyHost(card).querySelector('[data-offer-qty]');
-        if (variant) variant.addEventListener('change', () => updateCard(card));
+        const chooseAxis = (axis, value) => {
+          if (done || adding || !value) return;
+          const product = resolveRecommendation(settings, ctx).products.find(p => p.id === card.dataset.offerId);
+          if (!product) return;
+          const variants = product.variants || [];
+          const select = card.querySelector('[data-offer-variant]');
+          const current = variants.find(v => v.id === select?.value);
+          const parts = String(current?.title || '').split(/\s*\/\s*/);
+          const candidates = variants.filter(v => availableVariant(v) && String(v.title).split(/\s*\/\s*/)[axis] === value);
+          const match = candidates.find(v => String(v.title).split(/\s*\/\s*/).every((p, i) => i === axis || !parts[i] || p === parts[i])) ||
+            candidates.find(v => String(v.title).split(/\s*\/\s*/).every((p, i) => i >= axis || !parts[i] || p === parts[i]));
+          if (!match) return;
+          const picker = card.querySelector('[data-variant-picker]');
+          if (picker) picker.outerHTML = variantPickerMarkup(settings, product, match.id, false, currency);
+          updateCard(card);
+        };
+        card.addEventListener('click', event => {
+          const button = event.target.closest('[data-offer-axis]');
+          if (button && !button.disabled) chooseAxis(+button.dataset.offerAxis, button.dataset.axisValue);
+        });
+        card.addEventListener('change', event => {
+          if (event.target.matches('[data-offer-axis-select]')) chooseAxis(+event.target.dataset.offerAxisSelect, event.target.value);
+          else if (event.target.matches('[data-offer-variant]')) updateCard(card);
+        });
         if (qty) qty.addEventListener('change', () => updateCard(card));
         card.querySelectorAll('[data-offer-media]').forEach((dot) => {
           dot.addEventListener('click', () => {
@@ -2174,6 +2208,17 @@
   .cko-axis{display:flex;flex-direction:column;gap:8px}
   .cko-axis-label{font-size:13px;color:var(--ck-text);line-height:1.3}
   .cko-axis-label strong{font-weight:650}
+  .cko-variant-options{display:flex;flex-wrap:wrap;gap:8px;min-width:0}
+  .cko-variant-option{box-sizing:border-box;max-width:100%;overflow-wrap:anywhere;min-width:38px;min-height:38px;padding:7px 10px;border:1px solid #ddd;border-radius:5px;background:#fff;color:var(--ck-text);font:inherit;cursor:pointer;overflow:hidden}
+  .cko-variant-option.on{border-color:var(--ck-text);background:var(--ck-text);color:var(--ck-bg,#fff)}
+  .cko-variant-option:disabled{opacity:.4;cursor:default;text-decoration:line-through}
+  .cko-variant-option img,.cko-variant-option>span{display:block;width:100%;height:100%;object-fit:cover;border-radius:inherit}
+  .cko-variant-options[data-swatch-style="image"] .cko-variant-option,.cko-variant-options[data-swatch-style="color"] .cko-variant-option{width:40px;height:40px;flex-shrink:0;padding:3px;background:#fff;color:var(--ck-text)}
+  .cko-variant-options[data-swatch-shape="circle"] .cko-variant-option{border-radius:50%}
+  .cko-variant-options[data-swatch-shape="square"] .cko-variant-option{border-radius:0}
+  .cko-variant-options[data-swatch-ring="true"] .cko-variant-option.on{box-shadow:0 0 0 2px var(--ck-text)}
+  .cko-variant-options[data-size-style="outline"] .cko-variant-option.on{background:transparent;color:var(--ck-text);border-width:2px}
+  .cko-axis-select{max-width:100%;min-width:0;padding:9px;border:1px solid #ddd;background:#fff;color:var(--ck-text);font:inherit}
   .cko-swatches{display:flex;flex-wrap:wrap;gap:10px}
   .cko-swatch{width:32px;height:32px;padding:0;border:1px solid rgba(221,221,221,.8);border-radius:50%;background:#fff;display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
   .cko-swatch span{width:24px;height:24px;border-radius:50%;background:var(--cko-swatch,#c8c8c8);color:transparent;font-size:0;line-height:0;display:flex;align-items:center;justify-content:center}
