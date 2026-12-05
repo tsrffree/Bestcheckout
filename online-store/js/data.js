@@ -761,18 +761,21 @@
   const offerCatalog = () => SAMPLE.products.map((product, index) => {
     const price = +product.price;
     const compareAt = +(product.compareAt || product.price).toFixed(2);
-    const variants = (product.variants || []).map((variant) => {
+    const images = [product.image].concat(['side', 'top', 'detail', 'set']
+      .map(view => '../online-store/assets/mock/product-gallery.svg#' + view));
+    const variants = (product.variants || []).map((variant, variantIndex) => {
       const variantPrice = +variant.price;
       const variantCompare = +(variant.compareAt || variant.price).toFixed(2);
       return {
         id: variant.id, title: variant.title, price: variantPrice, compareAt: variantCompare,
+        image: variant.image || images[variantIndex % images.length],
         total: variantPrice, savings: 'Save ' + Math.max(0, Math.round((1 - variantPrice / variantCompare) * 100)) + '%',
         available: variant.available !== false,
         inventory: variant.inventory == null ? (product.inventory == null ? 20 : product.inventory) : variant.inventory,
       };
     });
     return {
-      id: product.id, title: product.title, image: product.image, status: product.status, bestSellerRank: index + 1,
+      id: product.id, title: product.title, image: product.image, images, status: product.status, bestSellerRank: index + 1,
       published: product.published !== false, marketSupported: product.marketSupported !== false,
       available: product.available !== false, inventory: product.inventory == null ? 20 : product.inventory,
       subscription: product.subscription || null,

@@ -176,7 +176,7 @@
   .cksc-chip .cksc-ico{margin-top:0}
   .cksc-ico-img img{width:22px;height:22px;object-fit:cover;border-radius:6px;display:block}
   .cksc-body{min-width:0;flex:1}
-  .cksc-chip .cksc-body{flex:none}
+  .cksc-chip .cksc-body{flex:0 1 auto;overflow-wrap:anywhere}
   .cksc-head{font-weight:700;font-size:var(--ck-base-fs);line-height:1.4;margin-bottom:3px}
   .cksc-plain .cksc-head{font-size:24px;font-weight:400;line-height:1;margin:0 0 8px}
   .cksc-text{font-size:var(--ck-small-fs);line-height:1.6;opacity:.92}

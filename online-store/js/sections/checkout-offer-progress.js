@@ -186,17 +186,16 @@
   .ckop-chevron.ckop-flush,.ckop.ckop-flush,.ckop-bar.ckop-flush{padding-left:0;padding-right:0;padding-top:0;padding-bottom:0}
   .ckop-chevron.ckop-sized{height:var(--ckop-bar-h);padding-top:0;padding-bottom:0}
   .ckop-chevron.ckop-sized .ckop-chev{min-height:var(--ckop-bar-h);height:var(--ckop-bar-h);padding-top:0;padding-bottom:0;box-sizing:border-box}
-  .ckop-chev{position:relative;flex:1;display:flex;align-items:center;justify-content:center;min-height:44px;padding:10px 28px 10px 36px;background:var(--ckop-inactive,#E8EAED);color:#6B7280;clip-path:polygon(0 0, calc(100% - 14px) 0, 100% 50%, calc(100% - 14px) 100%, 0 100%, 14px 50%);margin-left:-8px}
-  .ckop-chev:first-child{margin-left:0;padding-left:20px;clip-path:polygon(0 0, calc(100% - 14px) 0, 100% 50%, calc(100% - 14px) 100%, 0 100%)}
-  .ckop-chev:last-child{clip-path:polygon(0 0, 100% 0, 100% 100%, 0 100%, 14px 50%)}
+  /* Equal 12px tips and notches, overlapping by 8px, leave a parallel 4px seam. */
+  .ckop-chev{position:relative;flex:1 1 0;min-width:0;box-sizing:border-box;display:flex;align-items:center;justify-content:center;min-height:40px;height:40px;padding:0 16px;background:var(--ckop-inactive,#E8EAED);color:#6B7280;clip-path:polygon(0 0, calc(100% - 12px) 0, 100% 50%, calc(100% - 12px) 100%, 0 100%, 12px 50%);margin-left:-8px}
+  .ckop-chev:first-child{margin-left:0;clip-path:polygon(0 0, calc(100% - 12px) 0, 100% 50%, calc(100% - 12px) 100%, 0 100%)}
+  .ckop-chev:last-child{clip-path:polygon(0 0, 100% 0, 100% 100%, 0 100%, 12px 50%)}
   /* done = muted; only current uses active fill. Optional --ckop-done-* override completed look. */
   .ckop-chev.done{background:var(--ckop-done-bg,#D1D5DB);color:var(--ckop-done-text,#374151)}
   .ckop-chev.current{background:var(--ckop-active);color:#fff}
   /* Labels must fully show (no ellipsis). Prefer wrap over clipping when the chevron is narrow. */
   .ckop-chev-label{font-size:13px;font-weight:600;line-height:1.25;text-align:center;z-index:1;color:inherit;white-space:normal;overflow:visible;text-overflow:clip;max-width:100%;flex:1 1 auto;word-break:break-word}
-  .ckop-chev.has-mark{gap:6px;min-width:0;padding:10px 14px 10px 18px}
-  .ckop-chev.has-mark:first-child{padding-left:14px}
-  .ckop-chev.has-mark:last-child{padding-right:14px}
+  .ckop-chev.has-mark{gap:6px}
   .ckop-chev-mark{flex:none;width:22px;height:22px;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;line-height:1;background:rgba(255,255,255,.92);color:#374151;box-sizing:border-box;z-index:1}
   /* Done mark stays high-contrast (dark check on white). completed_text_color applies to the step label, not the glyph. */
   .ckop-chev.done .ckop-chev-mark{background:#fff;color:#4B5563}
@@ -218,11 +217,13 @@
   .ckpage.mob .ckop-chevron.ckop-flush,.ckpage.mob .ckop.ckop-flush,.ckpage.mob .ckop-bar.ckop-flush{padding:0}
   .ckpage.mob .ckop.ckop-bar{max-width:100%;width:100%;padding:12px 16px;box-sizing:border-box}
   .ckpage.mob .ckop{gap:8px}
+  .ckpage.mob .ckop-chevron{gap:0}
   .ckpage.mob .ckop-stage{flex:1 1 0;width:auto;min-width:0}
+  .ckpage.mob .ckop-line{flex:0 1 24px}
   .ckpage.mob .ckop-label{max-width:none;font-size:11px;white-space:normal;overflow:visible;text-overflow:clip;word-break:break-word}
-  .ckpage.mob .ckop-chev{min-height:40px;height:auto;min-width:0;padding:8px 16px 8px 20px;align-items:center}
-  .ckpage.mob .ckop-chev:first-child{padding-left:12px}
-  .ckpage.mob .ckop-chev.has-mark{padding:8px 12px 8px 14px;gap:4px;flex-wrap:nowrap}
+  .ckpage.mob .ckop-chev{min-height:var(--ckop-bar-h,40px);height:var(--ckop-bar-h,40px);min-width:0;padding:0 16px;align-items:center}
+  .ckpage.mob .ckop-chev.has-mark{gap:4px;flex-wrap:nowrap}
+  .ckpage.mob .ckop-chev-mark{width:18px;height:18px}
   /* Phone: wrap labels inside the chevron — never ellipsis / clip mid-word. */
   .ckpage.mob .ckop-chev-label{font-size:10px;line-height:1.25;white-space:normal;overflow:visible;text-overflow:clip;max-width:100%;word-break:break-word;hyphens:auto;text-align:center}
   .ckpage.mob .ckop-bar-lab{font-size:10px;white-space:normal;overflow:visible;text-overflow:clip;word-break:break-word}

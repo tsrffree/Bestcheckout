@@ -1199,6 +1199,7 @@
           const list = [];
           push(mediaSrc, list);
           if (!s.use_custom_image && (mode === 'carousel' || mode === 'thumbnails' || mode === 'numbers')) {
+            (product.images || []).forEach((src) => push(src, list));
             variants.forEach((v) => push(v.image, list));
             push(product.imageAlt, list);
             push(product.imageHover, list);

@@ -7,6 +7,10 @@
     return JSON.parse(JSON.stringify(v));
   }
 
+  // Local preview fixtures only. Saved media settings are never backfilled.
+  const MOCK_PRODUCT_IMAGES = ['front', 'side', 'top', 'detail', 'set']
+    .map(view => '../online-store/assets/mock/product-gallery.svg#' + view);
+
   function policy() {
     return {
       refund_policy_page: 'pg-refund',
@@ -253,11 +257,11 @@
         image_style: x.image_style || 'default',
         enable_zoom: x.enable_zoom !== false,
         use_custom_image: !!x.use_custom_image,
-        custom_image: x.custom_image || '',
-        custom_image_2: x.custom_image_2 || '',
-        custom_image_3: x.custom_image_3 || '',
-        custom_image_4: x.custom_image_4 || '',
-        custom_image_5: x.custom_image_5 || '',
+        custom_image: x.custom_image || MOCK_PRODUCT_IMAGES[0],
+        custom_image_2: x.custom_image_2 || MOCK_PRODUCT_IMAGES[1],
+        custom_image_3: x.custom_image_3 || MOCK_PRODUCT_IMAGES[2],
+        custom_image_4: x.custom_image_4 || MOCK_PRODUCT_IMAGES[3],
+        custom_image_5: x.custom_image_5 || MOCK_PRODUCT_IMAGES[4],
         sync_variant_image: x.use_custom_image ? false : (x.sync_variant_image !== false),
         image_position: (function () {
           var raw = opts.image_position || x.image_position || 'image_left';
@@ -480,7 +484,7 @@
         text_color: '#FFFFFF',
         background_color: '#FFFFFF',
         max_width: 553,
-        bar_height: 43,
+        bar_height: 40,
         track_inset: 'flush',
       }),
       intro,

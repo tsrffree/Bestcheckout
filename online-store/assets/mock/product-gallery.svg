@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="500" height="500" viewBox="0 0 500 500">
+  <view id="front" viewBox="0 0 500 500"/>
+  <view id="side" viewBox="500 0 500 500"/>
+  <view id="top" viewBox="1000 0 500 500"/>
+  <view id="detail" viewBox="1500 0 500 500"/>
+  <view id="set" viewBox="2000 0 500 500"/>
+  <defs>
+    <g id="box">
+      <path d="M90 24 180 70V168L90 214 0 168V70Z" fill="#c4a574" stroke="#8b6914" stroke-width="3" stroke-linejoin="round"/>
+      <path d="m0 70 90 44 90-44M90 114v100" fill="none" stroke="#8b6914" stroke-width="3"/>
+      <path d="m45 92 45-68 45 68" fill="#d4b896" stroke="#8b6914" stroke-width="2"/>
+      <rect x="72" y="128" width="36" height="28" rx="3" fill="#f5f0e6" stroke="#8b6914" stroke-width="2"/>
+    </g>
+  </defs>
+  <path fill="#f3f5f7" d="M0 0h500v500H0z"/>
+  <use href="#box" transform="translate(115 65) scale(1.5)"/>
+  <path fill="#e8edf0" d="M500 0h500v500H500z"/>
+  <use href="#box" transform="translate(900 65) scale(-1.5 1.5)"/>
+  <path fill="#eef1e9" d="M1000 0h500v500h-500z"/>
+  <g transform="translate(1250 250) rotate(-25)"><rect x="-135" y="-135" width="270" height="270" rx="8" fill="#c4a574" stroke="#8b6914" stroke-width="4"/><path d="M0-135v270" stroke="#e7d6bb" stroke-width="38"/><rect x="-85" y="-85" width="55" height="40" fill="#fff"/></g>
+  <path fill="#f0ede8" d="M1500 0h500v500h-500z"/>
+  <use href="#box" transform="translate(1400 -330) scale(4)"/>
+  <path fill="#e8eef3" d="M2000 0h500v500h-500z"/>
+  <use href="#box" transform="translate(2075 60) scale(1.2)"/>
+  <use href="#box" transform="translate(2210 210) scale(1)"/>
+</svg>
