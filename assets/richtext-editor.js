@@ -111,6 +111,43 @@
     editor.style.height = Math.max(minPx, editor.scrollHeight) + 'px';
   }
 
+  function safeTitleUrl(value) {
+    const url = String(value || '').trim();
+    return !!url && !/[\u0000-\u0020\u007f\\]/.test(url) &&
+      (/^https?:\/\/[^/]+/i.test(url) || /^mailto:[^@]+@/i.test(url) || /^\/(?!\/)/.test(url) || /^#/.test(url));
+  }
+
+  function cleanTitle(html) {
+    const doc = new DOMParser().parseFromString(String(html || ''), 'text/html');
+    const walk = (node) => {
+      if (node.nodeType === 3) return esc(node.textContent);
+      if (node.nodeType !== 1 || /^(SCRIPT|STYLE|IFRAME|OBJECT|SVG|MATH)$/.test(node.tagName)) return '';
+      let body = Array.from(node.childNodes).map(walk).join('');
+      if (/^(B|STRONG)$/.test(node.tagName)) body = '<b>' + body + '</b>';
+      if (/^(I|EM)$/.test(node.tagName)) body = '<i>' + body + '</i>';
+      if (node.tagName === 'SPAN') {
+        if (node.style.fontWeight === 'bold' || Number(node.style.fontWeight) >= 600) body = '<b>' + body + '</b>';
+        if (node.style.fontStyle === 'italic') body = '<i>' + body + '</i>';
+      }
+      if (node.tagName === 'A' && safeTitleUrl(node.getAttribute('href'))) body = '<a href="' + esc(node.getAttribute('href').trim()) + '">' + body + '</a>';
+      return body;
+    };
+    return Array.from(doc.body.childNodes).map(walk).join('');
+  }
+
+  function titleHtml(value, legacy) {
+    if (value && typeof value === 'object') return cleanTitle(value.html);
+    let html = esc(value || '');
+    if (legacy && legacy.bold) html = '<b>' + html + '</b>';
+    if (legacy && legacy.italic) html = '<i>' + html + '</i>';
+    return html;
+  }
+
+  function titleText(value) {
+    if (!value || typeof value !== 'object') return String(value || '');
+    return new DOMParser().parseFromString(cleanTitle(value.html), 'text/html').body.textContent;
+  }
+
   function render(opts) {
     opts = opts || {};
     const id = opts.id || ('bs-rt-' + Math.random().toString(36).slice(2, 10));
@@ -124,6 +161,7 @@
     const tall = autoHeight && isMultilineHtml(html);
     const variables = Array.isArray(opts.variables) ? opts.variables : [];
     const hasVars = variables.length > 0;
+    const inlineTitle = !!opts.inlineTitle;
 
     const sourcePath = opts.sourcePath || '';
     const sourcePill = connected
@@ -142,19 +180,20 @@
     return '<div class="bs-richtext' + (connected ? ' is-bound' : '') + (autoHeight ? ' is-autoheight' : '') + (tall ? ' is-tall' : '') +
       (hasVars ? ' has-vars' : '') + '" data-rt-root data-rt-id="' + esc(id) + '" data-rt-source-label="' + esc(sourceLabel) + '"' +
       (autoHeight ? ' data-rt-autoheight="1"' : '') +
+      (inlineTitle ? ' data-rt-inline-title="1"' : '') +
       (hasVars ? ' data-rt-has-vars="1"' : '') + ' ' + attrs + '>' +
       '<div class="bs-rt-toolbar">' +
-        blockMenuHtml(disabled) +
+        (inlineTitle ? '' : blockMenuHtml(disabled)) +
         btn('bold', 'Bold', '<b>B</b>', disabled) +
         btn('italic', 'Italic', '<i>I</i>', disabled) +
-        btn('insertUnorderedList', 'Bulleted list', I.bullet, disabled) +
-        btn('insertOrderedList', 'Numbered list', I.number, disabled) +
+        (inlineTitle ? '' : btn('insertUnorderedList', 'Bulleted list', I.bullet, disabled) +
+        btn('insertOrderedList', 'Numbered list', I.number, disabled)) +
         btn('createLink', 'Insert link', I.link, disabled) +
-        (hasVars ? varBtnHtml(disabled) : '') +
-        '<span class="bs-rt-more-wrap">' +
+        (hasVars && !inlineTitle ? varBtnHtml(disabled) : '') +
+        (inlineTitle ? '' : '<span class="bs-rt-more-wrap">' +
           btn('more', 'More formatting', I.more, disabled) +
           morePanelHtml(disabled) +
-        '</span>' +
+        '</span>') +
       '</div>' +
       editor +
     '</div>';
@@ -561,16 +600,30 @@
     const editor = el.querySelector('[data-rt-editor]');
     if (!editor) return;
     const bound = editor.getAttribute('data-rt-bound') === '1';
+    const inlineTitle = el.hasAttribute('data-rt-inline-title');
     const autoHeight = el.getAttribute('data-rt-autoheight') === '1' || !!opts.autoHeight;
     const variables = Array.isArray(opts.variables) ? opts.variables : [];
     if (autoHeight) el.classList.add('is-autoheight');
     const sync = () => {
       if (bound) return;
       if (autoHeight) refreshAutoHeight(el, editor);
-      onChange(key, editor.innerHTML, false);
+      onChange(key, inlineTitle ? { html: cleanTitle(editor.innerHTML) } : editor.innerHTML, false);
     };
     if (!bound) {
       editor.addEventListener('input', sync);
+      if (inlineTitle) {
+        editor.style.fontWeight = '400';
+        editor.style.fontStyle = 'normal';
+        editor.addEventListener('paste', (e) => {
+          e.preventDefault();
+          document.execCommand('insertText', false, e.clipboardData.getData('text/plain').replace(/\r?\n/g, ' '));
+          sync();
+        });
+        editor.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') e.preventDefault();
+          if ((e.ctrlKey || e.metaKey) && ['u'].includes(e.key.toLowerCase())) e.preventDefault();
+        });
+      }
       if (autoHeight) refreshAutoHeight(el, editor);
     }
 
@@ -744,6 +797,30 @@
       button.onmousedown = (e) => e.preventDefault();
       button.onclick = () => {
         if (button.disabled) return;
+        if (inlineTitle) {
+          let range = saveEditorSelection(editor);
+          if (!range) {
+            range = document.createRange();
+            range.selectNodeContents(editor);
+          }
+          restoreEditorSelection(editor, range);
+          if (cmd === 'createLink') {
+            let node = range.startContainer.nodeType === 1 ? range.startContainer : range.startContainer.parentElement;
+            const anchor = node.closest('a');
+            const link = anchor && editor.contains(anchor) ? anchor : null;
+            if (link) {
+              range.selectNodeContents(link);
+              restoreEditorSelection(editor, range);
+            }
+            const label = 'Link URL (leave empty to remove)';
+            const url = window.prompt(global.I18N && global.I18N.t ? global.I18N.t(label) : label, link ? link.getAttribute('href') : 'https://');
+            if (url === null) return;
+            restoreEditorSelection(editor, range);
+            if (!url.trim()) exec('unlink');
+            else if (safeTitleUrl(url)) exec('createLink', url.trim());
+            return;
+          }
+        }
         if (cmd === 'insertIcon') {
           openIconPicker(button, editor, sync);
           return;
@@ -888,6 +965,9 @@
   }
 
   global.BSRichText = {
+    titleHtml: titleHtml,
+    titleText: titleText,
+    cleanTitle: cleanTitle,
     icons: I,
     render: render,
     wire: wire,

@@ -198,7 +198,7 @@ function savingFields(defaults) {
     ] },
     title: { name: 'Title', icon: 'heading', unique: true, preview: '<div class="os-blkprev-title">Knitted Santa Wine Bottle Cover</div>', fields: [
       { key: 'alt_title_enabled', control: 'toggle', label: 'Display alternative product title', default: false, refreshPanel: true },
-      { key: 'alt_title', control: 'text', label: 'Alternative product title', default: '', visibleWhen: (v) => !!v.alt_title_enabled },
+      { key: 'alt_title', control: 'richtext', inlineTitle: true, autoHeight: true, label: 'Alternative product title', default: '', visibleWhen: (v) => !!v.alt_title_enabled },
       { key: 'title_size', control: 'range', label: 'Title font size', min: 10, max: 50, step: 1, unit: 'px', default: 30 },
       // Title description is freeform or metafield-backed — never product.description.
       { key: 'description', control: 'richtext', label: 'Description', default: '', maxlength: 1000, placeholder: 'Add description...', autoHeight: true,

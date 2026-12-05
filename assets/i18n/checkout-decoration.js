@@ -12,6 +12,7 @@
   if (!window.I18N || !window.I18N.extend) return;
 
   window.I18N.extend({
+    'Link URL (leave empty to remove)': '链接地址 (留空移除)',
     'Accept offer button': '接受优惠按钮',
     'Decline offer link': '拒绝优惠链接',
     'Add the current Product to the order': '将当前商品加入订单',

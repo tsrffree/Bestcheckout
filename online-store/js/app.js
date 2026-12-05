@@ -2263,13 +2263,17 @@
     if (f.autoHeight === false) return false;
     return !!f.autoHeight || isContentLikeField(f);
   }
-  function richTextControl(f, val, dk) {
+  function richTextControl(f, val, dk, ctx) {
     const variables = richtextVariables(f);
     const autoHeight = fieldUsesContentFit(f);
     if (window.BSRichText && typeof window.BSRichText.render === 'function') {
       window.BSRichText.ensureStyles();
       return window.BSRichText.render({
-        html: val || '',
+        html: f.inlineTitle ? window.BSRichText.titleHtml(val, {
+          bold: true,
+          italic: !!(ctx && ctx.sectionSettings && ctx.sectionSettings.offer_type_scale === 'stacked_promo'),
+        }) : val || '',
+        inlineTitle: !!f.inlineTitle,
         placeholder: f.placeholder || 'Add description...',
         connected: false,
         autoHeight: autoHeight,
@@ -2306,7 +2310,7 @@
       case 'textarea': case 'custom_css':
         return '<textarea class="os-input os-ta' + (f.control === 'custom_css' ? ' mono' : '') + '" ' + dk + (f.maxlength ? ' maxlength="' + f.maxlength + '"' : '') + ' rows="' + (f.control === 'custom_css' ? 4 : 3) + '" placeholder="' + esc(f.placeholder || '') + '">' + esc(val) + '</textarea>' + (f.maxlength ? '<div class="os-fhint">Max ' + f.maxlength + ' characters.</div>' : '');
       case 'richtext':
-        return richTextControl(f, val, dk);
+        return richTextControl(f, val, dk, ctx);
       case 'select':
         return '<select class="os-select" ' + dk + '>' + opts.map((o) => '<option value="' + esc(o.value) + '"' + (String(o.value) === String(val) ? ' selected' : '') + '>' + esc(o.label) + '</option>').join('') + '</select>';
       case 'segmented':

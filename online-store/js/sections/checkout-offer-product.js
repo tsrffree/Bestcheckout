@@ -1073,6 +1073,11 @@
       const titlePx = Number(titleDescSettings.title_size);
       const titleFont = titlePx > 0 && Number.isFinite(titlePx)
         ? 'font-size:' + Math.min(50, Math.max(10, titlePx)) + 'px' : '';
+      const formattedTitle = !!(s.alt_title_enabled && s.alt_title && typeof s.alt_title === 'object' && window.BSRichText);
+      const alternativeTitle = window.BSRichText ? window.BSRichText.titleText(s.alt_title) : String(s.alt_title || '');
+      const titleMarkup = (fallback) => formattedTitle && alternativeTitle.trim()
+        ? window.BSRichText.titleHtml(s.alt_title) : esc(s.alt_title_enabled && alternativeTitle.trim() ? alternativeTitle : fallback);
+      const titleStyle = titleFont + (formattedTitle && alternativeTitle.trim() ? ';font-style:normal;font-weight:400' : '');
       let outsideAbove = '', breakdownBottom = '';
       const cardHtml = products.map((product, index) => {
         const variants = Array.isArray(product.variants) ? product.variants : [];
@@ -1237,7 +1242,7 @@
           '<div class="cko-media' + (s.image_ratio === 'portrait' && mediaFit === 'contain' ? ' cko-natural-height' : '') + (hasRealMedia ? '' : ' is-skeleton') + '" role="img" aria-label="' +
           esc(product.title || 'Offer product') + '" style="--cko-frame-ratio:' + ratio + '">' + mediaSlides + '</div>' +
           (thumbsLeft ? '' : mediaNav) + '</div>');
-        const titleText = (s.alt_title_enabled && s.alt_title) ? s.alt_title : (product.title || 'Preview offer product');
+        const titleText = (s.alt_title_enabled && alternativeTitle.trim()) ? alternativeTitle : (product.title || 'Preview offer product');
         const titleDescRaw = String(titleDescSettings.description || '').trim();
         const titleDescHtml = (() => {
           if (!titleDescRaw) return '';
@@ -1302,7 +1307,7 @@
           Number(shown.compareAt || 0) + '">' + priceMarkup(priceBlock.settings || {},chrome,quote,shown.compareAt,fee,cur,ctx,!needsVariant && quote.basePrice > 0) + '</div>') : '';
         // 卡片1: title moves to panel header bar.
         const titleBlock = (liteChrome || chrome === 'card1' || s._block_hide_title) ? '' : wrapBlk('title',
-          '<div class="cko-titleline"><h2' + (titleFont ? ' style="' + titleFont + '"' : '') + '>' + esc(titleText) + '</h2></div>' + titleDescHtml);
+          '<div class="cko-titleline"><h2' + (titleStyle ? ' style="' + titleStyle + '"' : '') + '>' + titleMarkup(titleText) + '</h2></div>' + titleDescHtml);
         const inventoryBlk = liteChrome ? null : findProductBlock(blocks, 'inventory', false);
         const inventoryBlock = inventoryBlk
           ? wrapBlk('inventory', stockMarkup(inventoryBlk.settings || {}, product, selectedVariant))
@@ -1390,7 +1395,7 @@
       const primaryShown = primaryVariants.find((v) => v.id === primary.selectedVariantId) || primaryVariants[0] || primary;
       const primaryQuote = quotePrice(+primaryShown.price || +primary.price || 0, qtyBounds(s).def, s, cur, ctx);
       const pitchTokens = {
-        title: (s.alt_title_enabled && s.alt_title) ? s.alt_title : (primary.title || 'Preview offer product'),
+        title: (s.alt_title_enabled && alternativeTitle.trim()) ? alternativeTitle : (primary.title || 'Preview offer product'),
         amount: moneyLabel(primaryQuote.subtotal),
       };
       const applyPitchTokens = (text) => String(text || '')
@@ -1466,8 +1471,8 @@
         ? '<div class="cko-panel-decline">' + (trustBetween ? trustBlock : '') + declineHtml + '</div>'
         : '';
       const card1Head = chrome === 'card1'
-        ? wrapBlk('title', '<div class="cko-card1-head" style="background:' + panelBorder + ';' + titleFont + '">' +
-            esc(pitchTokens.title) + '</div>')
+        ? wrapBlk('title', '<div class="cko-card1-head" style="background:' + panelBorder + ';' + titleStyle + '">' +
+            titleMarkup(pitchTokens.title) + '</div>')
         : '';
       const panelInner = chrome === 'card1'
         ? (card1Head + '<div class="cko-card1-body"' +
