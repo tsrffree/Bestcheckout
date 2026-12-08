@@ -15,10 +15,10 @@
     defaultZone: 'cta',
     schema: [
       { info: 'Offers delivery protection as a tickable add-on. Price & Order-Summary image are configured here.' },
-      { key: 'heading', label: 'Heading', control: 'text', default: 'Shipping Insurance', placeholder: 'Shipping Insurance', info: 'Leave empty to show only the card.' },
+      { key: 'heading', label: 'Heading', control: 'richtext', textFormat: 'inline', autoHeight: true, default: 'Shipping Insurance', placeholder: 'Shipping Insurance', info: 'Leave empty to show only the card.' },
       { sub: 'Content' },
-      { key: 'title', label: 'Title', control: 'text', default: 'Shipping insurance', placeholder: 'Shipping insurance' },
-      { key: 'description', label: 'Description', control: 'text', default: 'Receive your order faster for just $3.95', info: 'Supports a price variable.' },
+      { key: 'title', label: 'Title', control: 'richtext', textFormat: 'inline', autoHeight: true, default: 'Shipping insurance', placeholder: 'Shipping insurance' },
+      { key: 'description', label: 'Description', control: 'richtext', textFormat: 'body', autoHeight: true, default: 'Receive your order faster for just $3.95', info: 'Supports a price variable.' },
       { key: 'price', label: 'Price', control: 'number', default: 3.95, min: 0, step: 0.01, info: 'Fee added to the Order Summary when selected.' },
       { key: 'image', label: 'Order Summary image', control: 'image', default: '', info: 'Product image shown in the Order Summary line.' },
       { key: 'social_proof', label: 'Social proof', control: 'text', default: '88% of people choose this option', info: 'Optional reassurance line.' },
@@ -52,11 +52,11 @@
         : SHIELD;
       // Price is now component-level config (Item 1) — no longer pulled from a bound product.
       const price = (s.price == null ? 3.95 : s.price);
-      const desc = (s.description || '').replace(/\$[\d.,]+/g, '$' + Number(price).toFixed(2)).trim();
-      const descHtml = desc ? '<div class="ckins-desc">' + esc(desc) + '</div>' : '';
+      const desc = BSRichText.textMarkup(s, 'description', '', text => text.replace(/\$[\d.,]+/g, '$' + Number(price).toFixed(2))).trim();
+      const descHtml = desc ? '<div class="ckins-desc">' + desc + '</div>' : '';
       const proof = s.social_proof ? '<div class="ckins-proof">' + esc(s.social_proof) + '</div>' : '';
-      const title = s.title ? '<div class="ckins-title">' + esc(s.title) + '</div>' : '';
-      const heading = s.heading ? '<h3 class="ck-h">' + esc(s.heading) + '</h3>' : '';
+      const title = s.title ? '<div class="ckins-title">' + BSRichText.textMarkup(s, 'title') + '</div>' : '';
+      const heading = s.heading ? '<h3 class="ck-h">' + BSRichText.textMarkup(s, 'heading') + '</h3>' : '';
 
       const cardStyle = 'border-color:' + (sel ? selBorder : border) + ';border-radius:' + radius + 'px;background:' + bg +
         ';border-style:' + (dashed ? 'dashed' : 'solid') + ';--ckins-sel:' + selBorder;

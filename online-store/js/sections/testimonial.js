@@ -27,8 +27,8 @@
     name: 'Testimonial', group: 'social', icon: 'layers',
     schema: [
       { key: 'full_width', control: 'toggle', label: 'Full width', default: false },
-      { key: 'subheading', control: 'text', label: 'Subheading', default: '' },
-      { key: 'heading', control: 'text', label: 'Heading', default: 'What our customers say' },
+      { key: 'subheading', control: 'richtext', textFormat: 'inline', autoHeight: true, label: 'Subheading', default: '' },
+      { key: 'heading', control: 'richtext', textFormat: 'inline', autoHeight: true, label: 'Heading', default: 'What our customers say' },
       { key: 'desktop_columns', control: 'range', label: 'Desktop columns', min: 1, max: 6, step: 1, default: 4 },
       { key: 'mobile_columns', control: 'range', label: 'Mobile columns', min: 1, max: 2, step: 1, default: 1 },
       { key: 'content_alignment', control: 'segmented', label: 'Content alignment', default: 'left', options: [{ value: 'left', label: 'Left' }, { value: 'center', label: 'Center' }] },
@@ -48,7 +48,7 @@
         { key: 'rating', control: 'range', label: 'Rating', min: 1, max: 5, step: 0.5, default: 5, visibleWhen: (s) => s.show_rating },
         { key: 'author', control: 'text', label: 'Author', default: '' },
         { key: 'show_verified', control: 'toggle', label: 'Show verified buyer', default: false },
-        { key: 'heading', control: 'text', label: 'Heading', default: '' },
+        { key: 'heading', control: 'richtext', textFormat: 'inline', autoHeight: true, label: 'Heading', default: '' },
         { key: 'content', control: 'richtext', label: 'Content', default: '', required: true },
         { key: 'associated_product', control: 'product', label: 'Associated product', default: '' },
       ],
@@ -73,15 +73,15 @@
         const b = b0.settings; const prod = b.associated_product ? OS.sample.products.find((p) => p.id === b.associated_product) : null;
         return '<div class="tm-card" data-block-id="' + OS.esc(b0.id) + '" style="background:' + cardBg + ';color:' + text + ';text-align:' + s.content_alignment + ';box-shadow:0 1px 3px rgba(0,0,0,.06);border:1px solid rgba(0,0,0,.05)">' +
           (b.show_rating ? stars(b.rating, s.star_color || '#f5b301') : '') +
-          (b.heading ? '<div class="tm-h">' + OS.esc(b.heading) + '</div>' : '') +
+          (b.heading ? '<div class="tm-h">' + BSRichText.textMarkup(b, 'heading') + '</div>' : '') +
           '<div class="tm-q">' + (b.content || '') + '</div>' +
           (prod ? '<div class="tm-prod"><div class="tm-prod-img" style="background-image:url(' + OS.esc(prod.image) + ')"></div><div style="font-size:12px"><div style="font-weight:600">' + OS.esc(prod.title) + '</div>' + (s.show_product_price ? '<div style="color:' + ((t.colors && t.colors.sale_price_color) || '#d92d20') + '">' + OS.money(prod.price) + '</div>' : '') + '</div></div>' : '') +
           '<div class="tm-author">' + (b.avatar ? '<div class="tm-av' + (b.round_avatar ? ' round' : '') + '" style="background-image:url(' + OS.esc(b.avatar) + ')"></div>' : '') +
           '<div><div class="tm-name">' + OS.esc(b.author || 'Verified buyer') + '</div>' + (b.show_verified ? '<div class="tm-verified" style="color:' + (s.verified_color || '#22c55e') + '">✓ Verified buyer</div>' : '') + '</div></div>' +
           '</div>';
       }).join('');
-      const head = '<div class="tm-head">' + (s.subheading ? '<div class="tm-sub">' + OS.esc(s.subheading) + '</div>' : '') +
-        (s.heading ? '<h2 style="font-family:' + OS.headingFamily(t) + ';font-size:' + OS.headingSize(t, mob ? 24 : 32) + 'px;color:' + OS.col(s.text, (t.colors && t.colors.heading_color) || '#1a1a1a') + '">' + OS.esc(s.heading) + '</h2>' : '') + '</div>';
+      const head = '<div class="tm-head">' + (s.subheading ? '<div class="tm-sub">' + BSRichText.textMarkup(s, 'subheading') + '</div>' : '') +
+        (s.heading ? '<h2 style="font-family:' + OS.headingFamily(t) + ';font-size:' + OS.headingSize(t, mob ? 24 : 32) + 'px;color:' + OS.col(s.text, (t.colors && t.colors.heading_color) || '#1a1a1a') + '">' + BSRichText.textMarkup(s, 'heading') + '</h2>' : '') + '</div>';
       return '<div class="tmx" style="background:' + bg + ';font-family:' + OS.bodyFamily(t) + ';padding:' + padV + 'px ' + padH + 'px">' +
         '<div style="max-width:' + maxW + ';margin:0 auto">' + head + '<div class="tm-grid" style="grid-template-columns:repeat(' + cols + ',1fr);gap:' + gap + 'px">' + (items.length ? cards : '<div style="opacity:.5;font-size:13px;padding:20px">Add a testimonial.</div>') + '</div></div></div>';
     },

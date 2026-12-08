@@ -69,7 +69,7 @@
         { value: 'icons', label: 'Icons' },
         { value: 'numbers', label: 'Numbers' },
       ], visibleWhen: (s) => styleKey(s) === 'circles' || styleKey(s) === 'chevron',
-        info: 'On Chevron, Numbers shows a check on completed steps and digits on the rest. Icons leave Chevron text-only.' },
+        info: 'Icons shows a symbol for each step. Numbers shows a check for completed steps and a number for the others.' },
       { key: 'active_color', label: 'Active / fill color', control: 'color', default: '#121927', allowTransparent: true },
       { key: 'inactive_color', label: 'Inactive color', control: 'color', default: '#B7BBBF', allowTransparent: true },
       { key: 'completed_color', label: 'Completed step color', control: 'color', default: '', allowTransparent: true, align: 'new',
@@ -117,19 +117,18 @@
       if (maxW > 0) baseStyle += 'max-width:' + maxW + 'px;width:100%;margin-left:auto;margin-right:auto;box-sizing:border-box;';
       if (barH > 0) baseStyle += '--ckop-bar-h:' + barH + 'px;';
       const layoutClass = (flush ? ' ckop-flush' : '') + (barH > 0 ? ' ckop-sized' : '') + (maxW > 0 ? ' ckop-capped' : '');
+      const iconFor = (i, cls) => {
+        if (s.markers !== 'numbers') return [CART, GIFT, CHECK][i];
+        return cls === 'done' ? CHECK_ONLY : '<span class="ckop-num">' + (i + 1) + '</span>';
+      };
 
       if (style === 'chevron') {
-        // numbers = check on done + digit circles on current/upcoming; icons = text-only (default look).
-        const showMarks = s.markers === 'numbers';
         const step = (cls, label, i) => {
-          const mark = !showMarks ? ''
-            : (cls === 'done'
-              ? '<span class="ckop-chev-mark" aria-hidden="true">' + CHECK_ONLY + '</span>'
-              : '<span class="ckop-chev-mark" aria-hidden="true">' + (i + 1) + '</span>');
-          return '<div class="ckop-chev ' + cls + (showMarks ? ' has-mark' : '') + '">' +
+          const mark = '<span class="ckop-chev-mark" aria-hidden="true">' + iconFor(i, cls) + '</span>';
+          return '<div class="ckop-chev ' + cls + ' has-mark">' +
             mark + '<span class="ckop-chev-label">' + esc(label) + '</span></div>';
         };
-        let html = '<div class="cksec ckop ckop-chevron' + (showMarks ? ' with-marks' : '') + layoutClass + '" style="' + baseStyle + '">';
+        let html = '<div class="cksec ckop ckop-chevron with-marks' + layoutClass + '" style="' + baseStyle + '">';
         for (let i = 0; i < meta.count; i++) html += step(stepClass(i, meta.current), meta.labels[i], i);
         html += (css ? '<style>' + css + '</style>' : '') + '</div>';
         return html;
@@ -149,14 +148,6 @@
         '</div>';
       }
 
-      const useNumbers = s.markers === 'numbers';
-      const iconFor = (i, cls) => {
-        if (useNumbers) {
-          if (cls === 'done') return CHECK_ONLY;
-          return '<span class="ckop-num">' + (i + 1) + '</span>';
-        }
-        return i === 0 ? CART : (i === 1 ? GIFT : CHECK);
-      };
       let html = '<div class="cksec ckop' + layoutClass + '" style="' + baseStyle + '">';
       for (let i = 0; i < meta.count; i++) {
         const cls = stepClass(i, meta.current);
@@ -183,7 +174,6 @@
   .ckop-label{max-width:130px;font-size:12px;font-weight:400;line-height:1.25;text-align:center;color:currentColor}
 
   .ckop-chevron{display:flex;align-items:stretch;gap:0;padding:20px 28px;max-width:var(--ck-offer-max,980px);margin:0 auto;box-sizing:border-box}
-  .ckop-chevron.ckop-flush,.ckop.ckop-flush,.ckop-bar.ckop-flush{padding-left:0;padding-right:0;padding-top:0;padding-bottom:0}
   .ckop-chevron.ckop-sized{height:var(--ckop-bar-h);padding-top:0;padding-bottom:0}
   .ckop-chevron.ckop-sized .ckop-chev{min-height:var(--ckop-bar-h);height:var(--ckop-bar-h);padding-top:0;padding-bottom:0;box-sizing:border-box}
   /* Equal 12px tips and notches, overlapping by 8px, leave a parallel 4px seam. */
@@ -207,6 +197,7 @@
 
   /* bar must override .ckop row flex or track collapses beside labels */
   .ckop.ckop-bar{display:flex;flex-direction:column;align-items:stretch;justify-content:center;gap:12px;width:100%;max-width:none;margin:0;padding:18px 28px 16px;box-sizing:border-box}
+  .ckop.ckop-flush{padding:0}
   .ckop-bar-labs{display:flex;align-items:flex-end;justify-content:space-between;gap:8px;width:100%}
   .ckop-bar-lab{flex:1;font-size:12px;font-weight:500;line-height:1.25;text-align:center;color:rgba(255,255,255,.55)}
   .ckop-bar-lab.done,.ckop-bar-lab.current{color:var(--ckop-text,#fff);font-weight:700}
@@ -214,8 +205,8 @@
   .ckop-bar-fill{display:block;height:100%;min-height:10px;border-radius:999px;background:var(--ckop-active,#22C55E)}
 
   .ckpage.mob .ckop,.ckpage.mob .ckop-chevron{max-width:100%;width:100%;padding:12px 16px;box-sizing:border-box;overflow:visible}
-  .ckpage.mob .ckop-chevron.ckop-flush,.ckpage.mob .ckop.ckop-flush,.ckpage.mob .ckop-bar.ckop-flush{padding:0}
   .ckpage.mob .ckop.ckop-bar{max-width:100%;width:100%;padding:12px 16px;box-sizing:border-box}
+  .ckpage.mob .ckop.ckop-flush{padding:0}
   .ckpage.mob .ckop{gap:8px}
   .ckpage.mob .ckop-chevron{gap:0}
   .ckpage.mob .ckop-stage{flex:1 1 0;width:auto;min-width:0}

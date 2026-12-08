@@ -24,7 +24,7 @@
     defaultZone: 'summary',
     schema: [
       { info: 'Make sure these comments are accurate and do not mislead customers.' },
-      { key: 'heading', label: 'Heading', control: 'text', default: '' },
+      { key: 'heading', label: 'Heading', control: 'richtext', textFormat: 'inline', autoHeight: true, default: '' },
       { sub: 'Style' },
       { key: 'background_color', label: 'Background color', control: 'color', default: 'transparent', allowTransparent: true },
       { key: 'comment_background', label: 'Comment background', control: 'color', default: '#F0F2F5', allowTransparent: true },
@@ -120,7 +120,7 @@
       };
 
       return '<div class="cksec ckfc" style="background:' + (OS.bgOrTransparent(s.background_color) || 'transparent') + ';color:' + txt + '">' +
-        (s.heading ? '<div class="cksec-h">' + esc(s.heading) + '</div>' : '') +
+        (s.heading ? '<div class="cksec-h">' + BSRichText.textMarkup(s, 'heading') + '</div>' : '') +
         '<div class="ckfc-list">' + vis.map(item).join('') + '</div>' +
         (s.custom_css ? '<style>' + s.custom_css + '</style>' : '') +
       '</div>';

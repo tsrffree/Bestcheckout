@@ -51,7 +51,7 @@
     name: 'Payment Icons', icon: 'layers',
     defaultZone: 'summary',
     schema: [
-      { key: 'heading', label: 'Heading', control: 'text', default: '', placeholder: 'Optional title' },
+      { key: 'heading', label: 'Heading', control: 'richtext', textFormat: 'inline', autoHeight: true, default: '', placeholder: 'Optional title' },
       { key: 'method_source', label: 'Payment methods', control: 'select', default: 'sync', options: [
         { value: 'sync', label: 'Sync from Payments' }, { value: 'manual', label: 'Manual trust badges' },
       ] },
@@ -106,7 +106,7 @@
         ? 'display:grid;grid-template-columns:repeat(' + (OS.clamp(Number(s.per_row_desktop) || 5, 1, 8, 5)) + ',auto);gap:' + gap + 'px;justify-content:' + justify + ';--ckpi-cols-mob:' + (OS.clamp(Number(s.per_row_mobile) || 5, 1, 5, 5))
         : 'display:flex;flex-wrap:wrap;gap:' + gap + 'px;justify-content:' + justify;
       return '<div class="cksec ckpi" style="background:' + (OS.bgOrTransparent(s.background_color) || 'transparent') + '">' +
-        (s.heading ? '<div class="cksec-h" style="text-align:' + align + '">' + esc(s.heading) + '</div>' : '') +
+        (s.heading ? '<div class="cksec-h" style="text-align:' + align + '">' + BSRichText.textMarkup(s, 'heading') + '</div>' : '') +
         '<div class="ckpi-wrap" style="' + wrapStyle + '">' + (cells || '<span style="color:var(--ck-muted);font-size:var(--ck-small-fs)">Add a payment icon.</span>') + '</div>' +
         (synced ? '<div class="ckpi-sync-note">Synced from the active payment connection</div>' : '') +
         (s.custom_css ? '<style>' + s.custom_css + '</style>' : '') +

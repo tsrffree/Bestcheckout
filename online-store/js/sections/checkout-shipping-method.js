@@ -8,7 +8,7 @@
   OS.register('checkout-shipping-method', {
     name: 'Shipping Method', icon: 'layers',
     schema: [
-      { key: 'heading', label: 'Heading', control: 'text', default: 'Shipping method', placeholder: 'Shipping method' },
+      { key: 'heading', label: 'Heading', control: 'richtext', textFormat: 'inline', autoHeight: true, default: 'Shipping method', placeholder: 'Shipping method' },
       { key: 'empty_state_text', label: 'Empty state text', control: 'textarea', default: 'Enter your shipping address to view available shipping methods.' },
       { key: 'selected_border_color', label: 'Selected border color', control: 'color', default: '', info: 'Leave empty to inherit the Accent color.' },
     ],
@@ -17,7 +17,7 @@
       const methods = mock.shippingMethods || [];
       const selBorder = s.selected_border_color || 'var(--ck-accent)';
       if (!methods.length) {
-        return '<div class="cksec ck-shipmethod"><h3 class="ck-h">' + esc(s.heading || 'Shipping method') + '</h3>' +
+        return '<div class="cksec ck-shipmethod"><h3 class="ck-h">' + BSRichText.textMarkup(s, 'heading', 'Shipping method') + '</h3>' +
           '<div class="ck-empty">' + esc(s.empty_state_text || '') + '</div></div>';
       }
       // Selected method is shared runtime state (OS.ckState['ck-shipping']) so the
@@ -34,7 +34,7 @@
         '</label>';
       }).join('');
       return '<div class="cksec ck-shipmethod">' +
-        '<h3 class="ck-h">' + esc(s.heading || 'Shipping method') + '</h3>' +
+        '<h3 class="ck-h">' + BSRichText.textMarkup(s, 'heading', 'Shipping method') + '</h3>' +
         '<div class="ck-radio-list" data-ck-ship-list>' + rows + '</div>' +
       '</div>';
     },

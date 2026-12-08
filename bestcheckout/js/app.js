@@ -308,6 +308,7 @@
       t('Create page'), function () {});
     modal.classList.add('pl-create-dialog');
     var head = modal.querySelector('.xp-mh');
+    head.insertAdjacentHTML('beforeend',window.BC_OFFER_LIBRARY.prdLink('01','doxcn4iiAUhzOMNNaKYpQd7FO08'));
     var closeBtn = document.createElement('button');
     closeBtn.type = 'button';
     closeBtn.className = 'pl-create-x';
@@ -602,6 +603,8 @@
         '<button type="button" class="pl-mode' + (mode === 'pages' ? ' active' : '') + '" data-page-mode="pages">' + t('Pages') + '</button>' +
         '<button type="button" class="pl-mode' + (mode === 'templates' ? ' active' : '') + '" data-page-mode="templates">' + t('Templates') + '</button>' +
       '</div>';
+    modeTabs += window.BC_OFFER_LIBRARY.prdLink('01','doxcnPwQXhLVTf5XmG8mlkHya7b');
+    if (mode === 'templates') modeTabs += window.BC_OFFER_LIBRARY.prdLink('02','doxcn4IKQC11aXLYt2yZwTcVD6B');
     var allPages = pageLibraryItems();
     var pages = pageLibraryFilter === 'all' ? allPages : allPages.filter(function (item) { return item.type.key === pageLibraryFilter; });
     var filterTabs = [{ key: 'all', label: 'All pages' }].concat(PAGE_TYPES.map(function (pt) { return { key: pt.key, label: pt.label }; })).map(function (tab) {
@@ -3484,6 +3487,7 @@
         '</style><div class="xp-mc fe-modal"><div class="xp-mh"><div class="fe-modal-title">' + t('Configure customer entry') + '</div><button type="button" class="fe-close" data-entry-cancel aria-label="' + t('Close') + '">×</button></div><div class="xp-mb"><section class="fe-layer"><span class="fe-layer-icon">1</span><div><b>' + t('Layer 1: Purchase flow routing') + '</b><strong>' + t('Choose the purchase flow first, then its Checkout page.') + '</strong><p>' + t('Customers who do not match this flow continue to Shopify Checkout.') + '</p></div></section><section class="fe-routing"><div class="fe-control"><label>' + t('Purchase flow priority') + '</label><input class="input" type="number" min="1" step="1" data-entry-priority value="' + esc(flow.priority) + '"></div><div class="fe-control"><label>' + t('Conflict handling') + '</label><div class="fe-readonly">' + t('Highest priority match') + '</div></div><p class="fe-routing-hint">' + t('Higher values win. If several purchase flows match, customers enter only the highest-priority flow.') + '</p></section><section class="fe-conditions"><header class="fe-conditions-head"><div><strong>' + t('Who enters this purchase flow? (AND)') + '</strong><p>' + t('A customer enters only when every condition below matches.') + '</p></div><span class="fe-fallback">' + t('No match → Shopify Checkout') + '</span></header><div class="fe-list" data-entry-list>' + conditions + '</div><button type="button" class="fe-add" data-entry-add>+ ' + t('Add condition') + '</button><p class="fe-helper">' + t('Combine customer identity, storefront context, and cart conditions. Customer history fields never match guests — including “is not” rules.') + '</p></section><p class="fe-msg" data-entry-msg></p></div><div class="xp-mf"><button type="button" class="btn btn-default" data-entry-cancel>' + t('Cancel') + '</button><button type="button" class="btn btn-primary" data-entry-save>' + t('Save customer entry') + '</button></div></div>';
       bcI18n(modal); mountFlowTagComposerStyle(modal);
       var routingSummary = modal.querySelector('.fe-layer');
+      modal.querySelector('.fe-modal-title')?.insertAdjacentHTML('beforeend',window.BC_OFFER_LIBRARY.prdLink('13','doxcnU8gh1lIiEJr4W9dO3dWfIb'));
       bindFlowChoices(modal, buf);
       if (routingSummary) {
         routingSummary.className = 'fe-routing-summary';

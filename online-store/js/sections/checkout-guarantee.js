@@ -18,7 +18,7 @@
     name: 'Guarantee badge', group: 'commerce', icon: 'lock',
     schema: [
       { key: 'days', control: 'text', label: 'Days', default: '120' },
-      { key: 'title', control: 'text', label: 'Title', default: 'No Results, or Your Money Back' },
+      { key: 'title', control: 'richtext', textFormat: 'inline', autoHeight: true, label: 'Title', default: 'No Results, or Your Money Back' },
       { key: 'text', control: 'textarea', label: 'Text', default: "Try it risk-free. If you don't feel the difference within the guarantee window, we'll refund your purchase — no questions asked." },
       { key: 'layout', control: 'select', label: 'Layout', default: 'row', options: [
         { value: 'row', label: 'Row' }, { value: 'center', label: 'Centered' } ] },
@@ -33,7 +33,7 @@
           '<div class="ckg-seal" style="background:' + accent + '">' + SHIELD + '</div>' +
           '<div>' +
             (s.days ? '<span class="ckg-pill" style="color:' + accent + ';background:' + accent + '14">' + OS.esc(s.days) + '-Day Guarantee</span>' : '') +
-            '<div class="ckg-title" style="color:' + (c.heading_color || '#1a1a1a') + ';font-family:' + OS.headingFamily(t) + '">' + OS.esc(s.title) + '</div>' +
+            '<div class="ckg-title" style="color:' + (c.heading_color || '#1a1a1a') + ';font-family:' + OS.headingFamily(t) + '">' + BSRichText.textMarkup(s, 'title') + '</div>' +
             '<p class="ckg-text" style="color:' + (c.text_color || '#1a1a1a') + '">' + OS.esc(s.text) + '</p>' +
           '</div>' +
         '</div></div>';

@@ -39,7 +39,7 @@
     name: 'Text with icon', group: 'content', icon: 'layers',
     schema: [
       { key: 'full_width', control: 'toggle', label: 'Full width', default: false },
-      { key: 'heading', control: 'text', label: 'Heading', default: '' },
+      { key: 'heading', control: 'richtext', textFormat: 'inline', autoHeight: true, label: 'Heading', default: '' },
       { key: 'heading_alignment', control: 'segmented', label: 'Heading alignment', default: 'center', options: [{ value: 'left', label: 'Left' }, { value: 'center', label: 'Center' }] },
       { key: 'desktop_grid', control: 'range', label: 'Desktop columns', min: 1, max: 6, step: 1, default: 4 },
       { key: 'mobile_grid', control: 'range', label: 'Mobile columns', min: 1, max: 3, step: 1, default: 2 },
@@ -58,7 +58,7 @@
           { value: 'lock', label: 'Lock' }, { value: 'return', label: 'Return' }, { value: 'support', label: 'Support' }, { value: 'gift', label: 'Gift' },
           { value: 'star', label: 'Star' }, { value: 'heart', label: 'Heart' },
         ] },
-        { key: 'heading', control: 'text', label: 'Heading', default: '' },
+        { key: 'heading', control: 'richtext', textFormat: 'inline', autoHeight: true, label: 'Heading', default: '' },
         { key: 'content', control: 'richtext', label: 'Content', default: '' },
       ],
       defaults: () => ({ icon: 'box', heading: 'Benefit', content: 'Short supporting line.' }),
@@ -89,13 +89,13 @@
           ? '<span class="twi-ic" style="width:' + icSize + 'px;height:' + icSize + 'px;color:' + icColor + '">' + glyph(b.icon) + '</span>'
           : '';
         const body = '<div class="twi-body">' +
-          (b.heading ? '<div class="twi-h" style="font-family:' + OS.headingFamily(t) + '">' + OS.esc(b.heading) + '</div>' : '') +
+          (b.heading ? '<div class="twi-h" style="font-family:' + OS.headingFamily(t) + '">' + BSRichText.textMarkup(b, 'heading') + '</div>' : '') +
           (b.content ? '<div class="twi-rich">' + b.content + '</div>' : '') + '</div>';
         return '<div class="twi-item ' + layout + '" data-block-id="' + OS.esc(b0.id) + '">' + ic + body + '</div>';
       }).join('');
 
       const heading = s.heading
-        ? '<h2 style="font-family:' + OS.headingFamily(t) + ';font-size:' + OS.headingSize(t, mob ? 24 : 30) + 'px;color:' + head + ';text-align:' + (mob ? 'center' : s.heading_alignment) + '">' + OS.esc(s.heading) + '</h2>'
+        ? '<h2 style="font-family:' + OS.headingFamily(t) + ';font-size:' + OS.headingSize(t, mob ? 24 : 30) + 'px;color:' + head + ';text-align:' + (mob ? 'center' : s.heading_alignment) + '">' + BSRichText.textMarkup(s, 'heading') + '</h2>'
         : '';
 
       return '<div class="twix" style="background:' + bg + ';color:' + text + ';font-family:' + OS.bodyFamily(t) + ';padding:' + padV + 'px ' + padH + 'px">' +

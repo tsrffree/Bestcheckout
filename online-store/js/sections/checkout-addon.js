@@ -26,7 +26,7 @@
   OS.register('checkout-addon', {
     name: 'Upsell add-on', group: 'commerce', icon: 'plus',
     schema: [
-      { key: 'title', control: 'text', label: 'Title', default: 'Customers Also Grabbed' },
+      { key: 'title', control: 'richtext', textFormat: 'inline', autoHeight: true, label: 'Title', default: 'Customers Also Grabbed' },
     ],
     blocks: {
       name: 'Item', kind: 'item', max: 6,
@@ -62,7 +62,7 @@
       }).join('');
 
       const head = s.title
-        ? '<h2 class="cka-head" style="font-family:' + OS.headingFamily(t) + ';font-size:' + OS.headingSize(t, mob ? 17 : 20) + 'px;color:' + (c.heading_color || '#1a1a1a') + '">' + OS.esc(s.title) + '</h2>'
+        ? '<h2 class="cka-head" style="font-family:' + OS.headingFamily(t) + ';font-size:' + OS.headingSize(t, mob ? 17 : 20) + 'px;color:' + (c.heading_color || '#1a1a1a') + '">' + BSRichText.textMarkup(s, 'title') + '</h2>'
         : '';
 
       return '<div class="ck-addon" style="background:' + OS.bgOrTransparent(c.background) + ';font-family:' + OS.bodyFamily(t) + ';padding:' + padV + 'px ' + padH + 'px">' +

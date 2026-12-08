@@ -32,7 +32,7 @@
       fields: [
         { key: 'image', label: 'Image', control: 'image', default: '' },
         { key: 'badge_image', label: 'Badge image', control: 'image', default: '' },
-        { key: 'title', label: 'Title', control: 'text', default: 'Specialist Approved' },
+        { key: 'title', label: 'Title', control: 'richtext', textFormat: 'inline', autoHeight: true, default: 'Specialist Approved' },
         { key: 'content', label: 'Content', control: 'textarea', default: '' },
         { key: 'author_name', label: 'Author name', control: 'text', default: '' },
         { key: 'author_subtitle', label: 'Author subtitle', control: 'text', default: '' },
@@ -57,7 +57,7 @@
           (b.badge_image ? '<img class="ckrc-badge" src="' + esc(b.badge_image) + '" alt="">' : '') + '</div>' : '';
         const meta = '<div class="ckrc-meta">' +
           (b.badge_image && !b.image ? '<img class="ckrc-badge inline" src="' + esc(b.badge_image) + '" alt="">' : '') +
-          (b.title ? '<div class="ckrc-title">' + esc(b.title) + '</div>' : '') +
+          (b.title ? '<div class="ckrc-title">' + BSRichText.textMarkup(b, 'title') + '</div>' : '') +
           (b.content ? '<div class="ckrc-content">' + esc(b.content) + '</div>' : '') +
           ((b.author_name || b.author_subtitle) ? '<div class="ckrc-author">' +
             (b.author_name ? '<span class="ckrc-an">' + esc(b.author_name) + '</span>' : '') +

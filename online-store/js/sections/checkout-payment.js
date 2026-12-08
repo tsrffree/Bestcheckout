@@ -17,8 +17,8 @@
   OS.register('checkout-payment', {
     name: 'Payment', icon: 'lock',
     schema: [
-      { key: 'heading', label: 'Heading', control: 'text', default: 'Payment', placeholder: 'Payment' },
-      { key: 'description', label: 'Description', control: 'text', default: 'All transactions are secure and encrypted.', placeholder: 'All transactions are secure and encrypted' },
+      { key: 'heading', label: 'Heading', control: 'richtext', textFormat: 'inline', autoHeight: true, default: 'Payment', placeholder: 'Payment' },
+      { key: 'description', label: 'Description', control: 'richtext', textFormat: 'body', autoHeight: true, default: 'All transactions are secure and encrypted.', placeholder: 'All transactions are secure and encrypted' },
     ],
     render(s, blocks, ctx) {
       const mock = (ctx && ctx.checkout) || {};
@@ -82,8 +82,8 @@
           '<div class="ck-pay-head"><span class="dot"></span><span class="nm">' + esc(label) + '</span></div>' +
         '</div>';
       return '<div class="cksec ck-payment">' +
-        '<h3 class="ck-h">' + esc(s.heading || 'Payment') + '</h3>' +
-        '<div class="ck-pay-note">' + esc(s.description || 'All transactions are secure and encrypted.') + '</div>' +
+        '<h3 class="ck-h">' + BSRichText.textMarkup(s, 'heading', 'Payment') + '</h3>' +
+        '<div class="ck-pay-note">' + BSRichText.textMarkup(s, 'description', 'All transactions are secure and encrypted.') + '</div>' +
         '<div class="ck-pay-list">' + card + altPay('PayPal') + altPay('Klarna') + '</div>' +
         (canUseShipping ? '<label class="ck-billing-same">' +
           '<input type="checkbox" data-ck-billing-same aria-controls="ck-billing-form"' + (sameAsShipping ? ' checked' : '') + '>' +

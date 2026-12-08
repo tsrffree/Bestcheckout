@@ -26,7 +26,7 @@
     name: 'Post-purchase upsell', group: 'thankyou', icon: 'plus',
     schema: [
       { key: 'tag', control: 'text', label: 'Tag', default: 'One-time offer' },
-      { key: 'heading', control: 'text', label: 'Heading', default: 'Wait — add this to your order?' },
+      { key: 'heading', control: 'richtext', textFormat: 'inline', autoHeight: true, label: 'Heading', default: 'Wait — add this to your order?' },
       { key: 'sub', control: 'textarea', label: 'Subheading', default: 'Exclusive one-time offer, only on this page. Add it with one click — no need to re-enter your payment details.' },
       { key: 'show_timer', control: 'toggle', label: 'Countdown', default: true },
       { key: 'time', control: 'text', label: 'Time', default: '04:59', visibleWhen: (s) => s.show_timer },
@@ -49,7 +49,7 @@
       return '<div class="ck-pp" style="background:' + OS.bgOrTransparent(c.background) + ';color:' + (c.text_color || '#1a1a1a') + ';font-family:' + OS.bodyFamily(t) + ';padding:' + padV + 'px ' + padH + 'px">' +
         '<div class="ckpp-card" style="border-color:' + accent + '33;border-radius:' + rad + 'px;background:' + OS.hexAlpha(accent, .03) + '">' +
           (s.tag ? '<span class="ckpp-tag" style="background:' + sale + '">' + OS.esc(s.tag) + '</span>' : '') +
-          '<h2 class="ckpp-h" style="font-family:' + OS.headingFamily(t) + ';font-size:' + OS.headingSize(t, mob ? 18 : 22) + 'px;color:' + (c.heading_color || '#1a1a1a') + '">' + OS.esc(s.heading) + '</h2>' +
+          '<h2 class="ckpp-h" style="font-family:' + OS.headingFamily(t) + ';font-size:' + OS.headingSize(t, mob ? 18 : 22) + 'px;color:' + (c.heading_color || '#1a1a1a') + '">' + BSRichText.textMarkup(s, 'heading') + '</h2>' +
           (s.sub ? '<p class="ckpp-sub">' + OS.esc(s.sub) + '</p>' : '') + timer +
           '<div class="ckpp-prod" style="border-radius:' + rad + 'px">' +
             '<span class="ckpp-img" style="background-image:url(' + OS.esc(img) + ')"></span>' +

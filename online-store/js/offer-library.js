@@ -135,7 +135,7 @@
         link_url: settings.link_url || '',
         font_size: settings.font_size != null ? settings.font_size : 0,
         font_weight: settings.font_weight != null ? String(settings.font_weight) : '',
-        heading_font_size: settings.heading_font_size != null ? settings.heading_font_size : 0,
+        heading_font_size: settings.heading_font_size ?? 0,
         heading_font_weight: settings.heading_font_weight != null ? String(settings.heading_font_weight) : '',
         heading_gap: settings.heading_gap != null ? settings.heading_gap : -1,
         section_max_width: settings.section_max_width != null ? settings.section_max_width : 0,
@@ -181,7 +181,8 @@
         kind: 'image',
         hidden: false,
         settings: {
-          image: block.image || SEED_IMG.side,
+          image: block.image ?? SEED_IMG.side,
+          ...(block.show_offer_buttons ? {show_offer_buttons:true,offer_accept_label:'Yes, Add To Order',offer_guarantee:'90 Day Money Back Guarantee',offer_decline_label:block.offer_decline_label||''} : {}),
           video: block.video || '',
           image_ratio: block.image_ratio || 'medium',
           image_width: block.image_width != null ? block.image_width : 40,
@@ -548,7 +549,7 @@
    * Headline has no "% OFF" in current Lasso preview (discount lives in Configure / price).
    */
   function buildSmall(prefix, downsell) {
-    return [
+    var sections = [
       header(prefix, {
         hidden: true,
         show_confirmation_block: false,
@@ -609,11 +610,11 @@
           discount_type: 'percentage',
           discount_value: 10,
           show_compare_price: true,
-          show_savings: true,
+          show_savings: false,
           show_rating: false,
           price_prefix: 'OFFER PRICE',
           price_size: 48,
-          decline_button_type: 'plain',
+          decline_button_type: 'primary',
           decline_color: '#8B9E7D',
           accept_button_type: 'primary',
           button_radius: 24,
@@ -629,11 +630,14 @@
       }),
       policyLinks(prefix),
     ];
+    var card = sections.find(function (s) { return s.kind === 'checkout-offer-product'; });
+    card.blocks.find(function (b) { return b.kind === 'price_breakdown'; }).settings.show_breakdown = false;
+    return sections;
   }
 
   /** VSL One — M2 close: pink back-button notice + headline + Offer video + VIP/product. */
   function buildVslOne(prefix, downsell) {
-    return [
+    const sections = [
       header(prefix, { hidden: true, show_confirmation_block: false, show_divider: false, logo_alignment: 'center' }),
       progress(prefix, {
         style: 'circles',
@@ -706,22 +710,14 @@
           background_color: '#111827',
         },
       },
-      staticSec(prefix, 'vip-label', {
-        content_style: 'notice',
-        icon: 'none',
-        text_alignment: 'center',
-        background_color: '#EFF6FF',
-        border_color: '#93C5FD',
-        text_color: '#1E3A8A',
-        border_radius: 10,
-        heading: downsell ? 'VIP LAST-CHANCE CHECK' : 'VIP PRODUCT VERIFICATION',
-        content: downsell
-          ? '<p>Confirm this smaller add-on before your order is finalized.</p>'
-          : '<p>Verify the exclusive add-on below before continuing to final confirmation.</p>',
-      }),
       product(prefix, downsell, {
         product_chrome: 'card2',
         card_layout: 'stacked',
+        panel_background: '#F3F6FC',
+        panel_border_color: '#287AFF',
+        image_size: 45,
+        hide_title: true,
+        show_subscription_option: false,
         desktop_media_size: 'medium',
         image_position: 'image_left',
         image_ratio: 'square',
@@ -730,13 +726,17 @@
         accept_text: 'ADD TO MY ORDER',
         decline_text: 'No Thank You, I\'m Happy With My Existing Order',
         button_background: '#287af8',
-        offer_pitch: downsell ? 'Add this smaller upgrade while it is still available' : 'Add this exclusive upgrade to your order',
+        offer_pitch: '<p><strong>VIP PRODUCT VERIFICATION</strong></p>',
         stacked_price_layout: 'inline',
-        offer_limit: '(limited time only!)',
-        trust_line: '90 Day Money Back Guarantee',
+        offer_limit: '',
+        trust_line: '',
         extra: {
           media_mode: 'single',
-          media_fit: 'cover',
+          media_fit: 'contain',
+          show_compare_price: false,
+          show_savings: false,
+          price_size: 38,
+          panel_padding_x: 28,
           image_style: 'default',
           sync_variant_image: true,
           show_payment_note: false,
@@ -747,6 +747,8 @@
           decline_color: '#d9534f',
         },
       }),
+      { id: prefix + '-actions-divider', kind: 'checkout-offer-divider', zone: 'offer',
+        settings: { color: '#E2E5EB', thickness: 1, padding_top: 4, padding_bottom: 8 } },
       {
         id: prefix + '-trust-row',
         kind: 'checkout-trust-badges',
@@ -769,13 +771,35 @@
           { id: prefix + '-tb-fast', kind: 'badge', hidden: false, settings: { icon_source: 'builtIn', built_in: 'bolt', title: 'Fast Delivery', description: '' } },
         ],
       },
+      { id: prefix + '-footer-divider', kind: 'checkout-offer-divider', zone: 'offer',
+        settings: { color: '#E2E5EB', thickness: 1, padding_top: 6, padding_bottom: 4 } },
+      staticSec(prefix, 'footer-brand', { zone: 'offer', heading: 'Store Logo', heading_font_size: 16,
+        heading_font_weight: '700', padding_top: 0, padding_bottom: 0 }),
+      staticSec(prefix, 'legal', { zone: 'offer', font_size: 12, text_color: '#586173',
+        content: '<p>&copy; 2026 All rights reserved.</p><p>DISCLAIMER: Results may vary. Product performance depends on individual usage and conditions. This product is not a guarantee of specific outcomes or returns.</p>',
+        padding_top: 0, padding_bottom: 0 }),
       policyLinks(prefix),
     ];
+    const card = sections.find(s => s.kind === 'checkout-offer-product');
+    const before = (kind, block) => card.blocks.splice(card.blocks.findIndex(b => b.kind === kind), 0, block);
+    card.blocks.find(b => b.kind === 'price_breakdown').settings.show_breakdown = false;
+    before('price', productBlock(prefix + '-benefits', 'text', false, {
+      text: ['We confirm your product is authentic', 'Priority Setup (No Queue)', 'Dedicated VIP Support',
+        '90 Day Guarantee'].map(t => '<p><span style="color:#12824A">&#10003;</span> ' + t + '</p>').join(''),
+      text_format: 'html',
+      text_style: 'body',
+    }));
+    before('decline', productBlock(prefix + '-guarantee', 'text', false, {
+      text: '<p><span style="color:#287AFF">&#10003;</span> 90 Day Money Back Guarantee</p>',
+      text_format: 'html',
+      text_style: 'body',
+    }));
+    return sections;
   }
 
   /** TSL One — M4 close: back notice + hero copy/mark + Media with text + checklist + Offer. */
   function buildTslOne(prefix, downsell) {
-    return [
+    const sections = [
       header(prefix, { hidden: true, show_confirmation_block: false, show_divider: false, logo_alignment: 'center' }),
       progress(prefix, {
         style: 'chevron',
@@ -784,6 +808,8 @@
         order_label: 'Order Approved',
         offer_label: 'Customize Order',
         complete_label: 'Final Confirmation',
+        markers: 'numbers', max_width: 555, track_inset: 'flush', bar_height: 42,
+        completed_color: '#eeeeee', completed_text_color: '#267536',
         active_color: '#16A34A',
         inactive_color: '#E5E7EB',
         text_color: '#FFFFFF',
@@ -794,7 +820,7 @@
         icon: 'none',
         text_alignment: 'center',
         text_color: '#111827',
-        font_size: 14,
+        font_size: 19,
         font_weight: '700',
         heading: '',
         content: '<p>Do not hit your back button as you might accidentally place a double order.</p>',
@@ -802,7 +828,7 @@
       {
         id: prefix + '-hero', kind: 'checkout-offer-image', zone: 'progress',
         settings: {
-          image: SEED_IMG.hero, width_auto: false, width: 57, align: 'center',
+          image: '', desktop_width: 'fit', mobile_width: 'fit', align: 'center',
           padding_more: true, padding_top: 16, padding_right: 24, padding_bottom: 16, padding_left: 24,
         },
       },
@@ -811,22 +837,22 @@
         icon: 'none',
         text_alignment: 'center',
         text_color: '#111827',
-        font_size: 15,
+        font_size: 16,
         font_weight: '400',
-        heading: downsell ? 'One Last Add-On Before You Go' : 'The Collection Snowboard: Oxygen',
-        heading_font_size: 28,
+        heading: downsell ? 'One Last Add-On Before You Go' : '{title}',
+        heading_font_size: 29,
         heading_font_weight: '700',
         heading_gap: 10,
         content: downsell
-          ? '<p>Customers who take this smaller add-on still report <mark class="cksc-mark-pink">noticeably better results</mark>.</p>'
-          : '<p>This exclusive one-time upgrade is for customers who want <mark class="cksc-mark-pink">noticeably better results</mark> with their new purchase.</p>',
+          ? '<p>Add <strong>{title}</strong> to your order at <mark>this one-time price</mark>.</p>'
+          : '<p>Don\'t miss this exclusive one-time offer to add <strong>{title}</strong> to your order at <mark>a special checkout price</mark>.</p>',
       }),
       mediaText(prefix, 'mid-copy', {
-        image: SEED_IMG.product,
-        image_width: 38,
+        image_width: 30, content_position: 'center-center',
         image_position: 'left',
-        heading: downsell ? 'Why this smaller upgrade' : 'The Collection Snowboard: Oxygen',
-        content: '<p>Pair it with your order for <mark class="cksc-mark-yellow">premium quality and lasting results</mark>.</p>',
+        heading: downsell ? 'Why this smaller upgrade' : '',
+        content: downsell ? '<p>Pair it with your order for <mark>premium quality and lasting results</mark>.</p>' :
+          '<p><strong>{title}</strong> is designed to deliver <mark>premium quality and lasting results</mark>. Pair it with your order for the best experience.</p>',
         button_text: '',
       }),
       staticSec(prefix, 'checklist', {
@@ -837,20 +863,25 @@
         font_size: 15,
         font_weight: '400',
         heading: '',
-        content: '<p>✓ <strong>Premium Quality</strong> Materials &amp; Ingredients<br>✓ <strong>Fast Results</strong> Noticeable Improvement<br>✓ <strong>Satisfaction</strong> Guaranteed or Money Back<br>✓ <strong>Free Shipping</strong> Included With Your Order<br>✓ <strong>Limited Time</strong> Special Offer Price<br>✓ <strong>Recommended</strong> By Our Customers</p>',
+        content: '<ul><li><strong>Premium Quality</strong> Materials &amp; Ingredients</li><li><strong>Fast Results</strong> Noticeable Improvement</li><li><strong>Satisfaction</strong> Guaranteed or Money Back</li><li><strong>Free Shipping</strong> Included With Your Order</li><li><strong>Limited Time</strong> Special Offer Price</li><li><strong>Recommended</strong> By Our Customers</li></ul>',
       }),
+      {
+        id: prefix + '-closing-divider', kind: 'checkout-offer-divider', zone: 'progress',
+        settings: { color: '#72CDAA', thickness: 2, padding_top: 24, padding_bottom: 8 },
+      },
       staticSec(prefix, 'cta-hint', {
         content_style: 'plainText',
         icon: 'none',
         text_alignment: 'center',
         text_color: '#DC2626',
-        font_size: 15,
+        font_size: 23,
         font_weight: '700',
         heading: '',
-        content: '<p>Click the <mark class="cksc-mark-red">“Yes, Upgrade My Order”</mark> button below</p>',
+        content: '<p>Click the \'Yes, Upgrade My Order\' button below</p>',
       }),
       product(prefix, downsell, {
-        product_chrome: 'card2',
+        product_chrome: 'regular',
+        show_offer_panel: false,
         card_layout: 'stacked',
         image_size: 100,
         desktop_media_size: 'large',
@@ -858,10 +889,19 @@
         image_ratio: 'square',
         show_variant: false,
         show_quantity: false,
-        offer_pitch: '{amount} (regularly {compare_price})',
+        offer_pitch: '<p><strong>To add {title} at the lowest price \u2014 just {amount} (regularly {compare_price}).</strong></p>',
         offer_limit: '',
-        trust_line: '90 DAY MONEY BACK GUARANTEE',
-        trust_line_position: 'before_accept',
+        trust_line: '',
+        blocks: [
+          productBlock(prefix, 'media', true, {}),
+          productBlock(prefix, 'title', true, {}),
+          productBlock(prefix, 'price', true, { discount_type: 'percentage', discount_value: 15 }),
+          ...['price_breakdown','trust','rating','inventory','variant'].map(kind=>productBlock(prefix,kind,true,{})),
+          productBlock(prefix, 'accept', true, {
+            show_add: false, show_quantity: false, show_subscription_option: false, show_payment_note: false,
+          }),
+          productBlock(prefix, 'decline', true, {}),
+        ],
         accept_text: 'YES! UPGRADE MY ORDER!',
         decline_text: 'No thank you… I\'m declining this offer. I fully understand this may be my only chance at securing this offer at this price.',
         extra: {
@@ -872,13 +912,31 @@
           show_payment_note: false,
         },
       }),
+      {
+        id: prefix + '-closing-accept', kind: 'checkout-offer-accept', zone: 'offer',
+        settings: {
+          label: 'YES! UPGRADE MY ORDER!', color: '#000000', background: '#FFDD00',
+          radius: 6, accept_width: 60, atc_icon:'none', guarantee: '90 DAY MONEY BACK GUARANTEE', position: 'center',
+        },
+      },
+      {
+        id: prefix + '-closing-decline', kind: 'checkout-offer-decline', zone: 'offer',
+        settings: {
+          label: "No thank you... I'm declining this offer. I fully understand this may be my only chance at securing this offer at this unheard of, and downright crazy, low price again...",
+          color: '#3854BD', decline_width: 100, position: 'center',
+        },
+      },
       policyLinks(prefix),
     ];
+    sections.forEach(s=>{s.settings.tsl_one_role=s.id.slice(prefix.length+1);});
+    sections.find(s=>s.kind==='media-with-text').blocks[0].settings.image='';
+    return sections;
   }
 
-  /** TSL Two — M4 close: WAIT pill + red-accent headline + hero + copy + Offer. */
+  /** TSL Two — Lasso block order. Card 1 rows stay on the Product; the visible button is the existing Accept section so the guarantee can sit under it. */
   function buildTslTwo(prefix, downsell) {
-    return [
+    const decline = 'No thank you... I understand this may be my only chance to get this price.';
+    const sections = [
       header(prefix, { hidden: true, show_confirmation_block: false, show_divider: false, logo_alignment: 'center' }),
       progress(prefix, {
         style: 'bar',
@@ -892,114 +950,109 @@
         text_color: '#FFFFFF',
         background_color: '#0B1B33',
       }),
-      staticSec(prefix, 'wait-pill', {
-        content_style: 'chip',
-        icon: 'none',
-        text_alignment: 'center',
-        background_color: '#DBEAFE',
-        border_color: '#93C5FD',
-        text_color: '#1E3A8A',
-        border_radius: 40,
-        padding_top: 8,
-        padding_right: 16,
-        padding_bottom: 8,
-        padding_left: 16,
-        font_size: 14,
-        font_weight: '700',
-        heading: '',
-        content: '<p>WAIT! You\'re Not Done Yet...</p>',
-      }),
-      staticSec(prefix, 'almost', {
-        content_style: 'plainText',
-        icon: 'none',
-        text_alignment: 'center',
-        text_color: '#111827',
-        font_size: 26,
-        font_weight: '700',
-        heading: '',
-        content: '<p>Your Order Is Almost Complete — <mark class="cksc-mark-red">Don\'t Miss This</mark> ⚠️</p>',
-      }),
-      {
-        id: prefix + '-hero', kind: 'checkout-offer-image', zone: 'progress',
-        settings: {
-          image: 'online-store/assets/tsl-two-hero.jpg', alt: 'The Collection Snowboard: Oxygen',
-          width_auto: true, max_width: 420, align: 'center',
-          padding_more: true, padding_top: 24, padding_right: 15, padding_bottom: 0, padding_left: 15,
-        },
-      },
       staticSec(prefix, 'congrats', {
         content_style: 'plainText',
         icon: 'none',
-        text_alignment: 'left',
+        text_alignment: 'center',
         text_color: '#111827',
         heading: 'Congratulations on your purchase! 🎉',
-        content: downsell
-          ? '<p>You’re about to experience amazing results. Before we finish, there’s one smaller upgrade worth adding.</p>'
-          : '<p>You’re about to experience amazing results. But before we finish processing your order, there’s one upgrade customers swear by.</p>',
+        heading_font_size: 28,
+        heading_font_weight: '800',
+        font_size: 16,
+        content: '<p>You\'re about to experience amazing results. But before we finish processing your order, there\'s something most people miss...</p>',
       }),
-      staticSec(prefix, 'checklist-a', {
-        content_style: 'notice',
-        icon: 'check',
+      staticSec(prefix, 'results', {
+        content_style: 'plainText',
+        icon: 'none',
         text_alignment: 'left',
-        background_color: '#F8FAFC',
-        border_color: '#E2E8F0',
-        text_color: '#0F172A',
-        border_radius: 10,
-        heading: 'Why customers add this',
-        content: '<p>✓ Complements what you already ordered<br>✓ Noticeable boost within the first weeks<br>✓ Easy to use with your current routine</p>',
+        text_color: '#111827',
+        font_size: 28,
+        font_weight: '800',
+        heading: '',
+        content: '<p>Why Customers Who Add {title} See <mark class="cksc-mark-red">Significantly Better Results</mark></p>',
       }),
-      staticSec(prefix, 'checklist-b', {
+      staticSec(prefix, 'warning-box', {
         content_style: 'notice',
-        icon: 'check',
+        icon: 'none',
         text_alignment: 'left',
-        background_color: '#F8FAFC',
-        border_color: '#E2E8F0',
-        text_color: '#0F172A',
+        background_color: '#FEF2F2',
+        border_color: '#FECACA',
+        text_color: '#7F1D1D',
         border_radius: 10,
-        heading: 'What you get in this window',
-        content: '<p>✓ Checkout-only price (not on the storefront)<br>✓ Free shipping with this add-on<br>✓ 90-day money-back flexibility</p>',
+        heading: '',
+        content: '<p>❗ Without it, you may not get the full benefit of your purchase — leaving results on the table.</p><p>❗ This exclusive price disappears when you leave this page. You will pay full price later.</p><p>❗ Limited stock available at this discounted price.</p>',
       }),
-      staticSec(prefix, 'checklist-c', {
+      staticSec(prefix, 'benefits-box', {
         content_style: 'notice',
-        icon: 'warning',
+        icon: 'none',
         text_alignment: 'left',
-        background_color: '#FFF7ED',
-        border_color: '#FED7AA',
-        text_color: '#9A3412',
+        background_color: '#F0FDF4',
+        border_color: '#86EFAC',
+        text_color: '#166534',
         border_radius: 10,
-        heading: 'Before you leave',
-        content: '<p>× This price may not return after checkout<br>× Stock is reserved only while this page is open<br>× Declining ends this one-click upgrade path</p>',
+        heading: '',
+        content: '<p>✓ Enhances and protects your results long-term</p><p>✓ Premium quality ingredients and materials</p><p>✓ Pairs perfectly with your original purchase</p><p>✓ Backed by our satisfaction guarantee</p>',
       }),
-      staticSec(prefix, 'quote', { content_style: 'plainText', content: '<span data-secondary-quote></span>' }),
       product(prefix, downsell, {
-        product_chrome: 'card2',
-        card_layout: 'stacked',
-        desktop_media_size: 'medium',
-        image_position: 'image_left',
-        image_ratio: 'square',
+        product_chrome: 'card1',
         show_variant: false,
         show_quantity: false,
-        offer_pitch: 'Complete your order with this exclusive add-on',
-        stacked_price_layout: 'compare-below',
-        saving_position: 'compare',
+        show_subscription_option: false,
+        offer_pitch: '<p style="text-align:center"><strong>Claim Your 0% Discount</strong></p>',
         offer_limit: '',
-        trust_line: 'Secure one-click upgrade',
+        unit_text: 'per unit',
+        trust_line: 'Discount: 0% OFF\nShipping: FREE\n60-Day Guarantee: INCLUDED',
         trust_line_position: 'before_accept',
+        panel_background: '#EAF3FB',
+        panel_border_color: '#3B82F6',
+        panel_max_width: 560,
+        panel_radius: 16,
+        accept_text: 'Yes! Add to Order!',
+        decline_text: decline,
         extra: {
-          media_mode: 'single',
-          media_fit: 'cover',
+          desktop_media_size: 'small',
+          image_ratio: 'square',
+          media_fit: 'contain',
           image_style: 'default',
           sync_variant_image: true,
-          show_payment_note: true,
+          show_compare_price: false,
+          show_savings: false,
+          discount_type: 'percentage',
+          discount_value: 0,
+          unit_text: 'per unit',
+          price_size: 48,
+          price_color: '#E11D48',
+          show_payment_note: false,
+          show_subscription_option: false,
         },
       }),
-      policyLinks(prefix),
+      {
+        id: prefix + '-accept', kind: 'checkout-offer-accept', zone: 'offer',
+        settings: {
+          label: 'Yes! Add to Order!', color: '#FFFFFF', background: '#17222E',
+          atc_shape: 'pill', accept_width: 74, button_size: 'large', position: 'center',
+          guarantee: '60-Day Money Back Guarantee', show_payment_note: false,
+        },
+      },
+      {
+        id: prefix + '-decline', kind: 'checkout-offer-decline', zone: 'offer',
+        settings: { label: decline, decline_button_type: 'plain', position: 'center', color: '#4B5563' },
+      },
     ];
+    const card = sections.find(function (s) { return s.kind === 'checkout-offer-product'; });
+    card.blocks.find(function (b) { return b.kind === 'price_breakdown'; }).settings.show_breakdown = false;
+    const accept = card.blocks.find(function (b) { return b.kind === 'accept'; });
+    accept.settings.show_add = false;
+    accept.settings.show_payment_note = false;
+    accept.settings.show_subscription_option = false;
+    card.blocks.find(function (b) { return b.kind === 'decline'; }).hidden = true;
+    return sections;
   }
 
-  /** Bold Warning — M3 close: urgency banner (WARNING + WAIT) + proof/scarcity Static + Offer. */
+  /** Bold Warning — Lasso block order. Benefit rows use Card 1; the button and guarantee use the existing Accept section. */
   function buildBoldWarning(prefix, downsell) {
-    return [
+    const decline = 'No thank you... I understand this may be my only chance to get this price.';
+    const sections = [
       header(prefix, { hidden: true, show_confirmation_block: false, show_divider: false, logo_alignment: 'center' }),
       progress(prefix, {
         style: 'bar',
@@ -1022,148 +1075,179 @@
         font_weight: '800',
         heading: '',
         content: downsell
-          ? '<p>WARNING: Last Chance — Protect Your Order ⚠️</p>'
-          : '<p>WARNING: Don’t Skip This Step — Protect Your Investment ⚠️</p>',
+          ? '<p>WARNING: Last Chance - Protect Your Order</p>'
+          : '<p>WARNING: Don\'t Skip <u>This Step</u> - Protect Your Investment</p>',
       }),
       staticSec(prefix, 'wait-pill', {
         content_style: 'chip',
         icon: 'none',
         text_alignment: 'center',
-        background_color: '#2563EB',
-        border_color: '#1D4ED8',
-        text_color: '#FFFFFF',
+        background_color: '#E8EEF8',
+        border_color: '#D7E3F4',
+        text_color: '#1E3A8A',
         border_radius: 40,
-        padding_top: 10,
+        padding_top: 8,
         padding_right: 18,
-        padding_bottom: 10,
+        padding_bottom: 8,
         padding_left: 18,
         font_size: 14,
         font_weight: '700',
         heading: '',
-        content: downsell
-          ? '<p>WAIT! Your Order Is Still Incomplete</p>'
-          : '<p>WAIT! Your Order Is Not Complete Yet</p>',
+        content: '<p>WAIT! Your Order Is Not Complete Yet</p>',
       }),
       staticSec(prefix, 'warn-sub', {
         content_style: 'plainText',
         icon: 'none',
         text_alignment: 'center',
         text_color: '#111827',
+        font_size: 15,
         heading: '',
-        content: downsell
-          ? '<p>Here’s why customers who take this smaller add-on see better results</p>'
-          : '<p>Here’s Why Customers Who Add This Upgrade See Better Results</p>',
+        content: '<p>Here\'s Why Customers Who Add {title} See Better Results</p>',
       }),
       {
         id: prefix + '-hero', kind: 'checkout-offer-image', zone: 'progress',
         settings: {
-          image: SEED_IMG.hero, width_auto: false, width: 100, align: 'center',
-          padding_more: true, padding_top: 24, padding_right: 15, padding_bottom: 0, padding_left: 15,
+          image: '', width_auto: false, width: 100, align: 'center',
+          padding_more: true, padding_top: 8, padding_right: 15, padding_bottom: 0, padding_left: 15,
         },
       },
       staticSec(prefix, 'congrats', {
+        content_style: 'plainText',
+        icon: 'none',
+        text_alignment: 'center',
+        text_color: '#111827',
+        heading: 'Congratulations on Your Purchase!',
+        heading_font_size: 26,
+        heading_font_weight: '800',
+        font_size: 16,
+        content: '<p>You just made a great decision. Now let\'s make sure you get the absolute best results possible.</p>',
+      }),
+      staticSec(prefix, 'congrats-list', {
         content_style: 'notice',
-        icon: 'check',
+        icon: 'none',
         text_alignment: 'left',
-        background_color: '#ECFDF5',
+        background_color: '#F0FDF4',
         border_color: '#86EFAC',
-        text_color: '#14532D',
+        text_color: '#166534',
         border_radius: 10,
-        heading: '🎉 Congratulations on Your Purchase! 🎉',
-        content: '<p>✓ Maximize results with this add-on<br>✓ Premium quality you can trust<br>✓ Satisfaction guaranteed</p>',
+        heading: '',
+        content: '<p>✓ Maximize your results with continued use</p><p>✓ Premium quality you can trust</p><p>✓ Satisfaction guaranteed or your money back</p>',
       }),
-      staticSec(prefix, 'proof', {
-        content_style: 'notice',
-        icon: 'check',
-        text_alignment: 'left',
-        background_color: '#EFF6FF',
-        border_color: '#93C5FD',
-        text_color: '#1E3A8A',
-        border_radius: 10,
-        heading: 'What buyers say after adding this',
-        content: '<p>✓ Feels like a natural next step after checkout<br>✓ Noticeable difference vs. stopping at one unit<br>✓ Would recommend keeping the upgrade</p>',
-      }),
-      staticSec(prefix, 'scarcity', {
-        content_style: 'notice',
-        icon: 'warning',
-        text_alignment: 'left',
-        background_color: '#FEF2F2',
-        border_color: '#FCA5A5',
-        text_color: '#7F1D1D',
-        border_radius: 10,
-        heading: 'Don’t Miss This One-Time Offer',
-        content: downsell
-          ? '<p>× This smaller price may not return<br>× Stock is limited for this checkout window<br>× Leaving now forfeits the discount</p>'
-          : '<p>× Paying full price later<br>× This exclusive discount will not be available again<br>× Limited stock for this offer window</p>',
-      }),
-      staticSec(prefix, 'final-nudge', {
+      staticSec(prefix, 'scarcity-title', {
         content_style: 'plainText',
         icon: 'none',
         text_alignment: 'center',
         text_color: '#DC2626',
-        font_size: 15,
-        font_weight: '700',
+        font_size: 26,
+        font_weight: '800',
         heading: '',
-        content: '<p><mark class="cksc-mark-red">Last step</mark> — protect your order before you leave this page.</p>',
+        content: '<p>Don\'t Miss This One-Time Offer</p>',
+      }),
+      staticSec(prefix, 'scarcity-copy', {
+        content_style: 'plainText',
+        icon: 'none',
+        text_alignment: 'left',
+        text_color: '#111827',
+        font_size: 16,
+        heading: '',
+        content: '<p><strong>This special price is only available right now.</strong> Once you leave this page, this offer expires and you\'ll pay full price later.</p>',
+      }),
+      staticSec(prefix, 'scarcity-list', {
+        content_style: 'notice',
+        icon: 'none',
+        text_alignment: 'left',
+        background_color: '#FEF2F2',
+        border_color: '#FECACA',
+        text_color: '#991B1B',
+        border_radius: 10,
+        heading: '',
+        content: '<p>✕ You will pay full price if you order later</p><p>✕ This exclusive discount will not be available again</p><p>✕ Stock is limited at this price point</p>',
+      }),
+      staticSec(prefix, 'add-title', {
+        content_style: 'plainText',
+        icon: 'none',
+        text_alignment: 'center',
+        text_color: '#111827',
+        heading: 'Add {title} To Your Order',
+        heading_font_size: 28,
+        heading_font_weight: '800',
+        font_size: 16,
+        content: '<p>Customers who add {title} report significantly better outcomes. Save 0% when you add it now.</p>',
       }),
       product(prefix, downsell, {
         product_chrome: 'card1',
-        card_layout: 'side',
-        image_size: 100,
-        desktop_media_size: 'small',
-        image_position: 'image_left',
-        image_ratio: 'square',
         show_variant: false,
         show_quantity: false,
-        show_rating: false,
-        show_offer_panel: true,
+        show_subscription_option: false,
         offer_pitch: '',
         offer_limit: '',
-        panel_background: '#e2effa',
-        panel_border_color: '#388cd5',
-        panel_max_width: 540,
-        panel_radius: 20,
-        trust_line: 'Shipping: FREE\n90-Day Guarantee: INCLUDED',
-        saving_position: 'compare',
+        unit_text: 'per unit',
+        trust_line: 'Discount: 0% OFF\nShipping: FREE\n90-Day Guarantee: INCLUDED',
         trust_line_position: 'before_accept',
+        panel_background: '#EAF3FB',
+        panel_border_color: '#3B82F6',
+        panel_max_width: 560,
+        panel_radius: 16,
         accept_text: 'Yes! Add to Order!',
-        decline_text: 'No thank you, I understand this may be my only chance to get this price.',
-        button_background: '#17222e',
+        decline_text: decline,
         extra: {
-          media_mode: 'single',
-          media_fit: 'cover',
+          desktop_media_size: 'small',
+          image_ratio: 'square',
+          media_fit: 'contain',
           image_style: 'default',
           sync_variant_image: true,
-          show_payment_note: true,
-          payment_note: '90-Day Money Back Guarantee',
-          show_compare_price: true,
-          show_savings: true,
+          show_compare_price: false,
+          show_savings: false,
           discount_type: 'percentage',
           discount_value: 0,
+          unit_text: 'per unit',
           price_size: 48,
-          price_color: '#eb4c44',
-          button_size: 'large',
-          button_background: '#17222e',
-          button_radius: 60,
-          decline_button_type: 'plain',
+          price_color: '#E11D48',
+          show_payment_note: false,
+          show_subscription_option: false,
         },
       }),
-      policyLinks(prefix),
+      {
+        id: prefix + '-accept', kind: 'checkout-offer-accept', zone: 'offer',
+        settings: {
+          label: 'Yes! Add to Order!', color: '#FFFFFF', background: '#17222E',
+          atc_shape: 'pill', accept_width: 74, button_size: 'large', position: 'center',
+          guarantee: '90-Day Money Back Guarantee', show_payment_note: false,
+        },
+      },
+      {
+        id: prefix + '-decline', kind: 'checkout-offer-decline', zone: 'offer',
+        settings: { label: decline, decline_button_type: 'plain', position: 'center', color: '#4B5563' },
+      },
     ];
+    const card = sections.find(function (s) { return s.kind === 'checkout-offer-product'; });
+    card.blocks.find(function (b) { return b.kind === 'price_breakdown'; }).settings.show_breakdown = false;
+    const accept = card.blocks.find(function (b) { return b.kind === 'accept'; });
+    accept.settings.show_add = false;
+    accept.settings.show_payment_note = false;
+    accept.settings.show_subscription_option = false;
+    card.blocks.find(function (b) { return b.kind === 'decline'; }).hidden = true;
+    return sections;
   }
 
   /**
-   * Classic — 1:1 via approved extensions: Trustpilot histogram, Offer cta_chrome,
-   * offer_pitch {title}/{amount}, trust_line_position between Yes/No.
-   * Each repeated decision is an independent section targeting the one Product.
+   * Classic — Lasso block order using Header, Progress, Static, Product,
+   * Media with text, Trustpilot, and the existing Accept / Decline sections.
    */
   function buildClassic(prefix, downsell) {
     const no = "No, I don't like this offer. I'll pay full price later.";
-    const pair = (location, position) => ['accept','decline'].map(action => ({
-      id: prefix + '-' + location + '-' + action, kind: 'checkout-offer-' + action, zone:'offer',
-      settings:{label:action === 'accept' ? 'Yes, Add To Order' : no, position},
-    }));
-    return [
+    const yes = 'Yes, Add To Order';
+    const pair = (location) => ['accept', 'decline'].map(function (action) {
+      return {
+        id: prefix + '-' + location + '-' + action,
+        kind: 'checkout-offer-' + action,
+        zone: 'offer',
+        settings: action === 'accept'
+          ? { label: yes, position: 'center', background: '#0F8A72', color: '#FFFFFF', radius: 8, accept_width: 70, button_size: 'large', guarantee: '90 Day Money Back Guarantee', show_payment_note: false }
+          : { label: no, position: 'center', decline_button_type: 'plain', color: '#111827' },
+      };
+    });
+    const sections = [
       header(prefix, {
         hidden: false,
         show_confirmation_block: false,
@@ -1175,30 +1259,23 @@
         style: 'chevron',
         step_count: 2,
         current_step: 2,
-        order_label: 'ORDER RECEIVED',
-        offer_label: 'CUSTOMIZE ORDER',
+        order_label: 'STEP 1: ORDER RECEIVED',
+        offer_label: 'STEP 2: CUSTOMIZE ORDER',
         complete_label: 'Final Confirmation',
-        active_color: '#047857',
+        active_color: '#55603A',
         inactive_color: '#E5E7EB',
         text_color: '#FFFFFF',
         background_color: '#FFFFFF',
       }),
       staticSec(prefix, 'qualified', {
-        content_style: 'chip',
+        content_style: 'plainText',
         icon: 'none',
         text_alignment: 'center',
-        background_color: '#ECFDF5',
-        border_color: '#A7F3D0',
-        text_color: '#065F46',
-        border_radius: 6,
-        padding_top: 10,
-        padding_right: 16,
-        padding_bottom: 10,
-        padding_left: 16,
+        text_color: '#111827',
         font_size: 13,
         font_weight: '700',
         heading: '',
-        content: '<p>Congratulations! YOU HAVE QUALIFIED FOR A SPECIAL OFFER!</p>',
+        content: '<p>Congratulations! YOU HAVE QUALIFIED FOR A SPECIAL OFFER! Get 3 more units of our {title} For {amount} each!</p>',
       }),
       staticSec(prefix, 'wait-head', {
         content_style: 'plainText',
@@ -1208,71 +1285,92 @@
         font_size: 30,
         font_weight: '800',
         heading: '',
-        content: '<p>Wait... Your Order Is Not Complete!</p>',
+        content: '<p>Wait... Your Order is Not Complete!</p>',
       }),
       product(prefix, downsell, {
         product_chrome: 'regular',
         card_layout: 'side',
+        hide_title: true,
         image_size: 100,
         desktop_media_size: 'medium',
         image_position: 'image_left',
         image_ratio: 'square',
         show_variant: false,
         show_quantity: false,
-        cta_chrome: 'full',
-        offer_pitch: 'One-Time-Only Special Offer',
+        show_subscription_option: false,
+        offer_pitch: '<p>Complete your order with this One-Time-Only Special Offer and more of our {title} for a 0% discount</p>',
         regular_price_layout: 'compare-above',
         compare_label: 'Regular price:',
         unit_text: 'each',
         offer_limit: '',
         trust_line: '90 Day Money Back Guarantee',
         trust_line_position: 'between_accept_decline',
-        accept_text: 'Yes, Add To Order',
+        accept_text: yes,
         decline_text: no,
         extra: {
-          button_background: '#009688', button_radius: 12, decline_color: '#000000',
+          button_background: '#0F8A72',
+          button_radius: 8,
+          decline_color: '#111827',
+          decline_button_type: 'plain',
           price_size: 42,
           price_prefix: 'Your price',
+          show_compare_price: true,
+          show_savings: false,
+          discount_type: 'percentage',
+          discount_value: 0,
           media_mode: 'single',
-          media_fit: 'cover',
+          media_fit: 'contain',
           image_style: 'default',
           sync_variant_image: true,
           show_payment_note: false,
+          show_subscription_option: false,
         },
       }),
-      // Below Offer: must use zone "offer" (progress zone always paints above the product card).
+      staticSec(prefix, 'same-package', {
+        zone: 'offer',
+        content_style: 'plainText',
+        icon: 'truck',
+        text_alignment: 'center',
+        text_color: '#111827',
+        font_size: 13,
+        font_weight: '700',
+        heading: '',
+        content: '<p>FREE SHIPPING INCLUDED IN THE SAME PACKAGE</p>',
+      }),
       staticSec(prefix, 'shipping-boost', {
         zone: 'offer',
         content_style: 'notice',
-        icon: 'truck',
+        icon: 'none',
         text_alignment: 'center',
-        background_color: '#ECFDF5',
-        border_color: '#6EE7B7',
-        text_color: '#065F46',
+        background_color: '#E7F6E4',
+        border_color: '#C9E7C4',
+        text_color: '#14532D',
         border_radius: 8,
         font_size: 14,
         font_weight: '700',
         heading: '',
-        content: '<p>ADDITIONAL SAVINGS PLUS FREE SHIPPING!</p>',
+        content: '<p>This is your ONLY CHANCE to get the {title} RISK-FREE at an all-time low price!</p><p>ADDITIONAL 0% OFF PLUS FREE SHIPPING!</p>',
       }),
       mediaText(prefix, 'why-more', {
-        image: SEED_IMG.product,
+        image: '',
+        show_offer_buttons: true,
+        offer_accept_label: yes,
+        offer_guarantee: '90 Day Money Back Guarantee',
+        offer_decline_label: '',
         image_width: 42,
         image_position: 'left',
         heading: 'Why Buy More?',
-        content: '<p>Stock up while this checkout-only price is unlocked. Customers who add a second unit keep results consistent longer.</p>',
+        content: '<p>Due to the amazing effectiveness of {title}, raving customers are stocking up - and supplies will soon sell out at this price!</p>',
       }, { zone: 'offer' }),
-      ...pair('why-buy','right'),
       staticSec(prefix, 'special', {
         zone: 'offer',
         content_style: 'plainText',
         icon: 'none',
         text_alignment: 'left',
         text_color: '#111827',
-        heading: 'What Makes This Offer So Special?',
-        content: '<p>✓ Strengthens everyday performance<br>✓ Simple to use with your order<br>✓ Premium materials<br>✓ Easy to keep on hand<br>✓ Backed by our guarantee</p>',
+        heading: 'What Makes {title} So Special?',
+        content: '<p>✓ Strengthens Bones &amp; Supports Immunity by up to 80%</p><p>✓ Simple To Use (Just take 2 capsules daily for powerful results)</p><p>✓ Clinically dosed D3 + K2 formula, no fillers</p><p>✓ Elevates Mood &amp; Energy</p><p>✓ 100% Satisfaction Guarantee</p>',
       }),
-      ...pair('special','left'),
       {
         id: prefix + '-social',
         kind: 'checkout-trustpilot',
@@ -1282,16 +1380,13 @@
           rating_label: 'More Than 200,000+ Happy Customers',
           overall_rating: 4.9,
           rating_distribution: '82,12,4,1,1',
-          // Off = histogram only; turn on to reveal Review blocks below.
           show_review_cards: false,
-          show_trustpilot: true,
-          trustpilot_text: 'Trustpilot',
+          show_trustpilot: false,
+          trustpilot_text: '',
           background_color: '#FFFFFF',
-          border_color: '#E5E7EB',
-          border_radius: 10,
+          border_color: 'transparent',
+          border_radius: 0,
         },
-        // Must not be [] — empty array is truthy and skips section defaultBlocks,
-        // so Show review cards had nothing to render when toggled on.
         blocks: [
           {
             id: prefix + '-social-r1',
@@ -1300,45 +1395,33 @@
             settings: {
               star_rating: 5,
               review_title: 'Exactly as described',
-              review_content: 'Ordering was effortless and the quality blew me away. Shipping was quick too — will definitely buy again.',
+              review_content: 'Ordering was effortless and the quality blew me away. Shipping was quick too - will definitely buy again.',
               reviewer_name: 'Hannah W.',
               review_date: 'May 18, 2026',
               verified_text: 'Verified customer',
             },
           },
-          {
-            id: prefix + '-social-r2',
-            kind: 'review',
-            hidden: false,
-            settings: {
-              star_rating: 5,
-              review_title: 'Great experience',
-              review_content: 'Customer service answered all my questions fast and the product is fantastic value.',
-              reviewer_name: 'Marco D.',
-              review_date: 'May 9, 2026',
-              verified_text: 'Verified customer',
-            },
-          },
         ],
       },
-      ...pair('rating','center'),
+      ...pair('rating'),
       mediaText(prefix, 'bottom-oto', {
-        image: SEED_IMG.side,
-        image_width: 40,
+        image: '',
+        show_offer_buttons: true,
+        offer_accept_label: yes,
+        offer_guarantee: '90 Day Money Back Guarantee',
+        offer_decline_label: no,
+        image_ratio: 'large',
+        image_width: 38,
         image_position: 'left',
+        background: '#F4F7F2',
         heading: 'One-Time-Only Special Offer',
-        content: '<p>Lock this price before you leave — it will not appear on the storefront later.</p><span data-secondary-quote></span>',
+        content: '<p>Regular price: <s>{compare_price}</s></p><p><strong>Your price {amount}</strong> each</p><p>Only Available For a Limited Time!</p>',
       }, { zone: 'offer' }),
-      ...pair('bottom','right'),
-      mediaText(prefix, 'final-yes', {
-        image: SEED_IMG.product,
-        image_width: 36,
-        image_position: 'left',
-        heading: 'Limited-time offer',
-        content: '<p>This price is available during checkout.</p>',
-      }, { zone: 'offer' }),
-      policyLinks(prefix),
     ];
+    const card = sections.find(function (s) { return s.kind === 'checkout-offer-product'; });
+    card.blocks.find(function (b) { return b.kind === 'price_breakdown'; }).settings.show_breakdown = false;
+    card.blocks.find(function (b) { return b.kind === 'accept'; }).settings.show_subscription_option = false;
+    return sections;
   }
 
   // Online Default Offer (lidj): Header → Progress → Static → Offer → Policy.
@@ -1684,6 +1767,11 @@
   }
 
   global.BC_OFFER_LIBRARY = {
+    // Review metadata is consumed by merchant surfaces only.
+    prdLink: function (id, anchor) {
+      return '<a class="bc-prd-ref i18n-skip" target="_blank" rel="noopener noreferrer" href="https://bestfulfill.feishu.cn/wiki/Qe5XwkD1XiCXA1k74DmcfBhTnOd#' +
+        anchor + '" style="font:500 11px/1.4 sans-serif;margin-inline-start:6px">UD-' + id + '</a>';
+    },
     items: LIBRARY,
     find: find,
     sectionsFor: sectionsFor,

@@ -15,8 +15,8 @@
     // page-bottom band, so the tree shows a lock instead of a drag grip.
     pinned: true,
     schema: [
-      { key: 'subheading', label: 'Subheading', control: 'text', default: '' },
-      { key: 'heading', label: 'Heading', control: 'text', default: 'What our customers say' },
+      { key: 'subheading', label: 'Subheading', control: 'richtext', textFormat: 'inline', autoHeight: true, default: '' },
+      { key: 'heading', label: 'Heading', control: 'richtext', textFormat: 'inline', autoHeight: true, default: 'What our customers say' },
       { key: 'desktop_columns', control: 'range', label: 'Desktop columns', min: 1, max: 4, step: 1, default: 3 },
       { key: 'mobile_columns', control: 'range', label: 'Mobile columns', min: 1, max: 2, step: 1, default: 1 },
       { sub: 'Colors' },
@@ -37,7 +37,7 @@
         { key: 'rating', control: 'range', label: 'Rating', min: 1, max: 5, step: 0.5, default: 5, visibleWhen: (s) => s.show_rating },
         { key: 'author', control: 'text', label: 'Author', default: '' },
         { key: 'show_verified', control: 'toggle', label: 'Show verified buyer', default: false },
-        { key: 'heading', control: 'text', label: 'Heading', default: '' },
+        { key: 'heading', control: 'richtext', textFormat: 'inline', autoHeight: true, label: 'Heading', default: '' },
         { key: 'content', control: 'richtext', label: 'Content', default: '', required: true },
       ],
       defaults: () => ({ round_avatar: true, show_rating: true, rating: 5, content: 'Absolutely love it — exactly as described and great quality.' }),
@@ -58,14 +58,14 @@
         const b = b0.settings;
         return '<div class="cktm-card" data-block-id="' + esc(b0.id) + '" style="background:' + cardBg + ';text-align:left">' +
           (b.show_rating ? stars(b.rating, s.star_color || '#f5b301') : '') +
-          (b.heading ? '<div class="cktm-h">' + esc(b.heading) + '</div>' : '') +
+          (b.heading ? '<div class="cktm-h">' + BSRichText.textMarkup(b, 'heading') + '</div>' : '') +
           '<div class="cktm-q">' + (b.content || '') + '</div>' +
           '<div class="cktm-author">' + (b.avatar ? '<div class="cktm-av' + (b.round_avatar ? ' round' : '') + '" style="background-image:url(' + esc(b.avatar) + ')"></div>' : '') +
           '<div><div class="cktm-name">' + esc(b.author || 'Verified buyer') + '</div>' + (b.show_verified ? '<div class="cktm-verified" style="color:' + (s.verified_color || '#22c55e') + '">✓ Verified buyer</div>' : '') + '</div></div>' +
         '</div>';
       }).join('');
-      const head = '<div class="cktm-head">' + (s.subheading ? '<div class="cktm-sub">' + esc(s.subheading) + '</div>' : '') +
-        (s.heading ? '<div class="cktm-title">' + esc(s.heading) + '</div>' : '') + '</div>';
+      const head = '<div class="cktm-head">' + (s.subheading ? '<div class="cktm-sub">' + BSRichText.textMarkup(s, 'subheading') + '</div>' : '') +
+        (s.heading ? '<div class="cktm-title">' + BSRichText.textMarkup(s, 'heading') + '</div>' : '') + '</div>';
       return '<div class="cksec cktm" style="background:' + (OS.bgOrTransparent(s.background) || 'transparent') + '">' +
         head + '<div class="cktm-grid" style="grid-template-columns:repeat(' + cols + ',minmax(0,1fr))">' + cards + '</div>' +
         (s.custom_css ? '<style>' + s.custom_css + '</style>' : '') +

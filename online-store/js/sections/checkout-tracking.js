@@ -23,7 +23,7 @@
   OS.register('checkout-tracking', {
     name: 'Shipment tracking', group: 'thankyou', icon: 'truck',
     schema: [
-      { key: 'title', control: 'text', label: 'Title', default: 'Track your shipment' },
+      { key: 'title', control: 'richtext', textFormat: 'inline', autoHeight: true, label: 'Title', default: 'Track your shipment' },
       { key: 'progress', control: 'range', label: 'Progress', min: 0, max: 100, step: 5, unit: '%', default: 55 },
     ],
     render: function (s, blocks, ctx) {
@@ -43,7 +43,7 @@
       }).join('');
 
       const head = s.title
-        ? '<h2 class="ckt-head" style="font-family:' + OS.headingFamily(t) + ';font-size:' + OS.headingSize(t, mob ? 17 : 20) + 'px;color:' + (c.heading_color || '#1a1a1a') + '">' + OS.esc(s.title) + '</h2>'
+        ? '<h2 class="ckt-head" style="font-family:' + OS.headingFamily(t) + ';font-size:' + OS.headingSize(t, mob ? 17 : 20) + 'px;color:' + (c.heading_color || '#1a1a1a') + '">' + BSRichText.textMarkup(s, 'title') + '</h2>'
         : '';
 
       return '<div class="ck-track" style="background:' + OS.bgOrTransparent(c.background) + ';font-family:' + OS.bodyFamily(t) + ';padding:' + padV + 'px ' + padH + 'px">' +

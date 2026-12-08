@@ -83,10 +83,10 @@
       name: 'Review', kind: 'review', max: 20,
       fields: [
         { key: 'star_rating', label: 'Star rating', control: 'range', default: 5, min: 1, max: 5, step: 1 },
-        { key: 'review_title', label: 'Review title', control: 'text', default: '' },
+        { key: 'review_title', label: 'Review title', control: 'richtext', textFormat: 'inline', autoHeight: true, default: '' },
         { key: 'review_content', label: 'Review content', control: 'textarea', default: '' },
         { key: 'reviewer_name', label: 'Reviewer name', control: 'text', default: '' },
-        { key: 'review_date', label: 'Review date', control: 'text', default: '', placeholder: 'e.g. May 12, 2026' },
+        { key: 'review_date', label: 'Review date', control: 'date', default: '' },
         { key: 'verified_text', label: 'Verified text', control: 'text', default: '', placeholder: 'Verified customer' },
       ],
       defaults: () => ({ star_rating: 5 }),
@@ -120,16 +120,18 @@
       const vis = showCards ? (blocks || []).filter((b) => !b.hidden && b.settings && String(b.settings.review_content || '').trim()) : [];
       const cards = vis.map((b0) => {
         const b = b0.settings;
+        const date = /^\d{4}-\d{2}-\d{2}$/.test(b.review_date) ? new Date(b.review_date + 'T00:00:00Z') : null;
+        const dateLabel = date && Number.isFinite(+date) ? date.toLocaleDateString('en-US', { month:'short', day:'numeric', year:'numeric', timeZone:'UTC' }) : b.review_date;
         const borderRaw = String(s.border_color == null ? '' : s.border_color).trim();
         const borderCol = !borderRaw ? '#E5E5E5' : borderRaw;
         return '<div class="cktp-card" data-block-id="' + esc(b0.id) + '" style="border-color:' + borderCol + ';border-radius:' + (s.border_radius == null ? 8 : s.border_radius) + 'px">' +
           stars(Number(b.star_rating) || 5) +
-          (b.review_title ? '<div class="cktp-rt">' + esc(b.review_title) + '</div>' : '') +
+          (b.review_title ? '<div class="cktp-rt">' + BSRichText.textMarkup(b, 'review_title') + '</div>' : '') +
           '<div class="cktp-rc">' + esc(b.review_content) + '</div>' +
           '<div class="cktp-rmeta">' +
             (b.reviewer_name ? '<span class="cktp-rn">' + esc(b.reviewer_name) + '</span>' : '') +
             (b.verified_text ? '<span class="cktp-verified">✓ ' + esc(b.verified_text) + '</span>' : '') +
-            (b.review_date ? '<span class="cktp-rd">' + esc(b.review_date) + '</span>' : '') +
+            (dateLabel ? '<span class="cktp-rd">' + esc(dateLabel) + '</span>' : '') +
           '</div>' +
         '</div>';
       }).join('');

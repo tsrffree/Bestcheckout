@@ -182,6 +182,13 @@
       const c = (t && t.colors) || t || {};
       return (c && c[key]) || fb || '';
     },
+    themeHeadingSize: (fb) => {
+      const t = ED && ED.theme ? (isCheckout() ? ED.theme.checkout.settings : ED.theme.settings) : null;
+      const ty = (t && t.typography) || {};
+      const n = Number(ty.heading_font_size);
+      if (Number.isFinite(n) && n > 0) return Math.round(n);
+      return fb != null ? fb : 18;
+    },
     // BestCheckout page-library presets still ship older checkout-* sections that
     // read these checkout-surface tokens. Keep them on the shared OS so those
     // cards do not crash after the Theme engine overlay.
@@ -198,7 +205,7 @@
   function ensureSections() {
     if (_sectionsP) return _sectionsP;
     const kinds = ['announcement-bar', 'header', 'footer', 'collection-banner', 'collection-list', 'collection-page', 'list-collections',
-      'checkout-header', 'checkout-offer-header', 'checkout-offer-progress', 'checkout-offer-video', 'checkout-offer-image', 'checkout-offer-divider', 'checkout-offer-product', 'checkout-offer-actions',
+      'checkout-header', 'checkout-offer-header', 'checkout-offer-progress', 'checkout-offer-video', 'checkout-offer-image', 'checkout-offer-divider', 'checkout-offer-product', 'checkout-multi-offer', 'checkout-offer-actions',
       'checkout-express', 'checkout-contact', 'checkout-shipping-info', 'checkout-shipping-method',
       'checkout-payment', 'checkout-cta', 'checkout-order-summary', 'checkout-order-summary-bar', 'checkout-policy-links',
       'checkout-product-upsell', 'checkout-shipping-insurance', 'checkout-vip-club',
@@ -334,9 +341,9 @@
     return out;
   }
   function defForKind(kind) { return SECTIONS[kind]; }
-  function resolveSchema(schema) {
+  function resolveSchema(schema, ctx) {
     if (typeof schema === 'function') {
-      try { schema = schema(); } catch (e) { schema = []; }
+      try { schema = schema(ctx); } catch (e) { schema = []; }
     }
     return Array.isArray(schema) ? schema : [];
   }
@@ -376,13 +383,33 @@
   }
   function matBlock(def, seed) {
     const bd = blockDef(def, seed.kind);
-    const settings = Object.assign(blockDefaults(bd), seed.settings || {});
+    const seedSettings = seed.settings || {};
+    const settings = Object.assign(blockDefaults(bd), seedSettings);
+    if (def === defForKind('checkout-order-summary') && seed.settings?.label == null && seed.settings?.row_label != null) settings.label = seed.settings.row_label;
+    if (def === defForKind('checkout-offer-product') && ['accept', 'decline'].includes(seed.kind)) {
+      const key = seed.kind + '_width';
+      if (seed.settings?.[key] == null) delete settings[key];
+    }
     if (def === defForKind('checkout-offer-product') && seed.kind === 'price_breakdown') stripOfferFees(settings);
+    // Title / media heading: unset or 0 → Theme heading size; explicit template seeds win.
+    if (def === defForKind('checkout-offer-product') && seed.kind === 'title' && !(Number(seedSettings.title_size) > 0)) {
+      settings.title_size = OS.themeHeadingSize(18);
+    }
+    if (def === defForKind('media-with-text') && (seed.kind === 'image' || !seed.kind)) {
+      const hs = settings.heading_size;
+      if (!Object.prototype.hasOwnProperty.call(seedSettings, 'heading_size') || hs == null || hs === '' || Number(hs) === 0) {
+        settings.heading_size = OS.themeHeadingSize(18);
+      }
+    }
     return { id: seed.id || uid('blk'), kind: seed.kind, hidden: !!seed.hidden, settings };
   }
-  function blockDef(def, blockKind) {
+  function blockKinds(def, ctx) {
+    const kinds = def?.blocks?.kinds;
+    return typeof kinds === 'function' ? kinds(ctx) : kinds;
+  }
+  function blockDef(def, blockKind, ctx) {
     if (!def || !def.blocks) return null;
-    if (def.blocks.kinds) return def.blocks.kinds[blockKind] || null;
+    if (def.blocks.kinds) return blockKinds(def, ctx)?.[blockKind] || null;
     return def.blocks; // single homogeneous block type
   }
   function matSection(seed, preserveEmptyProduct) {
@@ -390,13 +417,39 @@
     let blocks = [];
     if (def && def.blocks) {
       const seedBlocks = Array.isArray(seed.blocks) && (seed.blocks.length || (preserveEmptyProduct === true && seed.kind === 'checkout-offer-product')) ? seed.blocks : null;
-      blocks = seedBlocks ? seedBlocks.map((b) => matBlock(def, b)) : (def.defaultBlocks ? def.defaultBlocks() : []);
+      // Retired Product Liquid is opaque historical data, not an editable block.
+      blocks = seedBlocks ? seedBlocks.map((b) => seed.kind === 'checkout-offer-product' && b.kind === 'liquid' ? clone(b) : matBlock(def, b)) : (def.defaultBlocks ? def.defaultBlocks() : []);
       if (!seedBlocks && seed.kind === 'checkout-offer-product') {
+        const title = blocks.find(b => b.kind === 'title');
+        if (title) title.settings = matBlock(def, title).settings;
         const price = blocks.find(b => b.kind === 'price');
         if (price) price.settings = Object.assign(blockDefaults(blockDef(def,'price')),price.settings);
       }
     }
-    const settings = normalizeSectionSettings(def, Object.assign(sectionDefaults(def), seed.settings || {}));
+    const seedSettings = seed.kind === 'checkout-offer-image' && def?.migrateImageSettings
+      ? def.migrateImageSettings(seed.settings) : seed.settings;
+    const settings = normalizeSectionSettings(def, Object.assign(sectionDefaults(def), seedSettings || {}));
+    if (seed.kind === 'checkout-offer-video') {
+      const legacyPx = { small: 14, medium: 18, large: 24, 'extra-large': 32 };
+      const hs = settings.heading_size;
+      if (legacyPx[hs] != null) settings.heading_size = legacyPx[hs];
+      else if (hs == null || hs === '' || Number(hs) === 0) settings.heading_size = OS.themeHeadingSize(18);
+    }
+    if (seed.kind === 'checkout-static-content') {
+      const seedHs = (seed.settings || {}).heading_font_size;
+      // Explicit template sizes (e.g. offer-library 30/38/28) stay; unset/0 → Theme heading.
+      if (seedHs == null || seedHs === '' || Number(seedHs) === 0) {
+        // A heading-only legacy section may have sized the heading via Font size.
+        settings.heading_font_size = settings.heading && !settings.content && Number(settings.font_size) > 0
+          ? settings.font_size : OS.themeHeadingSize(18);
+      }
+    }
+    if (['checkout-offer-accept', 'checkout-offer-decline'].includes(seed.kind) && seed.settings) {
+      const action = seed.kind === 'checkout-offer-accept' ? 'accept' : 'decline';
+      [action + '_width', 'require_second_click_' + action, 'show_payment_note', 'atc_shape', 'atc_icon'].forEach(key => {
+        if (seed.settings[key] == null) delete settings[key];
+      });
+    }
     if (seed.kind === 'checkout-offer-product') {
       const original = Array.isArray(seed.blocks) ? seed.blocks : [];
       const explicit = readOfferFees(seed.settings,original.find(b=>b?.kind==='price_breakdown')?.settings);
@@ -434,6 +487,20 @@
       delete from[key];
     }
   }
+  // The old flat Offer and Product shared a kind. Candidate lists alone
+  // are not evidence: a single Product can also rank multiple candidates.
+  function restoreLegacyMultiOffers(sections) {
+    if (!Array.isArray(sections)) return;
+    for (const node of sections) {
+      if (node?.kind !== 'checkout-offer-product') continue;
+      const s = node.settings || {};
+      const cap = Number(s.maximum_products);
+      if (!Number.isInteger(cap) || cap < 2 || cap > 10 ||
+          (node.blocks != null && (!Array.isArray(node.blocks) || node.blocks.length)) ||
+          Object.hasOwn(s,'product_chrome') || Object.hasOwn(s,'offer_shipping')) continue;
+      node.kind = 'checkout-multi-offer';
+    }
+  }
   function offerMigrationConflict(sections) {
     if (!Array.isArray(sections)) return false;
     const pages = sections.filter(s => s && s.kind === 'checkout-offer-price-breakdown');
@@ -461,6 +528,7 @@
   }
   function migrateOfferSections(sections) {
     if (!Array.isArray(sections) || !sections.length) return sections;
+    restoreLegacyMultiOffers(sections);
     if (offerMigrationConflict(sections)) return sections;
     const products = sections.filter((s) => s && s.kind === 'checkout-offer-product');
     products.forEach((product, index) => {
@@ -482,7 +550,7 @@
       ['show_breakdown', 'show_extra', 'show_free_shipping', 'alignment', 'position'].forEach((k) => {
         if (old && old.settings && old.settings[k] !== undefined) migrated[k] = old.settings[k];
       });
-      product.blocks = blocks.filter((b) => !b || b.kind !== 'shipping');
+      product.blocks = blocks.filter((b) => b?.kind !== 'shipping');
       if (breakdown) {
         breakdown.settings = Object.assign({}, migrated, breakdown.settings);
         stripOfferFees(breakdown.settings);
@@ -500,6 +568,7 @@
   OS.migrateOfferSections = migrateOfferSections;
   function materializeOfferSections(seeds) {
     const copy = clone(seeds);
+    restoreLegacyMultiOffers(copy);
     copy.forEach(seed => {
       if (seed.kind === 'checkout-offer-product' && !Array.isArray(seed.blocks)) {
         const explicit = readOfferFees(seed.settings);
@@ -630,7 +699,9 @@
   };
   // Upsell/Downsell page-structure sections: unlocked (hide/delete/re-add). Canvas still
   // places them by kind, so they are not zone-draggable like content components.
-  const OFFER_CORE_KINDS = ['checkout-offer-header', 'checkout-offer-progress', 'checkout-offer-product', 'checkout-policy-links'];
+  const PRODUCT_CARD = 'checkout-offer-product', MULTI_OFFER = 'checkout-multi-offer';
+  const isProductComponent = kind => kind === PRODUCT_CARD || kind === MULTI_OFFER;
+  const OFFER_CORE_KINDS = ['checkout-offer-header', 'checkout-offer-progress', PRODUCT_CARD, MULTI_OFFER, 'checkout-policy-links'];
   const isOfferCore = (kind) => isOfferPage() && OFFER_CORE_KINDS.indexOf(kind) >= 0;
   const ckZones = () => isThankyou() ? (D.THANKYOU_ZONES || [])
     : isOfferPage() ? (D.OFFER_ZONES || [])
@@ -638,6 +709,16 @@
   const ckCatalog = () => isThankyou() ? (D.THANKYOU_CATALOG || [])
     : isOfferPage() ? (D.OFFER_CATALOG || [])
     : (D.CHECKOUT_CATALOG || []);
+  function offerCatalogFlat() {
+    const byKind = new Map();
+    (D.OFFER_CATALOG || []).forEach((g) => (g.entries || []).forEach((e) => { if (e.kind) byKind.set(e.kind, e); }));
+    const out = [];
+    (D.OFFER_SECTION_ORDER || []).forEach((kind) => {
+      if (byKind.has(kind)) { out.push(byKind.get(kind)); byKind.delete(kind); }
+    });
+    byKind.forEach((e) => out.push(e));
+    return out;
+  }
   const ckZone = (id) => ckZones().find((z) => z.id === id) || null;
   // Which zones a component kind may live in (PRD §9.2 matrix). Placement is enforced
   // on drag: a component row can only be dropped into a zone that allows its kind.
@@ -649,6 +730,24 @@
     if (kind === 'checkout-order-summary' || kind === 'checkout-order-summary-bar') return 'summary';
     const z = ckZones().find((zz) => zz.after === kind); return z ? z.id : null;
   };
+  function defaultZoneForKind(kind) {
+    const allowed = allowedZonesForKind(kind);
+    if (!allowed.length) return null;
+    let catDefault = null;
+    ckCatalog().forEach((g) => (g.entries || []).forEach((e) => { if (e.kind === kind && e.defaultZone) catDefault = e.defaultZone; }));
+    const def = SECTIONS[kind];
+    if (catDefault && allowed.indexOf(catDefault) >= 0) return catDefault;
+    if (def && def.defaultZone && allowed.indexOf(def.defaultZone) >= 0) return def.defaultZone;
+    return allowed[0];
+  }
+  function resolveSectionZone(sec) {
+    if (!sec || !isCheckoutAddable(sec.kind)) return null;
+    const allowed = allowedZonesForKind(sec.kind);
+    if (sec.zone && allowed.indexOf(sec.zone) >= 0) return sec.zone;
+    const z = defaultZoneForKind(sec.kind);
+    if (z) sec.zone = z;
+    return z;
+  }
   // Resolve which zone a tree row represents as a drop target for a commerce component.
   // A row can be a section anchor (Contact / Shipping method / Payment / Order Summary),
   // another commerce component, OR an Order-Summary block (Cart Lines … Total / Policy
@@ -658,15 +757,22 @@
     if (row.hasAttribute('data-sel-sec')) {
       const o = pageSections().find((x) => x.id === row.getAttribute('data-sel-sec'));
       if (!o) return null;
-      const zoneId = isCheckoutAddable(o.kind) ? o.zone : ckAnchorZone(o.kind);
-      return zoneId ? { zoneId: zoneId, refCommerceId: isCheckoutAddable(o.kind) ? o.id : null } : null;
+      if (isCheckoutAddable(o.kind)) {
+        const zoneId = resolveSectionZone(o);
+        return zoneId ? { zoneId: zoneId, refCommerceId: o.id, refSectionId: o.id } : null;
+      }
+      const zoneId = ckAnchorZone(o.kind);
+      return zoneId ? { zoneId: zoneId, refCommerceId: null, refSectionId: o.id } : null;
     }
     if (row.hasAttribute('data-sel-blk')) {
       const secId = row.getAttribute('data-sel-blk').split(':')[0];
       const s = pageSections().find((x) => x.id === secId);
-      if (s && s.kind === 'checkout-order-summary') return { zoneId: 'summary', refCommerceId: null };
+      if (s && s.kind === 'checkout-order-summary') return { zoneId: 'summary', refCommerceId: null, refSectionId: secId };
       // Dropping onto a block of an addable content component lands it in that component's zone.
-      if (s && isCheckoutAddable(s.kind)) return { zoneId: s.zone, refCommerceId: s.id };
+      if (s && isCheckoutAddable(s.kind)) {
+        const zoneId = resolveSectionZone(s);
+        return zoneId ? { zoneId: zoneId, refCommerceId: s.id, refSectionId: s.id } : null;
+      }
     }
     return null;
   }
@@ -792,8 +898,7 @@
       const issues = validate(true);
       if (issues.length) { close(); openIssues(issues, 'saving'); return; }
       close();
-      if (ED.namedDraft) saveDraft(proceed, true);
-      else { ED.savedTheme = clone(ED.theme); ED.meta.updated_time = nowStr(); proceed(); }
+      saveDraft(proceed, true);
     };
   }
 
@@ -868,8 +973,10 @@
       const seeds = record.sections || (record.sourceTpl && (
         (lib && lib.sectionsFor(record.sourceTpl, page)) || (list.find(t => t.id === record.sourceTpl) || {}).sections));
       if (!Array.isArray(seeds)) throw Error(draftUnavailable);
-      if (offerMigrationConflict(seeds)) throw Error(draftConflict);
-      const raw = migrateOfferSections(clone(seeds));
+      const raw = clone(seeds);
+      restoreLegacyMultiOffers(raw);
+      if (offerMigrationConflict(raw)) throw Error(draftConflict);
+      migrateOfferSections(raw);
       const opened = raw.map(seed => {
         if (seed.kind !== 'checkout-offer-product') return matSection(seed,true);
         const copy = clone(seed);
@@ -1205,7 +1312,8 @@
     const frame = document.getElementById('os-frame');
     if (frame && ED.previewControls && !ED.fullPreview) decorateBlockLabels(frame);
   }
-  function saveAsBcTemplate() {
+  function saveAsBcTemplate(confirmed) {
+    if (confirmed !== true && confirmProductState('save', () => saveAsBcTemplate(true), true)) return;
     const page = isCheckout() ? ED.checkoutPage : ED.currentPage;
     const ptKey = page === 'thankyou' || page === 'thank-you' ? 'thankyou' : page;
     const name = (window.prompt('Save as new template — name:', pageMenuLabel() + ' v2') || '').trim();
@@ -1265,6 +1373,9 @@
     });
     const groupHead = (key, label) => '<button type="button" class="os-grp-head" data-grp="' + key + '">' + esc(label) + '</button>';
     let html = '';
+    if (offer && secs.some(s => s.kind === MULTI_OFFER) && secs.some(s => s.kind === PRODUCT_CARD)) {
+      html += '<div class="os-info" role="status">This page contains both Offer and Product. Remove one type to resolve the conflict.</div>';
+    }
     if (headerSecs.length) {
       html += groupHead('header', 'Header group');
       if (ED.expand.header !== false) headerSecs.forEach((s) => { html += checkoutRow(s); });
@@ -1324,6 +1435,7 @@
         // Some sections (e.g. Footer) render blocks grouped by kind into fixed regions rather than
         // in raw array order. Sort the tree display by that region order so it matches the preview.
         let blist = s.blocks || [];
+        if (s.kind === 'checkout-offer-product') blist = blist.filter(b => b.kind !== 'liquid');
         if (def.blockTreeOrder) {
           const rank = (k) => { const i = def.blockTreeOrder.indexOf(k); return i < 0 ? 999 : i; };
           blist = blist.slice().sort((a, b) => rank(a.kind) - rank(b.kind));
@@ -1468,12 +1580,56 @@
     return tag;
   }
   function alignBadge(kind) {
-    const tag = alignTag(kind);
+    const tag = isOfferPage() ? reviewInfo(kind)[2] : alignTag(kind);
     return tag ? '<span class="os-align-tag os-align-' + tag + ' i18n-skip">' + tag + '</span>' : '';
   }
   function fieldAlignBadge(f) {
-    const tag = f && (f.align === 'update' || f.align === 'new') ? f.align : '';
+    let tag = f && (f.align === 'update' || f.align === 'new') ? f.align : '';
+    if (isOfferPage()) {
+      const section = pageSections().find(s => s.id === ED.selection.sectionId);
+      const block = section?.blocks?.find(b => b.id === ED.selection.blockId);
+      // Explicit field evidence only. A component-level delta never implies
+      // that every field, option, or existing transaction is new.
+      const fields = {
+        'checkout-offer-product': {recommendation_rule:'update',recommended_product_type:'new',product_chrome:'new'},
+        'checkout-offer-header': {logo_height:'new'},
+        'checkout-offer-progress': {style:'update',markers:'new',step_count:'update',max_width:'new',bar_height:'new',track_inset:'new',completed_color:'new',completed_text_color:'new'},
+        'checkout-countdown': {duration_days:'new',duration_hours:'new',duration_seconds:'new',label_days:'new',label_hours:'new',label_minutes:'new',label_seconds:'new',preview_expired:'new'},
+        price: {discount_type:'update',discount_value:'update'},
+        price_breakdown: {alignment:'update',show_breakdown:'update',shipping_mode:'update',shipping_line_name:'update'},
+      };
+      tag = fields[block?.kind || section?.kind]?.[f.key] || '';
+    }
     return tag ? '<span class="os-align-tag os-align-' + tag + ' i18n-skip">' + tag + '</span>' : '';
+  }
+  function reviewInfo(kind, block) {
+    const product = 'doxcnEkrotopCrlhDZ8ymW7KGQU';
+    if (kind === 'checkout-offer-product') {
+      if (block === 'price' || block === 'price_breakdown') return ['06',product,'update'];
+      if (block === 'accept' || block === 'decline') return ['07',product,'update'];
+      return [block ? '12' : '05',product,block ? '' : 'update'];
+    }
+    return ({
+      'checkout-multi-offer':['04','doxcn91YnvEXXQvT6lF2mC9bOCe',''],
+      'checkout-offer-accept':['07','doxcnoXsRuaCHgD9nYhOQAvqszc','new'],
+      'checkout-offer-decline':['07','doxcnjfOwcYQRDumz76PNtK0Xmc','new'],
+      'checkout-offer-header':['08','doxcnQEUxnsji84YMvsTp820rwc','update'],
+      'checkout-offer-progress':['08','doxcniPKsjhicT0NQSuiv1sFXXc','update'],
+      'checkout-countdown':['09','doxcnFC8of17eGf0ZtUMtkft3Ce','update'],
+      'checkout-offer-image':['10','doxcn8TiNOg5OyoJbLJ90Dr7f5b','new'],
+      'checkout-offer-video':['10','doxcn5O2msGx5NTdfAGov9drBnd','new'],
+      'media-with-text':['10','doxcnqCegbZ3Nx2BSXQlEMds6tc','new'],
+      'checkout-static-content':['11','doxcncbMmvLIdV0BGIJE0l0MNKc',''],
+      'checkout-offer-divider':['11','doxcnBdH8ggo4pJXXkvPeiJMH5e','new'],
+      'checkout-policy-links':['11','doxcnVxHSIw7j3mYfaZux9VRUj8',''],
+      'checkout-dynamic':['11','doxcnqoKqDa0Zpswgj0eB4dCdhh',''],
+      'checkout-trustpilot':['11','doxcnqwxlM9TKG5QaSXZ3tfhhDe',''],
+      'checkout-review-card':['11','doxcnFIZqBOMoGVXO0WJGYxOZ2f',''],
+      'checkout-testimonials':['11','doxcnAX032HuyMqEh7rbK5RCKog',''],
+      'checkout-fb-comments':['11','doxcnpme21878uW6KoMYSLAdJCc',''],
+      'checkout-trust-badges':['11','doxcnpvTtzC9sG6JKvAdtahvUMc',''],
+      'checkout-payment-icons':['11','doxcnbRrIFYUjeVlCzgomUSjcze',''],
+    })[kind] || ['03','doxcnGzIwXDJGQImK6p2NDElQ8d',''];
   }
   function sectionLabel(s) {
     const def = SECTIONS[s.kind];
@@ -1483,14 +1639,15 @@
     // "Order summary". Independent of the buyer-facing heading text.
     if (s.kind === 'checkout-order-summary-bar') return isThankyou() ? 'Order summary' : 'Order summary (Mobile)';
     const head = s.settings && (s.settings.heading || s.settings.logoText || s.settings.title);
-    if (head && String(head).trim()) return String(head).trim();
+    if (head && window.BSRichText.titleText(head).trim()) return window.BSRichText.titleText(head).trim();
     return def ? def.name : s.kind;
   }
   function blockLabel(s, bl) {
     const def = SECTIONS[s.kind]; const bd = blockDef(def, bl.kind);
     const head = bl.settings && (bl.settings.heading || bl.settings.question || bl.settings.title || bl.settings.author || bl.settings.label);
     const base = bd ? bd.name : (bl.kind || 'Block');
-    if (head && String(head).trim()) return base + ' · ' + String(head).trim().slice(0, 22);
+    if (typeof head === 'string' && head.trim().toLowerCase() === String(base).toLowerCase()) return base;
+    if (head && window.BSRichText.titleText(head).trim()) return base + ' · ' + window.BSRichText.titleText(head).trim().slice(0, 22);
     return base;
   }
 
@@ -1732,7 +1889,7 @@
     // no integrated picker. Selection stays shared via OS.ckState['ck-shipping'].
     const acctSignedIn = !!(((OS.ckState || {})['ck-account']) || {}).signedIn;
     if (acctSignedIn) SKIP['checkout-shipping-method'] = 1;
-    const inZone = (s, z) => isCheckoutAddable(s.kind) && s.zone === z;
+    const inZone = (s, z) => isCheckoutAddable(s.kind) && resolveSectionZone(s) === z;
     const isSummaryZone = (s) => inZone(s, 'summary');
     // Content-PRD zones outside the two-column body: 'announce' (full-bleed top, above the
     // header) and 'bottom' (full-bleed band at the very end — Testimonials then Footer).
@@ -1782,7 +1939,7 @@
     CK_ADDONS = { rows: [], lines: [] }; // no commerce components on Thank you
     const byKind = (k) => secs.find((s) => s.kind === k);
     const wrap = (s, first) => (s && !s.hidden) ? wrapSection(s, !!first) : '';
-    const inZone = (s, z) => isCheckoutAddable(s.kind) && s.zone === z;
+    const inZone = (s, z) => isCheckoutAddable(s.kind) && resolveSectionZone(s) === z;
     const zoneHtml = (z) => secs.filter((s) => inZone(s, z)).map((s) => wrap(s)).join('');
 
     const header = wrap(byKind('checkout-header'), true);
@@ -1854,38 +2011,62 @@
     const tk = ED.theme.checkout.settings; const mob = ED.device === 'mobile';
     const secs = pageSections();
     CK_ADDONS = { rows: [], lines: [] };
-    const byKind = (k) => secs.find((s) => s.kind === k);
-    const wrap = (s, first) => (s && !s.hidden) ? wrapSection(s, !!first) : '';
-    const inZone = (s, z) => isCheckoutAddable(s.kind) && s.zone === z;
-    const zoneHtml = (z) => secs.filter((s) => inZone(s, z)).map((s) => wrap(s)).join('');
     const L = tk.layout || {};
     const offerMax = offerContentMaxPx();
     const vars = checkoutVars(tk) + ';--ck-mob-pad:' + (L.mobile_page_padding || 18) + 'px;--ck-offer-max:' + offerMax + 'px';
 
-    const announceHtml = zoneHtml('announce');
-    const header = wrap(byKind('checkout-offer-header'), true);
     let quoteHtml = '';
-    const product = byKind('checkout-offer-product');
-    const productHtml = product && !product.hidden ? wrapSection(product, false, html => { quoteHtml = html; }) : '';
-    const mainInner = (zoneHtml('header') +
-      wrap(byKind('checkout-offer-progress')) +
-      zoneHtml('progress') +
-      productHtml +
-      zoneHtml('offer')).replace(/<span data-secondary-quote(?:="")?><\/span>/g, () => '<span data-secondary-quote>' + quoteHtml + '</span>');
+    const source=secs.find(s=>s.kind===PRODUCT_CARD && !s.hidden);
+    let offerModel=null;
+    const sourceHtml=source ? wrapSection(source,false,part=>{quoteHtml=part;},model=>{offerModel=model;}) : '';
+    const bound=s=>{
+      if(s.kind==='checkout-offer-image') return {...s,settings:{...s.settings,image:s.settings.image || offerModel?.image || ''}};
+      if(s.kind==='media-with-text') return {...s,settings:{...s.settings,_offerAvailable:!!offerModel},blocks:s.blocks.map(b=>({...b,settings:{...b.settings,image:b.settings.image||offerModel?.image||''}}))};
+      return s;
+    };
     // Lasso contentWidth is the content column itself — keep page pad outside that budget on desktop.
-    const padX = mob ? (L.mobile_page_padding || 16) : 0;
+    const padX = mob ? (L.mobile_page_padding || 16) : secs.some(s=>s.settings?.tsl_one_role==='product') ? 24 : 0;
     const padY = mob ? 16 : (L.section_spacing || 24);
     const mainMax = mob ? '100%' : (offerMax + 'px');
-    const main = '<div class="ckoffer-wrap" style="max-width:' + mainMax + ';width:100%;box-sizing:border-box;padding:' +
-      padY + 'px ' + padX + 'px;margin:0 auto">' +
-      '<div class="ckoffer-main" style="gap:' + (mob ? 16 : (L.section_spacing || 24)) + 'px">' + mainInner + '</div></div>';
+    const main = inner => '<div class="ckoffer-wrap" style="max-width:' + mainMax + ';width:100%;box-sizing:border-box;padding:' +
+      padY + 'px ' + padX + 'px;--offer-content-inset:' + padX + 'px;margin:0 auto">' +
+      '<div class="ckoffer-main" style="gap:' + (mob ? 16 : (L.section_spacing || 24)) + 'px">' + inner + '</div></div>';
 
-    const policy = wrap(byKind('checkout-policy-links'));
-    const policyHtml = policy ? '<div class="ckoffer-policy" style="max-width:' + mainMax + ';width:100%;box-sizing:border-box;margin:0 auto">' + policy + '</div>' : '';
-    const bottomInner = policyHtml + zoneHtml('policytop') + zoneHtml('bottom');
-    const bottomHtml = bottomInner ? '<div class="ckbottom">' + bottomInner + '</div>' : '';
+    // Match checkoutTreeHtml: zones describe presentation, not sorting.
+    const groups = [];
+    const ordered = secs.filter(s => ckTreeGroup(s.kind) !== 'footer')
+      .concat(secs.filter(s => ckTreeGroup(s.kind) === 'footer'));
+    for (const s of ordered) {
+      if (s.hidden) continue;
+      if (!offerModel && ['checkout-offer-accept','checkout-offer-decline'].includes(s.kind) || s.kind==='checkout-offer-image'&&!s.settings.image&&!offerModel?.image) continue;
+      const header = s.kind === 'checkout-offer-header', policy = s.kind === 'checkout-policy-links';
+      const z = isCheckoutAddable(s.kind) ? resolveSectionZone(s) : '';
+      const slot = header || z === 'announce' ? 'plain' : policy || z === 'policytop' || z === 'bottom' ? 'bottom' : 'main';
+      let html = s===source ? sourceHtml : wrapSection(bound(s), header, s.kind === PRODUCT_CARD ? part => { quoteHtml = part; } : undefined);
+      if(['checkout-static-content','media-with-text'].includes(s.kind) && html.includes('{')){
+        const t=document.createElement('template');t.innerHTML=html;
+        t.content.querySelectorAll('.cksc-head,.cksc-text,.mwt-shead h2,.mwt-ssub,.mwt-bhead,.mwt-bh,.mwt-rich').forEach(root=>{
+          const walk=document.createTreeWalker(root,NodeFilter.SHOW_TEXT), nodes=[];
+          while(walk.nextNode())nodes.push(walk.currentNode);
+          nodes.forEach(node=>{
+            const parts=node.data.split(/(\{(?:title|amount|compare_price)\})/g);
+            if(parts.length<2)return;
+            node.replaceWith(...parts.map((part,i)=>{
+              if(i%2===0)return part;
+              const span=document.createElement('span'),key=part.slice(1,-1);
+              span.dataset.offerCopyToken=key;span.textContent=offerModel?.[key]||'';return span;
+            }));
+          });
+        });html=t.innerHTML;
+      }
+      if (policy) html = '<div class="ckoffer-policy" style="max-width:' + mainMax + ';width:100%;box-sizing:border-box;margin:0 auto">' + html + '</div>';
+      if (!groups.length || groups[groups.length - 1].slot !== slot) groups.push({slot,html:''});
+      groups[groups.length - 1].html += html;
+    }
+    const body = groups.map(g => g.slot === 'main' ? main(g.html) : g.slot === 'bottom' ? '<div class="ckbottom">' + g.html + '</div>' : g.html).join('')
+      .replace(/<span data-secondary-quote(?:="")?><\/span>/g, () => '<span data-secondary-quote>' + quoteHtml + '</span>');
     return '<div class="ckpage ckoffer-page ' + ED.checkoutPage + ' ' + (mob ? 'mob' : '') + '" style="' + vars + ';width:100%;max-width:100%;box-sizing:border-box">' +
-      announceHtml + header + main + bottomHtml + '</div>';
+      body + '</div>';
   }
   const CK_FONT = (v) => (!v || v === 'Default') ? "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" : ("'" + v + "', system-ui, sans-serif");
   function checkoutVars(tk) {
@@ -1950,12 +2131,12 @@
     const inner = def ? safeRender(def, inst, scope, inst.id, false, transHdr) : unknown(inst.kind);
     return '<div class="os-sec' + (sel ? ' active' : '') + (transHdr ? ' os-sec-overlay' : '') + '" data-csel-global="' + scope + '"><span class="os-sec-tag">' + esc(scope === 'announcement' ? 'Announcement' : scope[0].toUpperCase() + scope.slice(1)) + '</span>' + inner + '</div>';
   }
-  function wrapSection(s, isFirst, onPrimaryQuote) {
+  function wrapSection(s, isFirst, onPrimaryQuote, onPrimaryProduct) {
     const def = SECTIONS[s.kind]; const sel = ED.selection.kind === 'section' && ED.selection.sectionId === s.id;
-    const inner = def ? safeRender(def, s, 'section', s.id, isFirst, false, onPrimaryQuote) : unknown(s.kind);
-    return '<div class="os-sec' + (sel ? ' active' : '') + '" data-csel="' + s.id + '" data-preview-id="section:' + s.id + '"><span class="os-sec-tag">' + esc(sectionLabel(s)) + '</span>' + inner + '</div>';
+    const inner = def ? safeRender(def, s, 'section', s.id, isFirst, false, onPrimaryQuote, onPrimaryProduct) : unknown(s.kind);
+    return '<div class="os-sec' + (sel ? ' active' : '') + '"' + (s.settings?.tsl_one_role?' data-tsl-one="'+esc(s.settings.tsl_one_role)+'"':'') + ' data-csel="' + s.id + '" data-preview-id="section:' + s.id + '"><span class="os-sec-tag">' + esc(sectionLabel(s)) + '</span>' + inner + '</div>';
   }
-  function safeRender(def, inst, scope, id, isFirst, transHdr, onPrimaryQuote) {
+  function safeRender(def, inst, scope, id, isFirst, transHdr, onPrimaryQuote, onPrimaryProduct) {
     try {
       const selBlk = (ED.selection.kind === 'block' && ED.selection.sectionId === id) ? ED.selection.blockId : null;
       const selBool = (scope === 'section' ? (ED.selection.kind === 'section' && ED.selection.sectionId === id) : ED.selection.kind === scope);
@@ -1964,6 +2145,7 @@
       const settings = ED.namedDraft && inst.kind === 'checkout-offer-product' ? clone(inst.settings) : inst.settings;
       const ctx = productCtx(ctxFor(scope, id, selBool, selBlk, isFirst, transHdr),inst);
       if (onPrimaryQuote) ctx.onPrimaryQuote = onPrimaryQuote;
+      if (onPrimaryProduct) ctx.onPrimaryProduct=onPrimaryProduct;
       return def.render(settings, inst.blocks || [], ctx);
     } catch (e) { return '<div class="os-render-err">⚠ ' + esc(def.kind) + ' failed to render: ' + esc(e.message) + '</div>'; }
   }
@@ -2030,19 +2212,6 @@
   }
   function wireCanvas() {
     const frame = document.getElementById('os-frame'); if (!frame) return;
-    // An adjacent right-aligned decision belongs under the copy of a left-image
-    // row. Move its own selectable section, never a duplicate of its button.
-    frame.querySelectorAll('.ckoffer-main > .os-sec').forEach(section => {
-      const row = section.querySelector('.mwtx .mwt-row:only-child');
-      const copy = row?.querySelector(':scope > .mwt-media + .mwt-copy');
-      if (!copy) return;
-      let next = section.nextElementSibling;
-      while (next?.matches('.os-sec') && next.querySelector(':scope > .ck-repeat-action.right')) {
-        const following = next.nextElementSibling;
-        copy.appendChild(next);
-        next = following;
-      }
-    });
     wireFloatFields(frame);
     if (ED.previewOnly) wirePreviewBoundaries(frame);
     if (ED.previewOnly || ED.fullPreview) {
@@ -2053,21 +2222,21 @@
       });
     }
     if (!ED.fullPreview && !ED.previewOnly) {
-      frame.querySelectorAll('[data-csel-global]').forEach((el) => el.addEventListener('click', (e) => {
+      frame.addEventListener('click', (e) => {
         if (!ED.previewControls) return;
-        const blk = e.target.closest('[data-block-id]');
-        const scope = el.getAttribute('data-csel-global');
-        if (blk && el.contains(blk)) { e.stopPropagation(); /* globals expose block selection too (footer) */ select({ kind: 'block', sectionId: scope, blockId: blk.getAttribute('data-block-id') }); return; }
-        select({ kind: scope });
-      }));
-      frame.querySelectorAll('[data-csel]').forEach((el) => el.addEventListener('click', (e) => {
-        if (!ED.previewControls) return;
-        if (e.target.closest('[data-csel]') !== el) return;
+        if (e.target.closest('[data-product-image-zoom]:has(.cko-media-slide.on.is-loaded)')) return;
+        const el = e.target.closest('[data-csel],[data-csel-global]');
+        if (!el) return;
+        e.preventDefault();
         e.stopPropagation();
-        const blk = e.target.closest('[data-block-id]'); const id = el.getAttribute('data-csel');
-        if (blk && el.contains(blk) && blk.closest('[data-csel]') === el) { select({ kind: 'block', sectionId: id, blockId: blk.getAttribute('data-block-id') }); return; }
-        select({ kind: 'section', sectionId: id });
-      }));
+        const scope = el.dataset.cselGlobal;
+        const id = scope || el.dataset.csel;
+        const blk = e.target.closest('[data-block-id]');
+        const inst = scope ? ED.theme[scope] : pageSections().find(s => s.id === id);
+        const hasBlock = blk && el.contains(blk) && inst?.blocks?.some(b => b.id === blk.dataset.blockId);
+        select(hasBlock ? { kind:'block', sectionId:id, blockId:blk.dataset.blockId }
+          : scope ? { kind:scope } : { kind:'section', sectionId:id }, true);
+      }, true);
     }
     // hydrate each section for storefront interactivity (carousels, accordions, drag sliders…)
     frame.querySelectorAll('.os-sec').forEach((secEl) => {
@@ -2125,7 +2294,7 @@
       }
       const bl = s && (s.blocks || []).find((x) => x.id === sel.blockId);
       if (!s || !bl) return emptyRight('Block not found.');
-      const def = SECTIONS[s.kind]; const bd = blockDef(def, bl.kind);
+      const def = SECTIONS[s.kind]; const bd = blockDef(def, bl.kind, schemaCtx(s.id));
       // Order Summary blocks stay all-or-nothing; other checkout blocks can be removed like live.
       const rmBlk = (!isCheckout() || (isCheckoutAddable(s.kind) && !isOrderSummaryLockedBlocks(s.kind)))
         ? '<button class="os-remove" data-remove-blk="' + sel.sectionId + ':' + bl.id + '">' + I.trash + ' Remove block</button>' : '';
@@ -2139,7 +2308,8 @@
           atc_text_color:a.color.startsWith('var(') ? '' : a.color,atc_border:a.border};
       }
       return panelHead(bd ? bd.name : 'Block') +
-        '<div class="' + formScrollClass(bd && bd.fields) + '" id="os-form">' + (bd && bd.fields && bd.fields.length ? schemaForm(bd.fields, panel, '', schemaCtx(s.id)) : noSettings()) + rmBlk + '</div>';
+        '<div class="' + formScrollClass(bd && bd.fields) + '" id="os-form">' + (bd && bd.fields && bd.fields.length ? schemaForm(bd.fields, panel, '', schemaCtx(s.id)) : noSettings()) +
+        (s.kind === 'checkout-offer-product' && bl.kind === 'price_breakdown' ? breakdownPositionControl(s, bl) : '') + rmBlk + '</div>';
     }
     return emptyRight('Select a section or block to edit.');
   }
@@ -2161,7 +2331,15 @@
     };
   }
   function panelHead(title) {
-    return '<div class="os-right-head"><div class="os-rh-title">' + esc(title) + '</div></div>';
+    let link = '';
+    if (isOfferPage()) {
+      const s = pageSections().find(s => s.id === ED.selection.sectionId);
+      const b = s?.blocks?.find(b => b.id === ED.selection.blockId);
+      const meta = inSettings() ? ['14','doxcncHjiahCDKUgQjLQ0d3XMMg'] : reviewInfo(s?.kind,b?.kind);
+      link = window.BC_OFFER_LIBRARY.prdLink(meta[0],meta[1]);
+      if (s?.kind === 'checkout-offer-product' && !b) link += window.BC_OFFER_LIBRARY.prdLink('04','doxcn91YnvEXXQvT6lF2mC9bOCe');
+    }
+    return '<div class="os-right-head"><div class="os-rh-title">' + esc(title) + link + '</div></div>';
   }
   function emptyRight(msg) { return panelHead('Settings') + '<div class="os-empty-right">' + esc(msg) + '</div>'; }
   function noSettings() { return '<div class="os-info">This section has no settings.</div>'; }
@@ -2176,7 +2354,8 @@
   function schemaForm(schema, values, prefix, ctx) {
     // Consecutive fields with the same `layout:'grid2'` + `grid` id render as a 2×2 (or N-cell)
     // pair grid — used by Countdown Duration / Timer labels (live + competitor interaction).
-    const list = resolveSchema(schema);
+    const list = resolveSchema(schema, ctx);
+    if (!list.length) return noSettings();
     const out = [];
     let i = 0;
     while (i < list.length) {
@@ -2201,6 +2380,7 @@
   // field per surface/page — e.g. the Header's Cart config is hidden on the Thank you page.
   function visible(f, values, ctx) { return !f.visibleWhen || !!f.visibleWhen(values, ctx); }
   function fieldLabelText(f, values) {
+    if (f.control === 'number' && f.key === 'discount_value' && fixedDiscount(values)) return 'Discount amount';
     if (typeof f.label === 'function') return f.label(values || {});
     if (f.countMax != null) {
       const n = Array.isArray((values || {})[f.key]) ? values[f.key].length : 0;
@@ -2210,6 +2390,7 @@
   }
   function fieldHtml(f, values, ctx) {
     if (f.sub) return visible(f, values, ctx) ? '<div class="os-sub">' + esc(f.sub) + fieldAlignBadge(f) + '</div>' : '';
+    if (f.tip && !f.key) return visible(f, values, ctx) ? '<div class="os-info">' + esc(f.tip) + '</div>' : '';
     if (f.info && !f.key) return visible(f, values, ctx) ? '<div class="os-info">' + esc(f.info) + '</div>' : '';
     if (!visible(f, values, ctx)) return '';
     if (!f.key && typeof f.render === 'function') return f.render(values, ctx);
@@ -2225,7 +2406,7 @@
     }
     const inlineHtml = inlineNote ? '<span class="os-finline">' + esc(inlineNote) + '</span>' : '';
     if (f.control === 'toggle') {
-      return '<div class="os-fld"><div class="os-fld-row"><label class="os-flabel">' + esc(label) + inlineHtml + req(f) + fieldAlignBadge(f) + '</label>' + control(f, val, values, ctx) + '</div>' + hint + '</div>';
+      return '<div class="os-fld"><label class="os-fld-row"><span class="os-flabel">' + esc(label) + inlineHtml + req(f) + fieldAlignBadge(f) + '</span>' + control(f, val, values, ctx) + '</label>' + hint + '</div>';
     }
     if (f.control === 'richtext' || f.control === 'textarea') {
       return '<div class="os-fld os-fld-stack"><label class="os-flabel">' + esc(label) + req(f) + fieldAlignBadge(f) + '</label>' + control(f, val, values, ctx) + hint + '</div>';
@@ -2239,18 +2420,14 @@
     const span = Math.max(hi - lo, 1);
     return Math.min(100, Math.max(0, ((n - lo) / span) * 100));
   }
-  const OFFER_RICHTEXT_VARS = [
-    { value: '{title}', label: 'Product title' },
-    { value: '{amount}', label: 'Product amount' },
-  ];
   function richtextVariables(f) {
-    if (!f) return OFFER_RICHTEXT_VARS.slice();
-    if (f.variables === false) return [];
+    if(f?.control==='richtext' && ED && isOfferPage() && ['checkout-static-content','media-with-text'].includes(pageSections().find(s=>s.id===ED.selection.sectionId)?.kind)) return ['{title}','{amount}','{compare_price}'].map(value=>({value}));
+    if (!f || f.inlineTitle || !f.variables) return [];
     if (typeof f.variables === 'function') {
-      try { return f.variables() || []; } catch (e) { return OFFER_RICHTEXT_VARS.slice(); }
+      try { return f.variables() || []; } catch (e) { return []; }
     }
     if (Array.isArray(f.variables)) return f.variables.slice();
-    return OFFER_RICHTEXT_VARS.slice();
+    return [];
   }
   function isContentLikeField(f) {
     const key = String((f && f.key) || '').toLowerCase();
@@ -2263,18 +2440,21 @@
     if (f.autoHeight === false) return false;
     return !!f.autoHeight || isContentLikeField(f);
   }
-  function richTextControl(f, val, dk, ctx) {
+  function richTextControl(f, val, dk, ctx, values) {
     const variables = richtextVariables(f);
     const autoHeight = fieldUsesContentFit(f);
     if (window.BSRichText && typeof window.BSRichText.render === 'function') {
       window.BSRichText.ensureStyles();
       return window.BSRichText.render({
-        html: f.inlineTitle ? window.BSRichText.titleHtml(val, {
+        label: window.I18N?.t?.(f.label) || f.label,
+        html: f.textFormat ? window.BSRichText.textMarkup(values, f.key) :
+          f.inlineHtml ? window.BSRichText.cleanTitle(val) : f.inlineTitle ? window.BSRichText.titleHtml(val, {
           bold: true,
           italic: !!(ctx && ctx.sectionSettings && ctx.sectionSettings.offer_type_scale === 'stacked_promo'),
         }) : val || '',
-        inlineTitle: !!f.inlineTitle,
-        placeholder: f.placeholder || 'Add description...',
+        inlineTitle: !!(f.inlineTitle || f.inlineHtml || f.textFormat === 'inline'),
+        omitIcon: isCheckout(),
+        placeholder: window.I18N?.t?.(f.placeholder || (f.inlineTitle || f.inlineHtml || f.textFormat === 'inline' ? 'Add heading' : 'Add description...')) || f.placeholder || '',
         connected: false,
         autoHeight: autoHeight,
         variables: variables,
@@ -2301,6 +2481,87 @@
     if (!editor) return;
     editor.addEventListener('input', () => onChange(key, editor.innerHTML, false));
   }
+  // Observe the actual translated button row, including its padding and font.
+  // Keeping it laid out inside a clipped slot also catches late font/label changes.
+  if (!customElements.get('os-enum-field')) customElements.define('os-enum-field', class extends HTMLElement {
+    connectedCallback() {
+      const row = this.querySelector('.os-seg2');
+      if (!row) return;
+      this.updateMode = () => {
+        const segments = row.getBoundingClientRect().width <= this.getBoundingClientRect().width;
+        const mode = segments ? 'segmented' : 'dropdown';
+        if (this.dataset.mode === mode) return;
+        const active = document.activeElement, focused = this.contains(active);
+        if (!segments && focused) this.focusValue = active.dataset.v;
+        this.dataset.mode = mode;
+        this.querySelector('.os-enum-slot').inert = !segments;
+        if (focused) this.focusOption(this.focusValue);
+      };
+      this.observer = new ResizeObserver(this.updateMode);
+      this.observer.observe(this);
+      this.observer.observe(row);
+      this.updateMode();
+    }
+    focusOption(value) {
+      const button = this.dataset.mode === 'segmented' && (
+        Array.from(this.querySelectorAll('button')).find(b => b.dataset.v === value) ||
+        this.querySelector('button.on') || this.querySelector('button'));
+      (button || this.querySelector('select')).focus({preventScroll:true});
+    }
+    disconnectedCallback() { this.observer?.disconnect(); }
+  });
+  function enumControl(f, value, opts, dk, label) {
+    const t = text => window.I18N?.t(text) ?? text;
+    const val = String(value ?? f.default ?? '');
+    const valid = opts.some(o => String(o.value) === val);
+    const grouped = opts.some(o => Object.hasOwn(o, 'group'));
+    const adaptive = f.selectorPresentation !== 'dropdown' && !grouped && opts.length >= 2 && opts.length <= 5;
+    let options = '', previous;
+    opts.forEach(o => {
+      if (o.group !== previous) {
+        if (previous != null) options += '</optgroup>';
+        if (o.group != null) options += '<optgroup label="' + esc(t(o.group)) + '">';
+        previous = o.group;
+      }
+      options += '<option value="' + esc(o.value) + '"' + (String(o.value) === val ? ' selected' : '') + '>' + esc(o.label) + '</option>';
+    });
+    if (previous != null) options += '</optgroup>';
+    const missing = !valid && value != null;
+    if (!valid) options = '<option disabled selected value="' + esc(val) + '">' + (missing ? esc(val) : '') + '</option>' + options;
+    const name = ' aria-label="' + esc(t(label)) + '"';
+    const row = adaptive ? '<div class="os-enum-slot" inert><div class="os-seg2" role="radiogroup"' + name + '>' +
+      opts.map(o => {
+        const on = String(o.value) === val;
+        return '<button type="button" role="radio" aria-checked="' + on + '" class="' + (on ? 'on' : '') + '" data-v="' + esc(o.value) + '">' + esc(o.label) + '</button>';
+      }).join('') + '</div></div>' : '';
+    return '<os-enum-field ' + dk + ' data-mode="dropdown">' + row +
+      (f.searchPlaceholder ? '<input type="search" class="os-input" data-enum-search aria-label="' + esc(t(f.searchPlaceholder)) + '" placeholder="' + esc(t(f.searchPlaceholder)) + '">' : '') +
+      '<select class="os-select"' + name + '>' + options + '</select>' +
+      (missing ? '<div class="os-fhint" role="status"><span>Saved option unavailable. Choose another option.</span> <bdi class="i18n-skip">' + esc(val) + '</bdi></div>' : '') + '</os-enum-field>';
+  }
+  function wireEnum(el, commit) {
+    const save = raw => {
+      const focus = el.contains(document.activeElement);
+      const group = el.closest('.os-set-grp')?.id;
+      // Appearance never changes the existing field's storage contract.
+      commit(el.dataset.control === 'segmented' ? coerce(raw) : raw);
+      if (focus) {
+        const scope = group ? document.getElementById(group) : document.getElementById('os-form');
+        const next = scope?.querySelector('os-enum-field[data-fkey="' + window.CSS.escape(el.dataset.fkey) + '"]');
+        next?.updateMode?.();
+        next?.focusOption(raw);
+      }
+    };
+    el.querySelector('select').onchange = e => save(e.target.value);
+    const filter = el.querySelector('[data-enum-search]');
+    if (filter) filter.oninput = () => {
+      const query = filter.value.trim().toLocaleLowerCase();
+      Array.from(el.querySelector('select').options).forEach(option => {
+        option.hidden = !!query && !option.textContent.toLocaleLowerCase().includes(query);
+      });
+    };
+    el.querySelectorAll('button').forEach(b => b.onclick = () => save(b.dataset.v));
+  }
   function control(f, val, values, ctx) {
     const dk = 'data-fkey="' + esc(f.key) + '" data-control="' + f.control + '"';
     const opts = typeof f.options === 'function' ? (f.options(values, ctx) || []) : (f.options || []);
@@ -2310,25 +2571,31 @@
       case 'textarea': case 'custom_css':
         return '<textarea class="os-input os-ta' + (f.control === 'custom_css' ? ' mono' : '') + '" ' + dk + (f.maxlength ? ' maxlength="' + f.maxlength + '"' : '') + ' rows="' + (f.control === 'custom_css' ? 4 : 3) + '" placeholder="' + esc(f.placeholder || '') + '">' + esc(val) + '</textarea>' + (f.maxlength ? '<div class="os-fhint">Max ' + f.maxlength + ' characters.</div>' : '');
       case 'richtext':
-        return richTextControl(f, val, dk, ctx);
-      case 'select':
-        return '<select class="os-select" ' + dk + '>' + opts.map((o) => '<option value="' + esc(o.value) + '"' + (String(o.value) === String(val) ? ' selected' : '') + '>' + esc(o.label) + '</option>').join('') + '</select>';
-      case 'segmented':
-        return '<div class="os-seg2" ' + dk + '>' + opts.map((o) => '<button data-v="' + esc(o.value) + '" class="' + (String(o.value) === String(val) ? 'on' : '') + '">' + esc(o.label) + '</button>').join('') + '</div>';
+        return richTextControl(f, val, dk, ctx, values);
+      case 'select': case 'segmented':
+        return enumControl(f, val, opts, dk, fieldLabelText(f, values));
       case 'toggle':
-        return '<span class="os-tg' + (val ? ' on' : '') + '" ' + dk + '><i></i></span>';
+        return '<input type="checkbox" class="os-tg" ' + dk + ((val ?? f.default) && val !== 'false' ? ' checked' : '') + '>';
       case 'range': {
         const cur = (val == null ? f.default : val);
         const pct = rangePct(f.min, f.max, cur);
+        const unset = f.preserveUnset && val == null;
         return '<div class="os-range-row" ' + dk + '>' +
-          '<input type="range" class="os-range" min="' + f.min + '" max="' + f.max + '" step="' + (f.step || 1) + '" value="' + cur + '" style="--os-range-percent:' + pct + '%">' +
-          '<label class="os-range-num"><input type="number" class="os-range-num-in" min="' + (f.min != null ? f.min : '') + '" max="' + (f.max != null ? f.max : '') + '" step="' + (f.step || 1) + '" value="' + cur + '">' +
+          '<input type="range" class="os-range" aria-label="' + esc(fieldLabelText(f, values)) + '" min="' + f.min + '" max="' + f.max + '" step="' + (f.step || 1) + '" value="' + esc(cur) + '" style="--os-range-percent:' + pct + '%">' +
+          '<label class="os-range-num"><input type="number" class="os-range-num-in" aria-label="' + esc(fieldLabelText(f, values)) + '" min="' + (f.min != null ? f.min : '') + '" max="' + (f.max != null ? f.max : '') + '" step="' + (f.step || 1) + '" value="' + (unset ? '' : esc(cur)) + '"' + (f.preserveUnset ? ' placeholder="Auto"' : '') + '>' +
           (f.unit ? '<span>' + esc(f.unit) + '</span>' : '') + '</label></div>';
       }
       case 'number': {
         const unit = typeof f.unit === 'function' ? (f.unit(values, ctx) || '') : (f.unit || '');
-        const inp = '<input type="number" class="os-input" ' + dk + ' value="' + esc(val) + '"' + (f.min != null ? ' min="' + f.min + '"' : '') + (f.max != null ? ' max="' + f.max + '"' : '') + (f.step ? ' step="' + f.step + '"' : '') + '>';
-        return unit ? '<div class="os-num-unit">' + inp + '<span class="os-num-unit-s">' + esc(unit) + '</span></div>' : inp;
+        const discount = f.key === 'discount_value';
+        const insurance = f.key === 'price' && ctx?.sectionId && pageSections().some(s => s.id === ctx.sectionId && s.kind === 'checkout-shipping-insurance');
+        const step = discount ? 1 : f.step || 1;
+        const precision = f.precision ?? (discount ? 2 : (String(step).split('.')[1] || '').length);
+        const max = discount ? (fixedDiscount(values) ? null : 100) : insurance ? 9999 : f.max;
+        const n = Number(val);
+        const display = val == null || val === '' ? '' : Number.isFinite(n) && Number(n.toFixed(precision)) === n ? n.toFixed(precision) : val;
+        const inp = '<input type="number" class="os-input" aria-label="' + esc(fieldLabelText(f,values)) + '" ' + dk + ' data-precision="' + precision + '" value="' + esc(display) + '"' + (f.min != null ? ' min="' + f.min + '"' : '') + (max != null ? ' max="' + max + '"' : '') + ' step="' + step + '">';
+        return '<div class="os-num-unit">' + inp + (unit ? '<span class="os-num-unit-s">' + esc(unit) + '</span>' : '') + '<span class="os-num-arrows"><button type="button" data-step="1" aria-label="Increase">+</button><button type="button" data-step="-1" aria-label="Decrease">-</button></span></div>';
       }
       case 'numberInherit': {
         const auto = val == null;
@@ -2339,6 +2606,12 @@
       }
       case 'color':
         return colorControl(f, val, dk, values);
+      case 'date': {
+        const raw = String(val || '');
+        const iso = reviewDateISO(raw);
+        return '<input class="os-input" type="date" ' + dk + ' value="' + iso + '">' +
+          (raw && !iso ? '<div class="os-fhint">' + esc(raw) + '</div>' : '');
+      }
       case 'image':
         return mediaPickerFieldHtml(val || '', dk, 'image');
       case 'video':
@@ -2376,8 +2649,8 @@
     return fb;
   }
   function colorDisplay(f, val, values) {
-    const isT = val === 'transparent';
-    if (isT) return { display: 'transparent', blank: true, isT: true };
+    const isT = typeof val === 'string' && val.toLowerCase() === 'transparent';
+    if (isT) return { display: val, blank: true, isT: true };
     if (val != null && val !== '') return { display: String(val), blank: false, isT: false };
     const fb = colorBlankFallback(f, values);
     if (fb === 'transparent') return { display: 'transparent', blank: true, isT: true };
@@ -2388,8 +2661,8 @@
     const d = colorDisplay(f, val, values);
     const hex = expandHex(d.display) || '#000000';
     const field = '<div class="os-color">' +
-      '<label class="os-sw' + (d.blank ? ' tsp' : '') + '" style="' + (d.blank ? '' : 'background:' + esc(d.display)) + '"><input type="color" value="' + esc(hex) + '"></label>' +
-      '<input class="os-hex" value="' + esc(d.display === 'transparent' ? 'transparent' : d.display) + '" spellcheck="false" autocomplete="off" placeholder="' + esc(f.placeholder || '') + '"></div>';
+      '<label class="os-sw' + (d.blank ? ' tsp' : '') + '" style="' + (!d.blank && window.CSS.supports('color',d.display) ? 'background-color:' + esc(d.display) : '') + '"><input type="color" aria-label="' + esc(fieldLabelText(f,values)) + '" value="' + esc(hex) + '"></label>' +
+      '<input class="os-hex" aria-label="' + esc(fieldLabelText(f,values)) + '" value="' + esc(d.display) + '" spellcheck="false" autocomplete="off" placeholder="' + esc(f.placeholder || '') + '"></div>';
     return '<div class="os-color-wrap" ' + dk + '>' + field +
       '<button type="button" class="os-tbtn' + (d.isT ? ' on' : '') + '" data-tsp title="Transparent">T</button></div>';
   }
@@ -2404,35 +2677,22 @@
     const paint = (v) => {
       const d = colorDisplay(field, v, vals());
       sw.classList.toggle('tsp', d.blank);
-      sw.style.background = d.blank ? '' : d.display;
+      sw.style.backgroundColor = !d.blank && window.CSS.supports('color',d.display) ? d.display : '';
       if (tb) tb.classList.toggle('on', d.isT);
       const full = expandHex(d.display);
-      if (full) cp.value = full;
-      if (!hx.matches(':focus')) hx.value = d.display === 'transparent' ? 'transparent' : d.display;
+      cp.value = full || '#000000';
     };
     const commit = (raw, live) => {
-      let v = String(raw == null ? '' : raw).trim();
-      if (!v) v = '';
-      else if (v.toLowerCase() === 'transparent') v = 'transparent';
-      else {
-        const full = expandHex(v.charAt(0) === '#' ? v : '#' + v);
-        if (full) { v = full; if (!live) hx.value = v; }
-      }
+      const v = String(raw ?? '');
       paint(v);
       onChange(k, v, !live && !!field.refreshPanel);
     };
     cp.oninput = () => { hx.value = cp.value; paint(cp.value); onChange(k, cp.value, false); };
     cp.onchange = () => { if (field.refreshPanel) onChange(k, cp.value, true); };
     hx.oninput = () => commit(hx.value, true);
-    hx.onchange = () => commit(hx.value, false);
+    hx.onchange = () => { const raw = hx.value; commit(raw, false); hx.value = colorDisplay(field,raw,vals()).display; };
     if (tb) tb.onclick = () => {
-      const on = !tb.classList.contains('on');
-      if (on) { hx.value = 'transparent'; paint('transparent'); onChange(k, 'transparent', !!field.refreshPanel); }
-      else {
-        const fb = colorBlankFallback(field, vals()) || '#FFFFFF';
-        const restored = (fb === 'transparent') ? '#FFFFFF' : fb;
-        hx.value = restored; paint(restored); onChange(k, restored, !!field.refreshPanel);
-      }
+      hx.value = 'transparent'; commit('transparent', false);
     };
   }
   function pickerControl(f, val, dk) {
@@ -2440,7 +2700,21 @@
     return '<button class="os-picker" ' + dk + ' data-pick="' + f.control + '"' + (f.single ? ' data-single="1"' : '') + (f.pickFrom ? ' data-pickfrom="' + esc(f.pickFrom) + '"' : '') + '>' +
       '<span>' + esc(label) + '</span>' + I.chev + '</button>';
   }
+  function reviewDateISO(raw) {
+    if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return raw;
+    const m = /^([A-Za-z]{3}) (\d{1,2}), (\d{4})$/.exec(raw);
+    if (!m) return '';
+    const month = 'jan feb mar apr may jun jul aug sep oct nov dec'.split(' ').indexOf(m[1].toLowerCase()) + 1;
+    if (!month) return '';
+    const iso = m[3] + '-' + String(month).padStart(2,'0') + '-' + m[2].padStart(2,'0');
+    const date = new Date(iso + 'T00:00:00Z');
+    return Number.isFinite(+date) && date.toISOString().slice(0,10) === iso ? iso : '';
+  }
   function mediaFileName(url, fallback) {
+    if (/^data:/i.test(url)) {
+      const match = /^data:[^,]*?;name=([^;,]+)/i.exec(url);
+      try { return match ? decodeURIComponent(match[1]) : fallback; } catch (_) { return fallback; }
+    }
     const raw = String(url || '').split('?')[0].split('#')[0];
     const name = raw.split('/').pop();
     try { return decodeURIComponent(name || '') || fallback; } catch (_) { return name || fallback; }
@@ -2457,10 +2731,10 @@
     if (val) {
       const thumb = isVideo
         ? '<span class="os-imgset-prev os-imgset-prev-video" aria-hidden="true">' + I.play + '</span>'
-        : '<span class="os-imgset-prev" style="background-image:url(' + esc(val) + ')"></span>';
+        : '<span class="os-imgset-prev"><img src="' + esc(val) + '" alt="" style="width:100%;height:100%;object-fit:cover"></span>';
       return '<div class="os-imgf" ' + dk + ' data-img-url="' + esc(val) + '"' + kindAttr + '>' +
         '<div class="os-imgset"><button type="button" class="os-imgset-pick" data-img-pick>' + thumb +
-          '<span class="os-imgset-meta"><strong title="' + esc(val) + '">' + esc(mediaFileName(val, selectedLabel)) + '</strong><span>Replace</span></span></button>' +
+          '<span class="os-imgset-meta"><strong>' + esc(mediaFileName(val, selectedLabel)) + '</strong><span>Replace</span></span></button>' +
           '<button type="button" class="os-imglink danger" data-img-remove>Remove</button></div></div>';
     }
     return '<div class="os-imgf" ' + dk + ' data-img-url=""' + kindAttr + '>' +
@@ -2473,7 +2747,7 @@
     const ext = ((String(name || url).split('.').pop() || 'WEBP') + '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4) || 'IMG';
     MEDIA_LIB_UPLOADED.unshift({ id: 'u' + Date.now() + Math.round(Math.random() * 1e6), name: fileName, ext: ext, kind: 'image', url: url });
   }
-  function mediaLibraryFiles(currentUrl) {
+  function mediaLibraryFiles(currentUrl, preferType) {
     const NAMES = ['product-main', 'front-view', 'back-view', 'detail-shot', 'size-chart', 'fabric-closeup', 'model-pose', 'flat-lay', 'packaging', 'lifestyle', 'swatch-card', 'hangtag'];
     const EXT = ['WEBP', 'JPG', 'PNG', 'WEBP'];
     const urls = [];
@@ -2483,22 +2757,29 @@
     (D.SAMPLE.collections || []).forEach((c) => add(c.image));
     (D.SAMPLE.blogs || []).forEach((b) => add(b.image));
     MEDIA_LIB_UPLOADED.forEach((f) => add(f.url));
-    add(currentUrl);
+    if (currentUrl && !seen.has(currentUrl) && !/\/flower\.(mp4|webm)(?:$|[?#])/.test(currentUrl)) add(currentUrl);
     const out = urls.map((url, i) => {
       const uploaded = MEDIA_LIB_UPLOADED.find((f) => f.url === url);
       if (uploaded) return Object.assign({}, uploaded);
+      if (url === currentUrl) return { id: 'current', name: mediaFileName(url, preferType), ext: '', kind: preferType, url };
       return { id: 'f' + i, name: NAMES[i % NAMES.length] + (i >= NAMES.length ? '-' + (Math.floor(i / NAMES.length) + 1) : ''), ext: EXT[i % EXT.length], kind: 'image', url: url };
     });
     out.splice(3, 0, { id: 'v1', name: 'product-demo', ext: 'MP4', kind: 'video', url: 'https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4' });
-    out.splice(8, 0, { id: 'v2', name: 'unboxing-clip', ext: 'MP4', kind: 'video', url: 'https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.webm' });
+    out.splice(8, 0, { id: 'v2', name: 'unboxing-clip', ext: 'WEBM', kind: 'video', url: 'https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.webm' });
     out.splice(13, 0, { id: 'z1', name: 'brand-assets', ext: 'ZIP', kind: 'raw' });
-    return out;
+    const brandImages = [
+      ['aura-banner', '../reviews/image-width/aura-banner.png'],
+      ['aura-logo', '../online-store/assets/mock/aura-logo.png'],
+    ].map(([name, path]) => ({
+      id: name, name, ext: 'PNG', kind: 'image', url: new URL(path, document.baseURI).href,
+    }));
+    return brandImages.concat(out.filter(f => !brandImages.some(asset => asset.url === f.url)));
   }
   function readLocalMedia(fileList, onDone, preferType) {
     preferType = preferType === 'video' ? 'video' : 'image';
     const files = Array.from(fileList || []).filter((f) => preferType === 'video'
       ? /^video\//.test(f.type || '')
-      : /^image\//.test(f.type || ''));
+      : /^image\/(?:jpeg|png|webp)$/i.test(f.type || ''));
     if (!files.length) { onDone([]); return; }
     let pending = files.length; const added = [];
     files.forEach((f) => {
@@ -2506,7 +2787,7 @@
       reader.onloadend = () => {
         if (reader.result) {
           const ext = (f.name.split('.').pop() || (preferType === 'video' ? 'MP4' : 'IMG')).toUpperCase();
-          const item = { id: 'u' + Date.now() + Math.round(Math.random() * 1e6), name: f.name.replace(/\.[^.]+$/, ''), ext: ext, kind: preferType, url: reader.result };
+          const item = { id: 'u' + Date.now() + Math.round(Math.random() * 1e6), name: f.name.replace(/\.[^.]+$/, ''), ext: ext, kind: preferType, url: String(reader.result).replace(';base64,', ';name=' + encodeURIComponent(f.name) + ';base64,') };
           MEDIA_LIB_UPLOADED.unshift(item);
           added.push(item);
         }
@@ -2518,16 +2799,17 @@
   function pickLocalMedia(onPick, preferType) {
     preferType = preferType === 'video' ? 'video' : 'image';
     const inp = document.createElement('input');
-    inp.type = 'file'; inp.accept = preferType === 'video' ? 'video/*' : 'image/*'; inp.multiple = true; inp.style.display = 'none';
+    inp.type = 'file'; inp.accept = preferType === 'video' ? 'video/*' : 'image/jpeg,image/png,image/webp'; inp.multiple = true; inp.style.display = 'none';
     document.body.appendChild(inp);
-    inp.onchange = () => readLocalMedia(inp.files, (added) => { if (inp.parentNode) inp.parentNode.removeChild(inp); if (added.length) onPick(added); }, preferType);
+    inp.oncancel = () => inp.remove();
+    inp.onchange = () => readLocalMedia(inp.files, (added) => { inp.remove(); if (added.length) onPick(added); }, preferType);
     inp.click();
   }
   function openSelectFileModal(currentUrl, onPick, opts) {
     opts = opts || {};
     const preferType = opts.preferType === 'video' ? 'video' : 'image';
     closePops();
-    const FILES = mediaLibraryFiles(currentUrl);
+    const FILES = mediaLibraryFiles(currentUrl, preferType);
     const PAGE = 18;
     const current = FILES.find((f) => f.url === currentUrl && (f.kind === preferType || f.kind === 'image' || f.kind === 'video'));
     const st = { q: '', type: preferType, sort: 'new', page: 1, sel: current ? current.id : '' };
@@ -2573,10 +2855,10 @@
         : (f.kind === 'video'
           ? '<div class="sf-video-ph" style="display:flex;align-items:center;justify-content:center;height:100%;background:#111;color:#fff">' + I.play + '</div>'
           : '<img src="' + esc(f.url) + '" alt="" />');
-      return '<div class="sf-tile' + (st.sel === f.id ? ' sel' : '') + '" data-id="' + esc(f.id) + '">' +
+      return '<button type="button" class="sf-tile' + (st.sel === f.id ? ' sel' : '') + '" data-id="' + esc(f.id) + '"' + (f.kind !== preferType ? ' disabled' : '') + ' aria-pressed="' + (st.sel === f.id) + '">' +
         '<div class="sf-thumb">' + inner + '<span class="sf-check">' + CHK + '</span></div>' +
         '<div class="sf-name" title="' + esc(f.name + '.' + f.ext.toLowerCase()) + '">' + esc(f.name) + '</div>' +
-        '<div class="sf-type">' + esc(f.ext) + '</div></div>';
+        '<div class="sf-type">' + esc(f.ext) + '</div></button>';
     };
     const pagerHtml = (page, pages) => {
       if (pages <= 1) return '';
@@ -2592,10 +2874,11 @@
       const items = list.slice((st.page - 1) * PAGE, st.page * PAGE);
       grid.innerHTML = items.length ? items.map(tile).join('') : '<div class="muted" style="grid-column:1/-1;text-align:center;padding:48px 0">No files found.</div>';
       pager.innerHTML = pagerHtml(st.page, pages);
+      m.querySelector('[data-ok]').disabled = !FILES.some(f => f.id === st.sel && f.kind === preferType);
       grid.querySelectorAll('.sf-tile').forEach((t) => t.onclick = () => {
         const id = t.getAttribute('data-id');
         const file = FILES.find((f) => f.id === id);
-        if (!file || file.kind === 'raw') return;
+        if (!file || file.kind !== preferType) return;
         st.sel = (st.sel === id ? '' : id);
         render();
       });
@@ -2615,6 +2898,7 @@
     drop.addEventListener('dragleave', () => drop.classList.remove('drag'));
     drop.addEventListener('drop', (e) => { e.preventDefault(); drop.classList.remove('drag'); readLocalMedia(e.dataTransfer.files, ingest, preferType); });
     const cancel = () => close();
+    m.onkeydown = e => { if (e.key === 'Escape') { e.stopPropagation(); cancel(); } };
     m.querySelector('[data-x]').onclick = cancel;
     m.querySelector('[data-cancel]').onclick = cancel;
     backdrop.onclick = (e) => { if (e.target === backdrop) cancel(); };
@@ -2774,8 +3058,26 @@
     return 'Select…';
   }
 
+  function productAccept(s) { return s.blocks.find(b => b.kind === 'accept' && !b.hidden && b.settings?.show_add !== false); }
+  function breakdownPositionControl(s, bl) {
+    const accept = productAccept(s), blocks = s.blocks;
+    const state = !accept ? '' : blocks.indexOf(bl) < blocks.indexOf(accept) ? 'above_buttons' : 'bottom';
+    const t = text => esc(window.I18N?.t?.(text) || text);
+    return '<div class="os-fld"><span class="os-flabel">' + t('Position in offer') + '</span><div class="os-seg2" role="group" aria-label="' + t('Position in offer') + '" data-fkey="position">' +
+      [['above_buttons','Above Accept button'],['bottom','Below Accept button']].map(([key,label]) =>
+        '<button type="button" data-position="' + key + '" aria-pressed="' + (state===key) + '" class="' + (state===key?'on':'') + '"' +
+        (accept?'':' disabled') + '>' + t(label) + '</button>').join('') + '</div>' +
+      (!accept?'<div class="os-fhint">'+t('No visible Accept button in this Product.')+'</div>':'')+'</div>';
+  }
   function wireRight() {
     const form = document.querySelector('#os-form'); if (!form) return;
+    form.querySelectorAll('[data-position]').forEach(btn => btn.onclick = () => {
+      const s = pageSections().find(s => s.id === ED.selection.sectionId);
+      if (s?.kind !== 'checkout-offer-product') return;
+      const bl = s.blocks.find(b=>b.id===ED.selection.blockId), accept=productAccept(s);
+      if (bl?.kind!=='price_breakdown'||!accept) return;
+      reorderBlock(s.id,bl.id,accept.id,btn.dataset.position==='bottom');
+    });
     const target = currentSettings(); if (!target) { wireRemove(form); return; }
     const onChange = (k, v, rerenderPanel, cascade = rerenderPanel) => {
       if (k === 'product_chrome' && target[k] !== v && isOfferPage() && !ED.namedDraft) {
@@ -2805,6 +3107,7 @@
         }
         fees[k]=v;
       } else target[k] = v;
+      if (k === 'discount_type' && v === 'percentage' && Number(target.discount_value) > 100) target.discount_value = 100;
       if (k === 'discount_value' && Number(v) > 0) {
         if (target.apply_discount === false) target.apply_discount = true;
         if (target.discount_type === 'none') target.discount_type = 'percentage';
@@ -2820,46 +3123,45 @@
     form.querySelectorAll('[data-control]').forEach((el) => {
       const k = el.getAttribute('data-fkey'); const ctl = el.getAttribute('data-control');
       const field = (currentSchema() || []).find((x) => x.key === k) || {};
-      if (ctl === 'text' || ctl === 'url' || ctl === 'number') {
-        el.oninput = () => onChange(k, ctl === 'number' && !((field.allowEmpty || k === 'discount_value') && el.value === '') ? clampNum(el) : el.value, false);
+      if (ctl === 'number') {
+        wireNumber(el, field, onChange);
+      } else if (ctl === 'text' || ctl === 'url') {
+        el.oninput = () => onChange(k, el.value, false);
         if (field.refreshPanel) el.onchange = () => refreshRight();
+      } else if (ctl === 'date') {
+        el.onchange = () => onChange(k, el.value, true);
       } else if (ctl === 'richtext') {
-        wireRichTextField(el, onChange, field);
+        wireRichTextField(el, (key, value, refresh) => {
+          if (key === k && field.textFormat) {
+            if (field.textFormat === 'body') {
+              target[k + '_format'] = 'html';
+              value = window.BSRichText.bodyMarkup(value);
+            }
+            if (!el.querySelector('[data-rt-editor]').innerText.trim()) value = '';
+          } else if (key === k && field.inlineHtml) value = value.html;
+          onChange(key, value, refresh);
+        }, field);
       } else if (ctl === 'textarea' || ctl === 'custom_css') {
         el.oninput = () => onChange(k, el.value, false);
-      } else if (ctl === 'select') {
-        el.onchange = () => {
-          const val = el.value;
+      } else if (ctl === 'select' || ctl === 'segmented') {
+        wireEnum(el, val => {
           onChange(k, val, false, true);
-          // Optional sibling sync (e.g. Media Desktop layout ↔ Image display).
-          if (field.syncWhen && typeof field.syncWhen === 'function') {
+          if (typeof field.syncWhen === 'function') {
             const patch = field.syncWhen(val, target) || {};
-            Object.keys(patch).forEach((sk) => { if (sk !== k) target[sk] = patch[sk]; });
+            Object.keys(patch).forEach(sk => { if (sk !== k) target[sk] = patch[sk]; });
+            refreshAffectedCanvas();
           }
           refreshRight();
-        };
+        });
       } else if (ctl === 'range') {
         wireRange(el, field, onChange);
       } else if (ctl === 'toggle') {
-        el.onclick = () => {
-          const nv = !el.classList.contains('on');
-          el.classList.toggle('on', nv);
+        el.onchange = () => {
+          const nv = el.checked;
           onChange(k, nv, true);
           // Classic once seeded Trustpilot with blocks:[]; toggle ON then had nothing to show.
           if (k === 'show_review_cards' && nv) ensureTrustpilotReviewBlocks();
         };
-      } else if (ctl === 'segmented') {
-        el.querySelectorAll('button').forEach((bn) => bn.onclick = () => {
-          el.querySelectorAll('button').forEach((x) => x.classList.remove('on'));
-          bn.classList.add('on');
-          const val = coerce(bn.getAttribute('data-v'));
-          onChange(k, val, false, true);
-          if (field.syncWhen && typeof field.syncWhen === 'function') {
-            const patch = field.syncWhen(val, target) || {};
-            Object.keys(patch).forEach((sk) => { if (sk !== k) target[sk] = patch[sk]; });
-          }
-          refreshRight();
-        });
       } else if (ctl === 'color') {
         wireColorControl(el, onChange, k, field, target);
       } else if (ctl === 'numberInherit') {
@@ -3033,6 +3335,39 @@
     refreshAffectedCanvas();
     refreshRight();
   }
+  function fixedDiscount(values) { return ['fixed','fixed_unit','fixed_order'].includes(values?.discount_type); }
+  function wireNumber(el, f, onChange) {
+    const key = el.dataset.fkey, precision = Number(el.dataset.precision);
+    const min = el.min === '' ? -Infinity : +el.min, max = el.max === '' ? Infinity : +el.max;
+    let dirty = false;
+    const buttons = el.parentNode.querySelectorAll('[data-step]');
+    const sync = () => buttons.forEach(b => { b.disabled = +b.dataset.step > 0 ? +el.value >= max : +el.value <= min; });
+    function commit(delta = 0) {
+      if (!dirty && !delta) return;
+      dirty = false;
+      let value = '';
+      if (delta || el.value !== '' || !f.allowEmpty) {
+        const n = Math.min(max, Math.max(min,(Number(el.value) || 0) + delta * +el.step));
+        const [base, exponent = 0] = String(n).split('e');
+        const shifted = Number(base + 'e' + (+exponent + precision));
+        value = Number.isFinite(shifted) && Math.abs(shifted) < Number.MAX_SAFE_INTEGER ? Math.round(shifted) / 10 ** precision : n;
+        el.value = value.toFixed(precision);
+      }
+      sync(); onChange(key,value,!!f.refreshPanel);
+    }
+    el.oninput = () => { dirty = true; sync(); };
+    el.onblur = () => commit();
+    el.onkeydown = e => {
+      if (['Enter','ArrowUp','ArrowDown'].includes(e.key)) {
+        e.preventDefault(); commit(e.key === 'ArrowUp' ? 1 : e.key === 'ArrowDown' ? -1 : 0);
+      }
+    };
+    buttons.forEach(b => {
+      b.onmousedown = e => e.preventDefault();
+      b.onclick = () => commit(+b.dataset.step);
+    });
+    sync();
+  }
   function wireRange(el, f, onChange) {
     const slider = el.querySelector('input[type="range"]');
     const numIn = el.querySelector('.os-range-num-in');
@@ -3040,23 +3375,21 @@
     const min = Number(slider.min);
     const max = Number(slider.max);
     const k = el.getAttribute('data-fkey');
-    const apply = (raw, syncNum) => {
-      const n = clamp(raw, min, max, min);
-      slider.value = n;
-      if (numIn && syncNum !== false) numIn.value = n;
-      slider.style.setProperty('--os-range-percent', rangePct(min, max, n) + '%');
+    let dirty = false;
+    const apply = (raw) => {
+      dirty = false;
+      const auto = f.preserveUnset && raw === '';
+      slider.value = auto ? f.default : clamp(raw || 0, min, max, min);
+      const n = auto ? null : slider.valueAsNumber;
+      if (numIn) numIn.value = auto ? '' : n;
+      slider.style.setProperty('--os-range-percent', rangePct(min, max, slider.valueAsNumber) + '%');
       onChange(k, n, false);
     };
-    slider.oninput = () => apply(slider.value, true);
+    slider.oninput = () => apply(slider.value);
     if (numIn) {
-      numIn.oninput = () => {
-        const n = Number(numIn.value);
-        if (!isFinite(n) || n < min || n > max) return;
-        apply(n, false);
-      };
-      numIn.onchange = () => apply(numIn.value, true);
-      numIn.onkeydown = (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); apply(numIn.value, true); } };
-      numIn.onblur = () => apply(numIn.value, true);
+      numIn.oninput = () => { dirty = true; };
+      numIn.onkeydown = ev => { if (ev.key === 'Enter') { ev.preventDefault(); if (dirty) apply(numIn.value); } };
+      numIn.onblur = () => { if (dirty) apply(numIn.value); };
     }
   }
   function num(v) { v = Number(v); return isFinite(v) ? v : 0; }
@@ -3071,10 +3404,10 @@
   }
   function currentSchema() {
     const sel = ED.selection;
-    if (sel.kind === 'announcement' || sel.kind === 'header' || sel.kind === 'footer') { const def = SECTIONS[ED.theme[sel.kind].kind]; return def && def.schema; }
-    if (sel.kind === 'section') { const s = pageSections().find((x) => x.id === sel.sectionId); return s && SECTIONS[s.kind] && SECTIONS[s.kind].schema; }
-    if (sel.kind === 'block') { const s = pageSections().find((x) => x.id === sel.sectionId) || globalBySel(sel.sectionId); const bl = s && (s.blocks || []).find((x) => x.id === sel.blockId); const bd = bl && blockDef(SECTIONS[s.kind], bl.kind); return bd && bd.fields; }
-    return null;
+    if (sel.kind === 'announcement' || sel.kind === 'header' || sel.kind === 'footer') { const def = SECTIONS[ED.theme[sel.kind].kind]; return resolveSchema(def && def.schema, schemaCtx(sel.kind)); }
+    if (sel.kind === 'section') { const s = pageSections().find((x) => x.id === sel.sectionId); return resolveSchema(s && SECTIONS[s.kind] && SECTIONS[s.kind].schema, schemaCtx(sel.sectionId)); }
+    if (sel.kind === 'block') { const s = pageSections().find((x) => x.id === sel.sectionId) || globalBySel(sel.sectionId); const bl = s && (s.blocks || []).find((x) => x.id === sel.blockId); const ctx = schemaCtx(sel.sectionId); const bd = bl && blockDef(SECTIONS[s.kind], bl.kind, ctx); return resolveSchema(bd && bd.fields, ctx); }
+    return [];
   }
 
   // ==========================================================================
@@ -3084,6 +3417,7 @@
     const ck = isCheckout(); const groupsDef = sGroups(); const obj = settingsObj();
     const head = '<div class="os-right-head"><span class="os-rh-ico">' + I.gear + '</span>' +
       '<div style="min-width:0"><div class="os-rh-title">' + (ck ? 'Checkout settings' : 'Theme settings') + '</div><div class="os-rh-sub">' + (ck ? 'Checkout / Thank you global styles' : 'Global tokens — inherited everywhere') + '</div></div>' +
+      (isOfferPage() ? window.BC_OFFER_LIBRARY.prdLink('14','doxcncHjiahCDKUgQjLQ0d3XMMg') : '') +
       '<button class="os-expall" id="os-expall">Expand all</button></div>';
     const groups = groupsDef.map((g) => {
       const open = ED.settingsExpand[sExpKey(g.key)];
@@ -3115,11 +3449,10 @@
       if (ctl === 'text' || ctl === 'url') el.oninput = () => change(k, el.value, false);
       else if (ctl === 'richtext') wireRichTextField(el, change, f);
       else if (ctl === 'textarea' || ctl === 'custom_css') el.oninput = () => change(k, el.value, false);
-      else if (ctl === 'number') el.oninput = () => change(k, clamp(el.value, f.min == null ? -1e9 : f.min, f.max == null ? 1e9 : f.max, 0), false);
-      else if (ctl === 'select') el.onchange = () => change(k, el.value, true);
+      else if (ctl === 'number') wireNumber(el, f, change);
+      else if (ctl === 'select' || ctl === 'segmented') wireEnum(el, val => change(k, val, true));
       else if (ctl === 'range') wireRange(el, f, change);
-      else if (ctl === 'toggle') el.onclick = () => { const nv = !el.classList.contains('on'); el.classList.toggle('on', nv); change(k, nv, true); };
-      else if (ctl === 'segmented') el.querySelectorAll('button').forEach((bn) => bn.onclick = () => { el.querySelectorAll('button').forEach((x) => x.classList.remove('on')); bn.classList.add('on'); change(k, coerce(bn.getAttribute('data-v')), true); });
+      else if (ctl === 'toggle') el.onchange = () => change(k, el.checked, true);
       else if (ctl === 'color') {
         wireColorControl(el, change, k, f, target);
       } else if (ctl === 'image' || ctl === 'video') {
@@ -3136,7 +3469,32 @@
   // ==========================================================================
   //  ACTIONS
   // ==========================================================================
-  function select(sel) { ED.selection = sel; if (sel.kind !== 'theme-settings') ED.leftMode = 'sections'; refreshTree(); refreshRight(); applyHighlight(); scrollToSelected(); }
+  function select(sel, fromCanvas = false) {
+    ED.selection = sel;
+    if (sel.kind !== 'theme-settings') ED.leftMode = 'sections';
+    const oldTop = document.getElementById('os-tree')?.scrollTop || 0;
+    if (fromCanvas) {
+      const scope = sel.sectionId || sel.kind;
+      const section = pageSections().find(s => s.id === scope);
+      const group = section && isCheckout() ? ckTreeGroup(section.kind) : null;
+      const parent = group === 'footer' || scope === 'footer' ? 'footer'
+        : (group === 'header' && !isOfferPage()) || scope === 'header' || scope === 'announcement' ? 'header' : 'template';
+      ED.expand[parent] = true;
+      if (sel.kind === 'block') ED.sectionExpand[scope] = true;
+    }
+    refreshTree(); refreshRight(); applyHighlight();
+    const tree = document.getElementById('os-tree');
+    if (tree) {
+      tree.scrollTop = oldTop;
+      const row = tree.querySelector('.os-row.active');
+      if (row) {
+        const r = row.getBoundingClientRect(), t = tree.getBoundingClientRect();
+        if (r.top < t.top) tree.scrollTop += r.top - t.top;
+        else if (r.bottom > t.bottom) tree.scrollTop += r.bottom - t.bottom;
+      }
+    }
+    if (!fromCanvas) scrollToSelected();
+  }
   function markDirty() { refreshTop(); }
 
   function toggleHidden(rowEl) {
@@ -3144,6 +3502,7 @@
     else if (rowEl.hasAttribute('data-sel-sec')) { const s = pageSections().find((x) => x.id === rowEl.getAttribute('data-sel-sec')); if (s) s.hidden = !s.hidden; }
     else if (rowEl.hasAttribute('data-sel-blk')) { const p = rowEl.getAttribute('data-sel-blk').split(':'); const s = pageSections().find((x) => x.id === p[0]) || globalBySel(p[0]); const bl = s && s.blocks.find((x) => x.id === p[1]); if (bl) bl.hidden = !bl.hidden; }
     markDirty(); refreshTree(); refreshCanvas();
+    if (document.querySelector('#os-form [data-position]')) refreshRight();
   }
   function toggleHiddenBySel(scope, id) {
     if (scope === 'global') ED.theme[id].hidden = !ED.theme[id].hidden;
@@ -3212,6 +3571,7 @@
     if (def.blocks.kinds) { openBlockKindMenu(anchor, s, def); return; }
     const max = def.blocks.max || 99; if (s.blocks.length >= max) { toast('Max ' + max + ' blocks', 'err'); return; }
     const nb = { id: uid('blk'), kind: def.blocks.kind || 'item', hidden: false, settings: blockDefaults(def.blocks) };
+    if(isOfferPage() && s.kind==='media-with-text')nb.settings.image='';
     s.blocks.push(nb); ED.selection = { kind: 'block', sectionId: secId, blockId: nb.id }; ED.sectionExpand[secId] = true;
     markDirty(); refreshTree(); refreshRight(); refreshCanvas();
   }
@@ -3226,22 +3586,25 @@
       '<div class="os-addpop-foot"><span id="os-blkcount"></span><span>Esc to close</span></div>';
     layer.appendChild(pop); document.body.appendChild(layer);
     pop.style.zIndex = '251';
+    const kinds = blockKinds(def, schemaCtx(s.id));
     const usedUnique = new Set((s.blocks || []).filter((b) => {
-      const bd = def.blocks.kinds[b.kind];
+      const bd = kinds[b.kind];
       return bd && bd.unique;
     }).map((b) => b.kind));
-    const entries = Object.keys(def.blocks.kinds).filter((bk) => {
-      const bd = def.blocks.kinds[bk];
-      return !(bd && bd.unique && usedUnique.has(bk));
+    const entries = Object.keys(kinds).filter((bk) => {
+      const bd = kinds[bk];
+      return !bd.retired && !(bd && bd.unique && usedUnique.has(bk));
     }).map((bk) => {
-      const bd = def.blocks.kinds[bk];
+      const bd = kinds[bk];
       return { kind: bk, name: bd.name || bk, preview: bd.preview || '' };
     });
     const addKind = (bk) => {
-      const bd = def.blocks.kinds[bk];
+      const bd = kinds[bk];
+      if (!bd || bd.retired) return;
       const max = def.blocks.max || 99;
       if (s.blocks.length >= max) { toast('Max ' + max + ' blocks', 'err'); closePops(); return; }
       const nb = { id: uid('blk'), kind: bk, hidden: false, settings: blockDefaults(bd) };
+      if (s.kind === 'checkout-offer-product' && bk === 'title') nb.settings.title_size = OS.themeHeadingSize(18);
       if (s.kind==='checkout-offer-product' && bk==='price_breakdown') stripOfferFees(nb.settings);
       if (s.kind === 'checkout-offer-product' && bk === 'media') {
         Object.assign(nb.settings,templateMediaDefaults(offerLibrarySource(),ED.checkoutPage,s.settings));
@@ -3264,7 +3627,7 @@
       const art = (entry && entry.preview) ? entry.preview : '<div class="os-add-ico">' + ICON('layers') + '</div>';
       pop.querySelector('#os-blkprev').innerHTML =
         '<div class="os-addprev-art">' + art + '</div>' +
-        '<div class="os-addprev-name">' + esc(name) + '</div>' +
+        '<div class="os-addprev-name">' + esc(name) + (isOfferPage() ? window.BC_OFFER_LIBRARY.prdLink('03','doxcnGzIwXDJGQImK6p2NDElQ8d') : '') + '</div>' +
         '<button class="btn btn-primary" data-add-go="' + esc(kind) + '">Add ' + esc(name) + '</button>';
       const go = pop.querySelector('[data-add-go]');
       if (go) go.onclick = () => addKind(go.getAttribute('data-add-go'));
@@ -3317,9 +3680,9 @@
   // Sections that can still be added on this page. One-shot kinds already present do not count.
   function ckAddableCount() {
     let n = 0;
-    ckCatalog().forEach((g) => (g.entries || []).forEach((e) => {
-      if (e.kind && ckComponentStatus(e.kind) === 'ok') n++;
-    }));
+    const each = (e) => { if (e.kind && ckComponentStatus(e.kind) === 'ok') n++; };
+    if (isOfferPage()) offerCatalogFlat().forEach(each);
+    else ckCatalog().forEach((g) => (g.entries || []).forEach(each));
     return n;
   }
   function structureInsertIndex(arr, kind, order) {
@@ -3350,41 +3713,69 @@
     layer.appendChild(pop); document.body.appendChild(layer);
     pop.style.zIndex = '251'; // above the editor chrome (.os-builder z-index 140)
     const cat = ckCatalog();
+    const tAdd = (str) => window.I18N?.t?.(str) || str;
     const showPrev = (rw) => {
       pop.querySelectorAll('.os-addrow').forEach((x) => x.classList.remove('hover')); rw.classList.add('hover');
       const kind = rw.getAttribute('data-add-kind'); const st = rw.getAttribute('data-status'); const name = rw.getAttribute('data-name');
       let cta;
-      if (st === 'soon') cta = '<div class="os-soon-note">Coming in a later release.</div>';
-      else cta = '<button class="btn btn-primary" data-add-go="' + esc(kind) + '">Add ' + esc(name) + '</button>';
+      if (st === 'soon') cta = '<div class="os-soon-note">' + esc(tAdd('Coming in a later release.')) + '</div>';
+      else if (st === 'added') cta = '<div class="os-soon-note">' + esc(tAdd('Already on this page. Remove it from the page tree to add again.')) + '</div>';
+      else cta = '<button class="btn btn-primary" data-add-go="' + esc(kind) + '">' + esc(tAdd('Add')) + ' ' + esc(name) + '</button>';
+      // Custom component: tip under preview desc / status (live "Added to … page" area).
+      const mcpTip = kind === 'checkout-dynamic'
+        ? '<div class="os-addprev-hint">' + esc(tAdd('Recommended: connect and use this component through MCP.')) + '</div>'
+        : '';
       pop.querySelector('#os-ckaddprev').innerHTML = '<div class="os-addprev-art">' + ICON(SECTIONS[kind] ? SECTIONS[kind].icon : 'image') + '</div>' +
         '<div class="os-addprev-name">' + esc(name) + '</div>' +
-        '<div class="os-addprev-desc">' + esc(rw.getAttribute('data-desc')) + '</div>' + cta;
+        '<div class="os-addprev-desc">' + esc(rw.getAttribute('data-desc')) + '</div>' + cta + mcpTip;
       const go = pop.querySelector('[data-add-go]'); if (go) go.onclick = () => { addCheckoutComponent(go.getAttribute('data-add-go')); closePops(); };
+    };
+    const renderAddRow = (e) => {
+      const st = ckComponentStatus(e.kind); const dis = st !== 'ok';
+      let badge = '';
+      if (st === 'soon') badge = ' <span class="os-soon">' + esc(tAdd('Soon')) + '</span>';
+      else if (st === 'added') badge = ' <span class="os-onpage">' + esc(tAdd('On page')) + '</span>';
+      return { st, dis, html:
+        '<div class="os-addrow' + (dis ? ' soon' : '') + '" data-add-kind="' + esc(e.kind) + '" data-name="' + esc(e.name) + '" data-desc="' + esc(e.desc) + '" data-status="' + st + '">' +
+        '<div class="os-add-ico">' + ICON(SECTIONS[e.kind] ? SECTIONS[e.kind].icon : 'layers') + '</div>' +
+        '<div style="min-width:0"><div class="os-add-name">' + esc(e.name) + alignBadge(e.kind) + badge + '</div>' +
+        '<div class="os-add-desc">' + esc(e.desc) + '</div></div></div>' };
     };
     const renderAdd = (q) => {
       q = (q || '').toLowerCase();
       let html = '';
       let listed = 0, availListed = 0;
-      cat.forEach((g) => {
-        // Hide one-shot kinds that are already on the page; keep Soon entries visible.
-        const ents = g.entries.filter((e) => {
+      if (isOfferPage()) {
+        const entries = offerCatalogFlat().filter((e) => {
+          if (ckComponentStatus(e.kind) === 'added') return false;
           if (q && (e.name + ' ' + e.desc).toLowerCase().indexOf(q) < 0) return false;
-          return ckComponentStatus(e.kind) !== 'added';
+          return true;
         });
-        if (!ents.length) return;
-        html += '<div class="os-addgrp">' + esc(g.label) + '</div>';
-        ents.forEach((e) => {
-          const st = ckComponentStatus(e.kind); const dis = st !== 'ok';
-          listed++; if (st === 'ok') availListed++;
-          const badge = st === 'soon' ? ' <span class="os-soon">Soon</span>' : '';
-          html += '<div class="os-addrow' + (dis ? ' soon' : '') + '" data-add-kind="' + esc(e.kind) + '" data-name="' + esc(e.name) + '" data-desc="' + esc(e.desc) + '" data-status="' + st + '">' +
-            '<div class="os-add-ico">' + ICON(SECTIONS[e.kind] ? SECTIONS[e.kind].icon : 'layers') + '</div>' +
-            '<div style="min-width:0"><div class="os-add-name">' + esc(e.name) + alignBadge(e.kind) + badge + '</div>' +
-            '<div class="os-add-desc">' + esc(e.desc) + '</div></div></div>';
+        entries.forEach((e) => {
+          const row = renderAddRow(e);
+          listed++; if (row.st === 'ok') availListed++;
+          html += row.html;
         });
-      });
-      const list = pop.querySelector('#os-ckaddlist'); list.innerHTML = html || '<div class="os-info" style="padding:12px">No sections match.</div>';
-      pop.querySelector('#os-ckaddcount').textContent = availListed + ' of ' + listed + ' section types available · more coming soon';
+        const list = pop.querySelector('#os-ckaddlist'); list.innerHTML = html || '<div class="os-info" style="padding:12px">' + esc(tAdd('No sections match.')) + '</div>';
+        pop.querySelector('#os-ckaddcount').textContent = availListed + ' ' + tAdd('available to add') + ' · ' + listed + ' ' + tAdd('sections');
+      } else {
+        cat.forEach((g) => {
+          const ents = g.entries.filter((e) => {
+            if (q && (e.name + ' ' + e.desc).toLowerCase().indexOf(q) < 0) return false;
+            return ckComponentStatus(e.kind) !== 'added';
+          });
+          if (!ents.length) return;
+          html += '<div class="os-addgrp">' + esc(g.label) + '</div>';
+          ents.forEach((e) => {
+            const row = renderAddRow(e);
+            listed++; if (row.st === 'ok') availListed++;
+            html += row.html;
+          });
+        });
+        const list = pop.querySelector('#os-ckaddlist'); list.innerHTML = html || '<div class="os-info" style="padding:12px">' + esc(tAdd('No sections match.')) + '</div>';
+        pop.querySelector('#os-ckaddcount').textContent = availListed + ' of ' + listed + ' ' + tAdd('section types available') + ' · ' + tAdd('more coming soon');
+      }
+      const list = pop.querySelector('#os-ckaddlist');
       list.querySelectorAll('.os-addrow').forEach((rw) => {
         rw.onmouseenter = () => showPrev(rw);
         rw.onclick = () => { if (rw.classList.contains('soon')) return; addCheckoutComponent(rw.getAttribute('data-add-kind')); closePops(); };
@@ -3398,6 +3789,12 @@
   }
   function addCheckoutComponent(kind, zoneId) {
     const def = SECTIONS[kind]; if (!def) { toast('“' + kind + '” isn’t available yet', 'err'); return; }
+    if (isOfferPage() && isProductComponent(kind) && pageSections().some(s => isProductComponent(s.kind) && s.kind !== kind)) {
+      openConfirm({ title:'Remove the current component first',
+        body:kind === MULTI_OFFER ? 'Remove Product before adding Offer. Hiding Product does not remove it.' : 'Remove Offer before adding Product. Hiding Offer does not remove it.',
+        acknowledge:true, okText:'Got it' });
+      return;
+    }
     if (isSingletonKind(kind) && pageSections().some((s) => s.kind === kind)) { toast('Only one ' + def.name + ' allowed', 'err'); return; }
     // Offer / Checkout / Thank-you page-structure sections are placed by kind (not zone).
     // Order Summary re-add seeds its full locked block set (Thank you omits coupon).
@@ -3456,7 +3853,7 @@
         kind: 'image',
         hidden: false,
         settings: {
-          image: (D.SAMPLE && D.SAMPLE.IMG && (D.SAMPLE.IMG.iwt || D.SAMPLE.IMG.hero)) || '',
+          image: '',
           video: '',
           image_ratio: 'medium',
           image_width: 40,
@@ -3464,8 +3861,8 @@
           content_position: 'top-left',
           subheading: '',
           heading: '',
-          heading_size: 0,
-          content: '<p>Pair this with your order for <mark style="background:#FFE566;padding:0 2px">premium quality and lasting results</mark>.</p>',
+          heading_size: OS.themeHeadingSize(18),
+          content: '<p>Add {title} to your order for {amount}.</p>',
           button_text: '',
           button_url: '',
           button_style: 'text',
@@ -3507,7 +3904,7 @@
     return insAt;
   }
   // Move an addable component into a (possibly different) allowed zone via drag.
-  function moveCommerceToZone(dragId, zoneId, targetCommerceId, after) {
+  function moveCommerceToZone(dragId, zoneId, targetCommerceId, after, refSectionId) {
     const arr = pageSections();
     const di = arr.findIndex((x) => x.id === dragId); if (di < 0) return;
     const zone = ckZone(zoneId); if (!zone) return;
@@ -3517,10 +3914,22 @@
     if (targetCommerceId && targetCommerceId !== dragId) {
       const ti = arr.findIndex((x) => x.id === targetCommerceId);
       insAt = ti < 0 ? ckInsertIndex(arr, zone, sec.kind) : (after ? ti + 1 : ti);
+    } else if (refSectionId) {
+      const ti = arr.findIndex((x) => x.id === refSectionId);
+      if (ti < 0) insAt = ckInsertIndex(arr, zone, sec.kind);
+      else {
+        const anchor = arr[ti];
+        insAt = after ? ti + 1 : ti;
+        if (isOfferPage() && anchor && isOfferCore(anchor.kind)) {
+          if (anchor.kind === 'checkout-offer-product') sec.zone = after ? 'offer' : 'progress';
+          else if (anchor.kind === 'checkout-offer-progress' && after) sec.zone = 'progress';
+        }
+      }
     } else {
       insAt = ckInsertIndex(arr, zone, sec.kind);
     }
     arr.splice(insAt, 0, sec);
+    resolveSectionZone(sec);
     markDirty(); refreshTree(); refreshCanvas();
   }
 
@@ -3529,8 +3938,14 @@
   function wireDrag(tree) {
     tree.querySelectorAll('[data-sel-sec],[data-sel-blk]').forEach((row) => {
       row.addEventListener('dragstart', (e) => {
-        if (row.hasAttribute('data-sel-sec')) dragInfo = { type: 'sec', id: row.getAttribute('data-sel-sec') };
-        else { const p = row.getAttribute('data-sel-blk').split(':'); dragInfo = { type: 'blk', secId: p[0], id: p[1] }; }
+        if (row.hasAttribute('data-sel-sec')) {
+          if (row.getAttribute('draggable') !== 'true') { e.preventDefault(); return; }
+          dragInfo = { type: 'sec', id: row.getAttribute('data-sel-sec') };
+        } else {
+          if (row.getAttribute('draggable') !== 'true') { e.preventDefault(); return; }
+          const p = row.getAttribute('data-sel-blk').split(':');
+          dragInfo = { type: 'blk', secId: p[0], id: p[1] };
+        }
         e.dataTransfer.effectAllowed = 'move';
         try { e.dataTransfer.setData('text/plain', dragInfo.id || ''); } catch (_) {}
         row.classList.add('dragging');
@@ -3559,9 +3974,19 @@
         if (dragInfo.type === 'sec' && isCheckout()) {
           const d = pageSections().find((x) => x.id === dragInfo.id);
           if (d && isCheckoutAddable(d.kind)) {
+            if (isOfferPage() && row.hasAttribute('data-sel-sec')) {
+              const target = pageSections().find((x) => x.id === row.getAttribute('data-sel-sec'));
+              if (target && isCheckoutAddable(target.kind)) {
+                resolveSectionZone(d);
+                resolveSectionZone(target);
+                reorderSection(dragInfo.id, target.id, after);
+                clearDrop();
+                return;
+              }
+            }
             const dz = ckDropZoneForRow(row);
             if (dz && allowedZonesForKind(d.kind).indexOf(dz.zoneId) >= 0) {
-              moveCommerceToZone(dragInfo.id, dz.zoneId, dz.refCommerceId, after);
+              moveCommerceToZone(dragInfo.id, dz.zoneId, dz.refCommerceId, after, dz.refSectionId);
             }
           }
           clearDrop(); return;
@@ -3578,7 +4003,7 @@
     const [m] = arr.splice(from, 1); let ins = arr.findIndex((x) => x.id === toId); ins = ins + (after ? 1 : 0); arr.splice(ins, 0, m);
   }
   function reorderSection(fromId, toId, after) { reorderArr(pageSections(), fromId, toId, after); markDirty(); refreshTree(); refreshCanvas(); }
-  function reorderBlock(secId, fromId, toId, after) { const s = pageSections().find((x) => x.id === secId) || globalBySel(secId); if (!s) return; reorderArr(s.blocks, fromId, toId, after); markDirty(); refreshTree(); refreshCanvas(); }
+  function reorderBlock(secId, fromId, toId, after) { const s = pageSections().find((x) => x.id === secId) || globalBySel(secId); if (!s) return; reorderArr(s.blocks, fromId, toId, after); markDirty(); refreshTree(); refreshCanvas(); if(s.kind==='checkout-offer-product' && ED.selection.sectionId===s.id) refreshRight(); }
 
   // -------------------------------------------------------------- add-section popover
   function openAddSection(anchor) {
@@ -4203,12 +4628,34 @@
   function onSave() {
     saveDraft();
   }
-  function saveDraft(onDone, validationDone) {
+  function confirmProductState(action, proceed, currentOnly) {
+    if (!isCheckout()) return false;
+    const publishing = action === 'publish';
+    const notices = [];
+    for (const pg of ['upsell', 'downsell']) {
+      const prev = (publishing ? ED.publishedTheme : ED.savedTheme)?.checkout?.templates?.[pg]?.list || [];
+      for (const tpl of ED.theme.checkout.templates[pg]?.list || []) {
+        const active = isOfferPage() && pg === ED.checkoutPage && tpl.id === ckTplIdOf(pg);
+        if (!active && (currentOnly || eq(tpl, prev.find(t => t.id === tpl.id)))) continue;
+        const cards = (tpl.sections || []).filter(s => isProductComponent(s.kind));
+        const mixed = new Set(cards.map(s => s.kind)).size > 1;
+        if (!mixed && cards.some(s => !s.hidden)) continue;
+        const t = str => window.I18N?.t?.(str) || str;
+        notices.push(`${ckPageLabel(pg)} / ${tpl.name}: ${t(mixed ? 'Both Offer and Product are present.' : 'No visible Offer or Product. Buyers will not see a product to add.')}`);
+      }
+    }
+    if (!notices.length) return false;
+    openConfirm({ title:publishing ? 'Publish this page anyway?' : 'Save this page anyway?', body:notices.join('\n'),
+      okText:publishing ? 'Publish anyway' : 'Save anyway', onOk:proceed });
+    return true;
+  }
+  function saveDraft(onDone, validationDone, confirmed) {
     if (!isDirty() && !(ED.namedDraft && ED.namedDraft.migration)) { if (onDone) onDone(); return true; }
     if (!validationDone) {
       const issues = validate(true);
       if (issues.length) { openIssues(issues, 'saving'); return false; }
     }
+    if (!confirmed && confirmProductState('save', () => saveDraft(onDone, validationDone, true))) return false;
     const editor = ED;
     ED.busy = 'saving'; refreshTop();
     setTimeout(() => {
@@ -4240,10 +4687,11 @@
     openConfirm({ title: 'Discard changes?', body: 'Are you sure you want to revert to the last saved state? Your unsaved changes will be lost.', okText: 'Discard', danger: true,
       onOk: () => { ED.theme = clone(ED.savedTheme); if (!findSel()) ED.selection = { kind: 'header' }; rerender(); toast('Reverted to last saved state'); } });
   }
-  function onPublish() {
+  function onPublish(confirmed) {
     if (!isDirty() && !hasDraft()) return;
     const issues = validate();
     if (issues.length) { openIssues(issues); return; }
+    if (confirmed !== true && confirmProductState('publish', () => onPublish(true))) return;
     ED.busy = 'publishing'; refreshTop();
     setTimeout(() => {
       if (isDirty()) ED.savedTheme = clone(ED.theme);
@@ -4313,8 +4761,7 @@
       const issues = validate(true);
       if (issues.length) { close(); openIssues(issues, 'saving'); return; }
       close();
-      if (ED.namedDraft) saveDraft(proceed, true);
-      else { ED.savedTheme = clone(ED.theme); proceed(); }
+      saveDraft(proceed, true);
     };
   }
 
@@ -4323,10 +4770,10 @@
     const back = h('<div class="modal-backdrop" style="z-index:240"></div>'); const m = h('<div class="modal"></div>');
     m.innerHTML = '<div class="modal-head">' + esc(o.title) + '</div>' +
       '<div class="modal-body"><div class="subtle" style="font-size:13.5px;line-height:1.6">' + esc(o.body) + '</div></div>' +
-      '<div class="modal-foot"><button class="btn btn-default" data-cancel>Cancel</button><button class="btn ' + (o.danger ? 'btn-danger' : 'btn-primary') + '" data-ok>' + esc(o.okText || 'OK') + '</button></div>';
+      '<div class="modal-foot">' + (o.acknowledge ? '' : '<button class="btn btn-default" data-cancel>Cancel</button>') + '<button class="btn ' + (o.danger ? 'btn-danger' : 'btn-primary') + '" data-ok>' + esc(o.okText || 'OK') + '</button></div>';
     back.appendChild(m); document.body.appendChild(back);
     const close = () => back.remove();
-    m.querySelector('[data-cancel]').onclick = close; back.onclick = (e) => { if (e.target === back) close(); };
+    m.querySelector('[data-cancel]')?.addEventListener('click', close); back.onclick = (e) => { if (e.target === back) close(); };
     m.querySelector('[data-ok]').onclick = () => { close(); o.onOk && o.onOk(); };
   }
 
@@ -4676,17 +5123,13 @@
     fr.querySelectorAll('.os-block-sel').forEach((x) => x.classList.remove('os-block-sel'));
     const sel = ED.selection;
     if (sel.kind === 'block') {
-      const el = fr.querySelector('[data-block-id="' + cssesc(sel.blockId) + '"]');
+      const owner = fr.querySelector('[data-csel="' + cssesc(sel.sectionId) + '"],[data-csel-global="' + cssesc(sel.sectionId) + '"]');
+      const el = owner?.querySelector('[data-block-id="' + cssesc(sel.blockId) + '"]');
       if (el) {
         el.classList.add('os-block-sel');
         const label = resolvePreviewBlockLabel(el);
         if (label) el.setAttribute('data-blabel', label);
       }
-      // Keep the parent section outline visible so left/center stay aligned while a block is selected.
-      const parent = (sel.sectionId === 'header' || sel.sectionId === 'footer' || sel.sectionId === 'announcement')
-        ? fr.querySelector('[data-csel-global="' + cssesc(sel.sectionId) + '"]')
-        : fr.querySelector('[data-csel="' + cssesc(sel.sectionId) + '"]');
-      if (parent) parent.classList.add('active');
       return;
     }
     if (sel.kind === 'section') {
@@ -4701,10 +5144,11 @@
   function scrollToSelected() {
     const sc = document.getElementById('os-cscroll'); if (!sc) return; const sel = ED.selection;
     setTimeout(() => {
+      if (ED.selection !== sel || !sc.isConnected) return;
       if (sel.kind === 'header' || sel.kind === 'announcement') { if (sc.scrollTop > 4) sc.scrollTo({ top: 0, behavior: 'smooth' }); return; }
       let el = null;
       if (sel.kind === 'section') el = sc.querySelector('[data-preview-id="section:' + cssesc(sel.sectionId) + '"]');
-      else if (sel.kind === 'block') { const sEl = sc.querySelector('[data-block-id="' + cssesc(sel.blockId) + '"]'); el = sEl; }
+      else if (sel.kind === 'block') el = sc.querySelector('[data-csel="' + cssesc(sel.sectionId) + '"],[data-csel-global="' + cssesc(sel.sectionId) + '"]')?.querySelector('[data-block-id="' + cssesc(sel.blockId) + '"]');
       else if (sel.kind === 'footer') el = sc.querySelector('[data-csel-global="footer"]');
       if (!el) return;
       const r = el.getBoundingClientRect(); const sr = sc.getBoundingClientRect();
@@ -4931,7 +5375,7 @@
   .os-top{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px;height:56px;padding:0 14px;border-bottom:1px solid #e0e1e3;background:#fff;color:#111827;flex-shrink:0;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
   .os-top-l{display:flex;align-items:center;gap:0;min-width:0}
   .os-top-c{display:flex;align-items:center;gap:10px;justify-content:center}
-  .os-top-r{display:flex;align-items:center;gap:8px;justify-self:end}
+  .os-top-r{display:flex;align-items:center;gap:8px;justify-self:end;min-width:0}
   .os-top-back{width:32px;height:32px;margin-right:16px;padding:0;border:1px solid #e0e1e3;border-radius:4px;background:#fff;color:#31353c;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;flex:none}
   .os-top-back:hover{background:#f3f6fb;color:#111827}
   .os-mode-tabs{display:inline-flex;gap:0;padding:2px;margin-right:24px;border:0;border-radius:4px;background:#f2f2f3;flex:none}
@@ -4949,6 +5393,7 @@
   .os-top-btn.primary{background:#111827;border-color:#111827;color:#fff}
   .os-top-btn.primary:hover{background:#020617;color:#fff}
   .os-top-btn.warn{border-color:#F59E0B;background:#F59E0B;color:#fff}
+  #t-pub.os-top-btn{width:max-content;white-space:nowrap;flex-shrink:0}
   .os-top-btn[disabled]{opacity:1;cursor:not-allowed;border-color:#f2f2f3;background:#f8f9f9;color:#e0e1e3}
   .os-top-btn.primary[disabled]{border-color:#b7bbbf;background:#b7bbbf;color:#fff}
   .os-preview-open{display:inline-flex;align-items:center;justify-content:center}
@@ -4962,6 +5407,26 @@
   .os-pagesel{display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 12px;border:1px solid #D1D5DB;border-radius:8px;background:#fff;font-size:13px;font-family:inherit;color:#111827;min-width:200px;max-width:320px;cursor:pointer}
   .os-pagesel:hover{background:#F9FAFB}
   .os-pagesel:focus{outline:none;border-color:#9CA3AF;box-shadow:0 0 0 3px rgba(17,24,39,.06)}
+  /* Narrow editor shell: keep Save / Publish / Theme settings clickable.
+     Desktop 3-col grid overflows ~680px content into a 390 viewport. */
+  @media (max-width:900px){
+    .os-top{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;height:auto;min-height:48px;padding:6px 8px}
+    .os-top-l{flex:0 0 auto;max-width:100%}
+    .os-top-brand{display:none!important}
+    .os-top-back{margin-right:8px}
+    .os-mode-tabs{margin-right:0}
+    .os-top-c{flex:1 1 140px;min-width:0;justify-content:flex-start}
+    .os-pagesel{min-width:0;width:100%;max-width:none}
+    .os-top-r{flex:1 1 100%;justify-content:flex-end;justify-self:auto;gap:4px;flex-wrap:wrap}
+    .os-lang-toggle{margin-right:4px}
+    .os-dev{margin-right:0}
+    .os-top-btn{min-width:52px;width:auto;padding:0 8px;font-size:12px}
+  }
+  @media (max-width:420px){
+    .os-appbar{padding:8px 12px;height:32px}
+    .os-lang-toggle{display:none!important}
+    .os-top-btn{min-width:48px;padding:0 6px}
+  }
   .os-psb-ico{display:inline-flex;color:#6B7280;flex:none}
   .os-psb-label{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left}
   .os-psb-chev{display:inline-flex;color:#6B7280;flex:none}
@@ -5129,16 +5594,18 @@
   .os-builder:not(.os-buyer-embed) .os-canvas-scroll>.os-frame.desktop{max-width:none;min-height:100%;display:flex;flex-direction:column;box-shadow:none;border-radius:0}
   .os-builder:not(.os-buyer-embed) .os-frame.desktop>.ckpage{flex:1}
   .os-sec{position:relative;outline:2px solid transparent;outline-offset:-2px;cursor:pointer;transition:outline-color .12s}
-  .os-sec:hover{outline-color:#b9d2ff}.os-sec.active{outline-color:var(--brand)}
-  .os-sec-tag{position:absolute;top:0;left:0;z-index:4;background:var(--brand);color:#fff;font-size:10px;font-weight:600;padding:2px 7px;border-bottom-right-radius:6px;opacity:0;pointer-events:none;transition:opacity .12s;letter-spacing:.02em}
+  .os-sec:hover:not(.active):not(:has(.os-block-sel)){outline-color:#b9d2ff}
+  .os-sec.active,.os-frame [data-block-id].os-block-sel[data-blabel]{outline-color:var(--brand)}
+  .ckoffer-page.mob .ckoffer-main>.os-sec:has(>.ckop){margin-inline:calc(0px - var(--offer-content-inset));padding-inline:var(--offer-content-inset);box-sizing:border-box}
+  .os-sec-tag,.os-frame [data-block-id][data-blabel]::before{position:absolute;top:0;left:0;z-index:4;background:var(--brand);color:#fff;font-size:10px;line-height:16px;font-weight:600;padding:2px 7px;border-bottom-right-radius:6px;opacity:0;pointer-events:none;transition:opacity .12s;letter-spacing:.02em}
   .os-sec:hover .os-sec-tag,.os-sec.active .os-sec-tag{opacity:1}
   .os-sec:has(.os-block-sel) .os-sec-tag,.os-sec:has([data-block-id][data-blabel]:hover) .os-sec-tag{opacity:0}
   .os-transhdr{position:relative}
   .os-transhdr>.os-sec-overlay{position:absolute;top:0;left:0;right:0;z-index:6}
-  .os-block-sel{outline:2px solid var(--brand);outline-offset:-2px;background-color:rgba(0,102,230,.05)}
+  .os-block-sel{outline:2px solid var(--brand);outline-offset:-2px}
   .os-frame [data-block-id][data-blabel]{position:relative;overflow:visible;outline:2px solid transparent;outline-offset:-2px;cursor:pointer;transition:outline-color .12s}
-  .os-frame [data-block-id][data-blabel]:hover{outline-color:#b9d2ff}
-  .os-frame [data-block-id][data-blabel]::before{content:attr(data-blabel);position:absolute;top:0;left:0;z-index:9;box-sizing:border-box;max-width:calc(100% - 8px);transform:translateY(-100%);padding:5px 10px;background:var(--brand);color:#fff;font-size:12px;font-weight:600;line-height:18px;border-radius:4px 4px 0 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:0;pointer-events:none;transition:opacity .12s}
+  .os-frame [data-block-id][data-blabel]:hover:not(.os-block-sel){outline-color:#b9d2ff}
+  .os-frame [data-block-id][data-blabel]::before{content:attr(data-blabel);box-sizing:border-box;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .os-frame [data-block-id][data-blabel]:hover::before,
   .os-frame [data-block-id][data-blabel].os-block-sel::before{opacity:1}
   .os-builder.os-controls-off .os-frame .os-sec,
@@ -5201,7 +5668,8 @@
   .os-align-tag.os-align-update{background:#2563eb}
   .os-flabel .os-align-tag,.os-sub .os-align-tag{margin-left:8px}
   .os-input{width:100%;height:34px;padding:0 10px;border:1px solid var(--ctl);border-radius:8px;font-size:12px;color:var(--ink);background:#fff;font-family:inherit}
-  .os-num-unit{display:flex;align-items:center;width:100%;height:34px;overflow:hidden;border:1px solid var(--ctl);border-radius:8px;background:#fff;padding:0 10px;box-sizing:border-box}
+  .os-num-unit{display:flex;align-items:center;width:100%;height:32px;overflow:hidden;border:1px solid var(--ctl);border-radius:4px;background:#fff;padding:0 0 0 8px;box-sizing:border-box}
+  .os-num-arrows{display:grid;align-self:stretch;margin-left:6px}.os-num-arrows button{width:22px;padding:0;border:0;border-left:1px solid var(--ctl);background:#fff;font-size:11px;line-height:1;cursor:pointer}.os-num-arrows button:disabled{opacity:.4;cursor:default}
   .os-num-unit:focus-within{border-color:var(--brand)}
   .os-num-unit .os-input{flex:1;min-width:0;height:32px;border:0;border-radius:0;padding:0;background:transparent;box-shadow:none}
   .os-num-unit .os-input:focus{outline:none;border:0;box-shadow:none}
@@ -5210,15 +5678,22 @@
   .os-num-unit-s{flex:none;padding-left:8px;font-size:12px;line-height:1;color:#9ca3af;white-space:nowrap}
   .os-input:focus{outline:none;border-color:var(--brand)}
   .os-ta{height:auto;min-height:72px;padding:8px 10px;line-height:1.5;resize:vertical}.os-ta.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-size:13px}
-  .os-select{width:100%;height:34px;padding:0 8px;border:1px solid var(--ctl);border-radius:8px;font-size:12px;color:var(--ink);background:#fff;font-family:inherit;cursor:pointer}
+  os-enum-field{display:block;position:relative;min-width:0;max-width:100%}
+  .os-enum-slot{width:100%;overflow:clip}
+  os-enum-field[data-mode="dropdown"]>.os-enum-slot{position:absolute;inset:0 0 auto;height:0;visibility:hidden}
+  os-enum-field[data-mode="segmented"]>.os-select{display:none}
+  .os-select{box-sizing:border-box;width:100%;min-width:0;height:32px;padding:0 12px;border:1px solid var(--ctl);border-radius:4px;font-size:12px;color:var(--ink);background:#fff;font-family:inherit;cursor:pointer;text-overflow:ellipsis}
   .os-select:focus{outline:none;border-color:var(--brand)}
-  .os-seg2{display:flex;background:var(--panel);border-radius:8px;padding:3px;gap:2px}
-  .os-seg2 button{flex:1;border:0;background:none;font-size:12px;font-weight:500;color:var(--ink-body);padding:6px 6px;border-radius:6px;cursor:pointer;font-family:inherit;white-space:nowrap}
+  .os-seg2{box-sizing:border-box;display:flex;min-width:100%;width:max-content;height:32px;background:#f2f2f3;border-radius:4px;padding:2px}
+  .os-seg2 button{flex:1 0 auto;height:28px;border:0;background:none;font-size:12px;font-weight:400;color:var(--ink-body);padding:2px 12px;border-radius:4px;cursor:pointer;font-family:inherit;white-space:nowrap}
+  .os-seg2 button:focus-visible{outline:2px solid var(--brand);outline-offset:-2px}
   .os-seg2 button.on{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.12)}
   .os-tg{width:28px;min-height:16px;height:16px;border:0;border-radius:2px;padding:2px;background:#e0e1e3;box-shadow:none;cursor:pointer;flex:none;position:relative;box-sizing:border-box}
-  .os-tg.on{background:#121927}
-  .os-tg i{display:block;width:12px;height:12px;border-radius:2px;background:#fff;box-shadow:none;transition:transform .14s ease}
-  .os-tg.on i{transform:translateX(12px)}
+  input.os-tg{appearance:none;margin:0}
+  .os-tg:checked{background:#121927}
+  .os-tg:before{content:"";display:block;width:12px;height:12px;border-radius:2px;background:#fff;transition:transform .14s ease}
+  .os-tg:checked:before{transform:translateX(12px)}
+  .os-tg:focus-visible,.os-sw:focus-within{outline:2px solid #121927;outline-offset:2px}
   .os-range-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(64px,64px);gap:12px;align-items:center;min-height:32px}
   .os-range{appearance:none;-webkit-appearance:none;width:100%;min-height:6px;height:6px;border:0;border-radius:10px;padding:0;background:transparent;box-shadow:none;cursor:pointer}
   .os-range::-webkit-slider-runnable-track{height:6px;border-radius:10px;background:linear-gradient(to right,#121927 0 var(--os-range-percent,0%),#f2f2f3 var(--os-range-percent,0%) 100%)}
@@ -5240,6 +5715,7 @@
   .os-hex:focus{outline:none;border-color:var(--brand)}
   .os-tbtn{width:32px;height:32px;border:1px solid var(--ctl);border-radius:8px;background:#fff;color:var(--ink-muted);font-size:12px;font-weight:700;cursor:pointer;flex:none}
   .os-tbtn.on{border-color:var(--brand);color:var(--brand);background:var(--brand-50)}
+  .os-color-wrap .os-sw,.os-color-wrap .os-hex,.os-color-wrap .os-tbtn{box-sizing:border-box;border-radius:4px}
   .os-ninh{display:flex;align-items:center;gap:8px}.os-ninh .os-input{flex:1}.os-ninh .os-tbtn{width:auto;padding:0 10px;font-size:12px;font-weight:600}
   .os-imgdrop{display:flex;align-items:center;gap:20px;width:100%;min-height:90px;border:1px dashed #e0e1e3;border-radius:4px;background:#f2f2f3;color:#9ca3af;padding:16px 20px;text-align:left;cursor:pointer;font-family:inherit}
   .os-imgdrop:hover,.os-imgdrop.drag{border-color:#121927;background:#f2f3f5}
@@ -5370,6 +5846,7 @@
   .os-add-zone{font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--ink-muted);padding:10px 8px 4px}
   .os-add-zone:first-child{padding-top:4px}
   .os-soon{font-size:10px;color:#9aa3b0;border:1px solid var(--hair);border-radius:4px;padding:0 4px;margin-left:4px;font-weight:500}
+  .os-onpage{font-size:10px;color:#4a5d6c;border:1px solid #c8d4dc;border-radius:4px;padding:0 4px;margin-left:4px;font-weight:500;background:#f4f8fa}
   .os-addprev-art{width:100%;min-height:160px;border-radius:8px;display:grid;place-items:center;color:#c4cad3}
   .os-addprev-art svg{width:34px;height:34px}
   .os-addprev-name{font-size:15px;font-weight:600;color:var(--ink)}

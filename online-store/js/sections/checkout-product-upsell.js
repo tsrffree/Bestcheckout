@@ -20,7 +20,7 @@
     defaultZone: 'cta',
     schema: [
       { info: 'Recommends extra products on the checkout. Buyers add them in one tap; the Order Summary updates.' },
-      { key: 'heading', label: 'Heading', control: 'text', default: 'Customers Also Grabbed', placeholder: 'Customers Also Grabbed' },
+      { key: 'heading', label: 'Heading', control: 'richtext', textFormat: 'inline', autoHeight: true, default: 'Customers Also Grabbed', placeholder: 'Customers Also Grabbed' },
       { key: 'product_source', label: 'Product source', control: 'select', default: 'manual', options: [
         { value: 'manual', label: 'Manual products' }, { value: 'collection', label: 'Collection' } ] },
       { key: 'products', label: 'Products', control: 'product', default: '', info: 'Up to 6 products.', visibleWhen: (v) => (v.product_source || 'manual') === 'manual' },
@@ -74,7 +74,7 @@
         .filter((p) => !inCart.has(String(p.id)) && !inCart.has(String(p.title).toLowerCase()));
       if (!items.length) {
         const msg = noSelection ? 'Select products to recommend on the checkout.' : 'No products to recommend — the selected products are already in the cart.';
-        return '<div class="cksec ckup"><h3 class="ck-h">' + esc(s.heading || 'Customers Also Grabbed') + '</h3>' +
+        return '<div class="cksec ckup"><h3 class="ck-h">' + BSRichText.textMarkup(s, 'heading', 'Customers Also Grabbed') + '</h3>' +
           '<div class="ck-empty">' + msg + '</div></div>';
       }
       items = items.slice(0, limit);
@@ -145,7 +145,7 @@
       const trackStyle = isGrid ? '--ckup-cols:' + cols : '';
       const css = s.custom_css ? '<style>' + s.custom_css + '</style>' : '';
       return '<div class="cksec ckup" style="color:' + txt + '">' +
-        '<div class="ckup-head"><h3 class="ck-h">' + esc(s.heading || 'Customers Also Grabbed') + '</h3>' + arrows + '</div>' +
+        '<div class="ckup-head"><h3 class="ck-h">' + BSRichText.textMarkup(s, 'heading', 'Customers Also Grabbed') + '</h3>' + arrows + '</div>' +
         '<div class="ckup-track' + (isGrid ? ' grid' : '') + '" data-ckup-track style="' + trackStyle + '">' + cards + '</div>' +
         css + '</div>';
     },

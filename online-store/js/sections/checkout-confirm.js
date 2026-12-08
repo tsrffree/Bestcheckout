@@ -15,8 +15,8 @@
   OS.register('checkout-confirm', {
     name: 'Order confirmation', group: 'thankyou', icon: 'check',
     schema: [
-      { key: 'title', control: 'text', label: 'Title', default: 'Thank you for your order!' },
-      { key: 'subtitle', control: 'text', label: 'Subtitle', default: 'Order #1042 is confirmed' },
+      { key: 'title', control: 'richtext', textFormat: 'inline', autoHeight: true, label: 'Title', default: 'Thank you for your order!' },
+      { key: 'subtitle', control: 'richtext', textFormat: 'inline', autoHeight: true, label: 'Subtitle', default: 'Order #1042 is confirmed' },
       { key: 'show_check', control: 'toggle', label: 'Show success check', default: true },
     ],
     render: function (s, blocks, ctx) {
@@ -26,10 +26,10 @@
         ? '<div class="ckc-check">' + CHECK + '</div>'
         : '';
       const title = s.title
-        ? '<h2 class="ckc-title" style="font-family:' + OS.headingFamily(t) + ';font-size:' + OS.headingSize(t, mob ? 24 : 32) + 'px;color:' + (c.heading_color || '#1a1a1a') + '">' + OS.esc(s.title) + '</h2>'
+        ? '<h2 class="ckc-title" style="font-family:' + OS.headingFamily(t) + ';font-size:' + OS.headingSize(t, mob ? 24 : 32) + 'px;color:' + (c.heading_color || '#1a1a1a') + '">' + BSRichText.textMarkup(s, 'title') + '</h2>'
         : '';
       const sub = s.subtitle
-        ? '<p class="ckc-sub" style="color:' + (c.text_color || '#1a1a1a') + '">' + OS.esc(s.subtitle) + '</p>'
+        ? '<p class="ckc-sub" style="color:' + (c.text_color || '#1a1a1a') + '">' + BSRichText.textMarkup(s, 'subtitle') + '</p>'
         : '';
       return '<div class="ck-confirm" style="background:' + OS.bgOrTransparent(c.background) + ';font-family:' + OS.bodyFamily(t) + ';padding:' + padV + 'px ' + padH + 'px">' +
         '<div style="max-width:560px;margin:0 auto">' + check + title + sub + '</div></div>';

@@ -40,7 +40,7 @@
       { info: 'Only use badges or certifications your store is authorized to display.' },
       { key: 'content_mode', label: 'Content mode', control: 'select', default: 'structured', options: [
         { value: 'structured', label: 'Structured badges' }, { value: 'fullImage', label: 'Full image' } ] },
-      { key: 'heading', label: 'Heading', control: 'text', default: 'What To Expect' },
+      { key: 'heading', label: 'Heading', control: 'richtext', textFormat: 'inline', autoHeight: true, default: 'What To Expect' },
       { key: 'full_image', label: 'Full image', control: 'image', default: '', visibleWhen: isFullImage },
       // Live keeps Layout / Icon size / columns mobile visible even in Full image mode.
       { key: 'layout', label: 'Layout', control: 'select', default: 'vertical', options: [
@@ -63,8 +63,8 @@
           { value: 'builtIn', label: 'Built-in icon' }, { value: 'customImage', label: 'Custom image' } ] },
         { key: 'built_in', label: 'Built-in icon', control: 'select', default: 'secure', options: BADGES, visibleWhen: isBuiltIn },
         { key: 'custom_image', label: 'Custom image', control: 'image', default: '', visibleWhen: isCustomImage },
-        { key: 'title', label: 'Title', control: 'text', default: '100% Satisfaction Guarantee' },
-        { key: 'description', label: 'Description', control: 'text', default: '' },
+        { key: 'title', label: 'Title', control: 'richtext', textFormat: 'inline', autoHeight: true, default: '100% Satisfaction Guarantee' },
+        { key: 'description', label: 'Description', control: 'richtext', textFormat: 'body', autoHeight: true, default: '' },
       ],
       defaults: () => ({ icon_source: 'builtIn', built_in: 'secure', title: '100% Satisfaction Guarantee' }),
     },
@@ -83,7 +83,7 @@
       let inner;
       if (isFullImage(s)) {
         if (!s.full_image) return '<div class="cksec" style="display:none"></div>';
-        inner = '<img class="cktb-full" src="' + esc(s.full_image) + '" alt="' + esc(s.heading || 'Trust badges') + '">';
+        inner = '<img class="cktb-full" src="' + esc(s.full_image) + '" alt="' + esc(BSRichText.titleText(s.heading) || 'Trust badges') + '">';
       } else {
         const size = OS.clamp(Number(s.icon_size) || 48, 24, 120, 48);
         const vis = (blocks || []).filter((b) => !b.hidden && (b.settings.title || b.settings.description));
@@ -95,8 +95,8 @@
             : '<span class="cktb-ico" style="width:' + size + 'px;height:' + size + 'px">' + svg(b.built_in || 'secure', Math.round(size * 0.6)) + '</span>';
           const descStyle = s.text_color ? ' style="color:' + s.text_color + '"' : '';
           return '<div class="cktb-badge" data-block-id="' + esc(b0.id) + '">' + ic +
-            '<div class="cktb-meta">' + (b.title ? '<div class="cktb-title">' + esc(b.title) + '</div>' : '') +
-            (b.description ? '<div class="cktb-desc"' + descStyle + '>' + esc(b.description) + '</div>' : '') + '</div></div>';
+            '<div class="cktb-meta">' + (b.title ? '<div class="cktb-title">' + BSRichText.textMarkup(b, 'title') + '</div>' : '') +
+            (b.description ? '<div class="cktb-desc"' + descStyle + '>' + BSRichText.textMarkup(b, 'description') + '</div>' : '') + '</div></div>';
         }).join('');
         const layout = s.layout || 'vertical';
         const cols = layout === 'vertical' ? 1 : layout === 'horizontal' ? (vis.length || 1) : OS.clamp(Number(s.per_row_desktop) || 3, 1, 4, 3);
@@ -104,7 +104,7 @@
         inner = '<div class="cktb-grid cktb-' + layout + '" style="grid-template-columns:repeat(' + cols + ',minmax(0,1fr));--cktb-cols-mob:' + colsM + '">' + cards + '</div>';
       }
       return '<div class="cksec cktb" style="color:' + txt + '">' +
-        (s.heading ? '<div class="cksec-h">' + esc(s.heading) + '</div>' : '') +
+        (s.heading ? '<div class="cksec-h">' + BSRichText.textMarkup(s, 'heading') + '</div>' : '') +
         '<div class="cktb-box" style="' + boxStyle + '">' + inner + '</div>' +
         (s.custom_css ? '<style>' + s.custom_css + '</style>' : '') +
       '</div>';

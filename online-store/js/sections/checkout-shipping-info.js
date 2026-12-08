@@ -115,7 +115,7 @@
   OS.register('checkout-shipping-info', {
     name: 'Shipping Information', icon: 'layers',
     schema: [
-      { key: 'heading', label: 'Heading', control: 'text', default: 'Delivery', placeholder: 'Delivery' },
+      { key: 'heading', label: 'Heading', control: 'richtext', textFormat: 'inline', autoHeight: true, default: 'Delivery', placeholder: 'Delivery' },
       { key: 'country_label', label: 'Country / Region label', control: 'text', default: 'Country / region' },
       { key: 'first_name_placeholder', label: 'First name label', control: 'text', default: 'First name' },
       { key: 'last_name_placeholder', label: 'Last name label', control: 'text', default: 'Last name' },
@@ -129,7 +129,7 @@
     ],
     render(s, blocks, ctx) {
       const mock = ctx.checkout || {};
-      const heading = '<h3 class="ck-h">' + esc(s.heading || 'Delivery') + '</h3>';
+      const heading = '<h3 class="ck-h">' + BSRichText.textMarkup(s, 'heading', 'Delivery') + '</h3>';
 
       // ---- Signed IN: bordered account card (NOT the editable form) ----
       if (signedIn()) {

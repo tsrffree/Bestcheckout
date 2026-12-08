@@ -18,7 +18,7 @@
   OS.register('checkout-endorsement', {
     name: 'Specialist endorsement', group: 'commerce', icon: 'user',
     schema: [
-      { key: 'badge', control: 'text', label: 'Heading', default: 'Specialist Approved' },
+      { key: 'badge', control: 'richtext', textFormat: 'inline', autoHeight: true, label: 'Heading', default: 'Specialist Approved' },
       { key: 'name', control: 'text', label: 'Name', default: 'Dr. Michael Reeves' },
       { key: 'title', control: 'text', label: 'Title', default: 'Cardiovascular Specialist' },
       { key: 'image', control: 'image', label: 'Photo', default: '' },
@@ -34,7 +34,7 @@
       return '<div class="ck-end" style="font-family:' + OS.bodyFamily(t) + ';color:' + (c.text_color || '#1a1a1a') + ';padding:' + padV + 'px ' + padH + 'px">' +
         '<div style="' + (ctx.rail ? '' : 'max-width:560px;margin:0 auto') + '"><div class="cke-card" style="border-radius:' + rad + 'px">' +
           '<div class="cke-row"><img class="cke-photo" src="' + OS.esc(img) + '" alt="">' +
-            '<div><div class="cke-h" style="color:' + (c.heading_color || '#1a1a1a') + '">' + OS.esc(s.badge) + '</div><div class="cke-by"><b>' + OS.esc(s.name) + '</b><br>' + OS.esc(s.title) + '</div></div>' +
+            '<div><div class="cke-h" style="color:' + (c.heading_color || '#1a1a1a') + '">' + BSRichText.textMarkup(s, 'badge') + '</div><div class="cke-by"><b>' + OS.esc(s.name) + '</b><br>' + OS.esc(s.title) + '</div></div>' +
             '<div class="cke-seal" style="background:' + accent + '">' + SEAL + '</div></div>' +
           '<p class="cke-q">' + OS.esc(s.quote) + '</p>' +
         '</div></div></div>';

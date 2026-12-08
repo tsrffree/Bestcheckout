@@ -22,7 +22,7 @@
       { key: 'label', control: 'text', label: 'Label', default: 'Excellent' },
       { key: 'stars', control: 'range', label: 'Stars', min: 1, max: 5, step: 1, default: 5 },
       { key: 'provider', control: 'text', label: 'Provider', default: 'Trustpilot' },
-      { key: 'sub', control: 'text', label: 'Subtitle', default: 'Rated 4.8 / 5 by 45,000+ customers' },
+      { key: 'sub', control: 'richtext', textFormat: 'inline', autoHeight: true, label: 'Subtitle', default: 'Rated 4.8 / 5 by 45,000+ customers' },
     ],
     render: function (s, blocks, ctx) {
       const t = ctx.tokens, mob = ctx.mob, c = t.colors || {};
@@ -37,7 +37,7 @@
           '<div class="ckr-top"><span class="ckr-lab" style="color:' + (c.heading_color || '#1a1a1a') + '">' + OS.esc(s.label) + '</span>' +
             '<span class="ckr-stars">' + stars + '</span>' +
             '<span class="ckr-prov">' + STARG + OS.esc(s.provider) + '</span></div>' +
-          (s.sub ? '<div class="ckr-sub">' + OS.esc(s.sub) + '</div>' : '') +
+          (s.sub ? '<div class="ckr-sub">' + BSRichText.textMarkup(s, 'sub') + '</div>' : '') +
         '</div></div></div>';
     },
   });

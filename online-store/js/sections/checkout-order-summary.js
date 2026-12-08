@@ -23,7 +23,7 @@
   };
   const discountCode = (item) => esc(item.code || item.label || 'Discount');
 
-  function multiOrderCard(order, currency) {
+  function multiOrderCard(order, currency, fields) {
     const lines = (order.lines || []).map((line) => {
       const source = line.lineSource || (line.downsell ? 'DOWNSELL' : (line.upsell ? 'UPSELL' : ''));
       const flag = source === 'UPSELL' || source === 'DOWNSELL'
@@ -77,10 +77,11 @@
         ).join('')
       : '';
     const shipping = +order.shipping || 0;
+    const zero = fields.shipping?.zero_value === 'price' ? money(0) : 'FREE';
     const shippingNet = Math.max(0, shipping - shippingDiscount);
     const shippingPrice = shippingDiscount > 0 && shipping > 0
-      ? '<span class="ck-mo-ship-prices"><s>' + money(shipping) + '</s><strong>' + (shippingNet > 0 ? money(shippingNet) : 'FREE') + '</strong></span>'
-      : (shipping ? money(shipping) : 'FREE');
+      ? '<span class="ck-mo-ship-prices"><s>' + money(shipping) + '</s><strong>' + (shippingNet > 0 ? money(shippingNet) : zero) + '</strong></span>'
+      : (shipping ? money(shipping) : zero);
     const shippingCodes = shippingDiscounts.map((item) =>
       '<div class="ck-mo-row discount code"><span>' + TAG + discountCode(item) + '</span><b>−' + money(discountPart(item, 'shipping')) + '</b></div>'
     ).join('');
@@ -88,21 +89,22 @@
       '<header class="ck-mo-head"><div><span class="ck-mo-kicker">Order</span><strong>' + esc(order.orderNumber || '') + '</strong></div></header>' +
       '<div class="ck-mo-lines">' + lines + '</div>' +
       '<div class="ck-mo-totals">' +
-        '<div class="ck-mo-row"><span>Subtotal · ' + (order.lines || []).reduce((n, line) => n + (+line.qty || 1), 0) + ' items</span><b>' + money(order.subtotal || 0) + '</b></div>' +
+        '<div class="ck-mo-row"><span>' + esc(blockLabel(fields.subtotal, 'Subtotal')) + ' · ' + (order.lines || []).reduce((n, line) => n + (+line.qty || 1), 0) + ' items</span><b>' + money(order.subtotal || 0) + '</b></div>' +
         productDiscountHtml + orderDiscountHtml +
-        '<div class="ck-mo-row"><span>Shipping</span><b>' + shippingPrice + '</b></div>' +
+        '<div class="ck-mo-row"><span>' + esc(blockLabel(fields.shipping, 'Shipping')) + '</span><b>' + shippingPrice + '</b></div>' +
         shippingCodes +
-        '<div class="ck-mo-row total"><span>Total</span><b><small>' + esc(currency) + '</small>' + money(order.total || 0) + '</b></div>' +
+        '<div class="ck-mo-row total"><span>' + esc(blockLabel(fields.total, 'Total')) + '</span><b><small>' + esc(currency) + '</small>' + money(order.total || 0) + '</b></div>' +
       '</div>' +
     '</section>';
   }
-  function renderMultiOrderSummary(s, ctx, snap) {
+  function renderMultiOrderSummary(s, ctx, snap, blocks) {
     const orders = (snap.orders || []).filter((order) => (order.lines || []).length);
     const currency = snap.currency || 'USD';
     const totalPaid = snap.totalPaid != null
       ? +snap.totalPaid
       : orders.reduce((total, order) => total + (+order.paid || +order.total || 0), 0);
-    const cards = orders.map((order) => multiOrderCard(order, order.currency || currency)).join('');
+    const fields = Object.fromEntries((blocks || []).map(b => [b.kind,b.settings]));
+    const cards = orders.map((order) => multiOrderCard(order, order.currency || currency, fields)).join('');
     const overview = '<div class="ck-mo-overview"><div><strong>' + orders.length + ' orders placed</strong></div>' +
       '<div><span>Total paid</span><strong><small>' + esc(currency) + '</small>' + money(totalPaid) + '</strong></div></div>';
     if (ctx.mob) {
@@ -113,14 +115,14 @@
       const totalColor = s.total_color || txt;
       return '<div class="ck-summary mob tymob ck-multi-mobile' + (collapsed ? ' collapsed' : '') + '" data-ck-summary style="background:' + bg + ';color:' + txt + ';--ck-mo-text:' + txt + ';--ck-mo-total:' + totalColor + '">' +
         '<button class="ck-tymsum-head" type="button" data-ck-sum-toggle>' +
-          '<span class="ck-tymsum-title">' + esc(head) + '<span class="ck-tymsum-chev">▾</span></span>' +
+          '<span class="ck-tymsum-title">' + esc(BSRichText.titleText(head)) + '<span class="ck-tymsum-chev">▾</span></span>' +
           '<span class="ck-tymsum-total" style="color:' + totalColor + '"><span class="cur">' + esc(currency) + '</span>' + money(totalPaid) + '</span>' +
         '</button>' +
         '<div class="ck-summary-body"><div class="ck-multi-summary">' + cards + '</div></div>' +
       '</div>';
     }
     const heading = s.show_heading_pc
-      ? '<h3 class="ck-sum-h">' + esc(s.heading || 'Order summary') + '</h3>' : '';
+      ? '<h3 class="ck-sum-h">' + BSRichText.textMarkup(s, 'heading', 'Order summary') + '</h3>' : '';
     const txt = s.text_color || 'var(--ck-sum-text)';
     const totalColor = s.total_color || txt;
     return '<div class="ck-summary ck-multi-shell" style="color:' + txt + ';--ck-mo-text:' + txt + ';--ck-mo-total:' + totalColor + '"><div class="ck-multi-summary">' +
@@ -166,7 +168,7 @@
     // Thank you: Content / Style / Advanced groups.
     schema(ctx) {
       const base = [
-        { key: 'heading', label: 'Heading', control: 'text', default: 'Order summary' },
+        { key: 'heading', label: 'Heading', control: 'richtext', textFormat: 'inline', autoHeight: true, default: 'Order summary' },
         { key: 'show_heading_pc', label: 'Show heading PC', control: 'toggle', default: true },
         { key: 'show_heading_mobile', label: 'Show heading mobile', control: 'toggle', default: true },
         { key: 'mobile_default', label: 'Mobile default state', control: 'select', default: 'collapsed', options: [
@@ -203,7 +205,7 @@
       const snap = ctx.snapshot;
       const mock = ctx.checkout || {};
       if (snap && Array.isArray(snap.orders) && snap.orders.filter((order) => (order.lines || []).length).length > 1) {
-        return renderMultiOrderSummary(s, ctx, snap);
+        return renderMultiOrderSummary(s, ctx, snap, blocks);
       }
       // Live add-ons: upsell picks become extra cart lines; insurance / VIP become
       // their own summary rows (computed centrally in app.js, shared by every surface).
@@ -374,7 +376,7 @@
         if (snap) {
           return '<div class="ck-summary mob tymob' + (collapsed ? ' collapsed' : '') + '" data-ck-summary style="background:' + bg + ';color:' + txt + '">' +
             '<button class="ck-tymsum-head" type="button" data-ck-sum-toggle>' +
-              '<span class="ck-tymsum-title">' + esc(head) + '<span class="ck-tymsum-chev">▾</span></span>' +
+              '<span class="ck-tymsum-title">' + esc(BSRichText.titleText(head)) + '<span class="ck-tymsum-chev">▾</span></span>' +
               '<span class="ck-tymsum-total" style="color:' + totalColor + '"><span class="cur">' + esc(cur) + '</span>' + money(total) + '</span>' +
             '</button>' +
             '<div class="ck-summary-body">' + linesBlk + totals + '</div>' +
@@ -388,7 +390,7 @@
             thumb +
             '<div class="ck-msum-meta">' +
               '<span class="ck-msum-lbl ck-when-collapsed">Total</span>' +
-              (s.show_heading_mobile === false ? '' : '<span class="ck-msum-lbl ck-when-expanded">' + esc(head) + '</span>') +
+              (s.show_heading_mobile === false ? '' : '<span class="ck-msum-lbl ck-when-expanded">' + BSRichText.textMarkup(s, 'heading', head) + '</span>') +
               '<span class="ck-msum-items ck-when-collapsed">' + itemCount + ' items</span>' +
             '</div>' +
             '<div class="ck-msum-amt">' +
@@ -404,7 +406,7 @@
       // Desktop: the surface colour is painted as a full-bleed band behind the side column
       // (see app.js .ckcol.side::before, driven by --ck-sum-bg), so the panel itself stays
       // transparent here — only carry the text colour when overridden.
-      const heading = s.show_heading_pc ? '<h3 class="ck-sum-h">' + esc(s.heading || 'Order summary') + '</h3>' : '';
+      const heading = s.show_heading_pc ? '<h3 class="ck-sum-h">' + BSRichText.textMarkup(s, 'heading', 'Order summary') + '</h3>' : '';
       return '<div class="ck-summary" style="color:' + txt + '">' + heading + linesBlk + couponBlk + totals +
         (s.custom_css ? '<style>' + s.custom_css + '</style>' : '') + '</div>';
     },

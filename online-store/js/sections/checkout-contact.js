@@ -13,14 +13,14 @@
   OS.register('checkout-contact', {
     name: 'Contact', icon: 'user',
     schema: [
-      { key: 'heading', label: 'Heading', control: 'text', default: 'Contact', placeholder: 'Contact' },
+      { key: 'heading', label: 'Heading', control: 'richtext', textFormat: 'inline', autoHeight: true, default: 'Contact', placeholder: 'Contact' },
       { key: 'email_placeholder', label: 'Email label', control: 'text', default: 'Email or mobile phone number' },
       { key: 'show_sign_in_link', label: 'Show sign in link', control: 'toggle', default: true },
       { key: 'sign_in_text', label: 'Sign in text', control: 'text', default: 'Sign in',
         visibleWhen: (v) => v.show_sign_in_link !== false },
     ],
     render(s, blocks, ctx) {
-      const heading = '<h3 class="ck-h">' + esc(s.heading || 'Contact') + '</h3>';
+      const heading = '<h3 class="ck-h">' + BSRichText.textMarkup(s, 'heading', 'Contact') + '</h3>';
       if (signedIn()) {
         // Signed IN: account chip (avatar + email + kebab → Sign out popover).
         const acct = (ctx.checkout && ctx.checkout.account) || {};

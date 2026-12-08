@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>BestCheckout / V1.181 纪要进度验收</title>
+  <link rel="stylesheet" href="review.css">
+</head>
+<body>
+  <header>
+    <a href="#intro" class="brand">BestCheckout <span>/ V1.181 纪要进度</span></a>
+    <div class="actions">
+      <span id="save-state" role="status">仅保存到本机</span>
+      <button type="button" id="export">导出 JSON</button>
+      <button type="button" id="copy-queue">复制待办队列</button>
+      <button type="button" id="reset">重置本页状态</button>
+    </div>
+  </header>
+  <div class="layout">
+    <aside>
+      <div class="aside-label">纪要项 / ITEM INDEX</div>
+      <nav id="nav" aria-label="纪要项导航"></nav>
+      <p id="progress"></p>
+      <p class="muted">确认决策 / 发起改原型 / 确认原型.<br>本页不自动改 PRD.</p>
+      <div class="aside-links">
+        <a href="http://127.0.0.1:18975/app/#/online-store/edit/aura/upsell?from=bestcheckout&amp;return=%23%2Fpages&amp;tpl=lasso-tall" target="_blank" rel="noreferrer">本地编辑器</a>
+        <a href="https://bestfulfill.feishu.cn/wiki/WYvBwuvU8iEFOgkHBwLcgTFLnwe" target="_blank" rel="noreferrer">会议纪要</a>
+        <a href="https://bestfulfill.feishu.cn/wiki/Qe5XwkD1XiCXA1k74DmcfBhTnOd" target="_blank" rel="noreferrer">产品 PRD</a>
+      </div>
+    </aside>
+    <main>
+      <section id="intro" class="intro">
+        <div class="eyebrow">MEETING MINUTES TRACKER / 2026-12-07</div>
+        <h1>V1.181 十三项进度, 可点确认.</h1>
+        <p>按纪要逐项跟踪: 拍板确认, 发起本地原型修改, 或确认原型可接受. 状态保存在当前浏览器 localStorage, 可导出给父 Agent 按队列执行.</p>
+        <div class="notice">
+          PRD 批量更新时机: 全部需纳入项的「确认原型」完成后, 再一次性更新 PRD.
+          <strong>第 02 项 (SaaS 中台模板管理) 由单独文档处理.</strong> 本轮仅跟踪其余 12 项.
+          本页不自动编辑飞书 PRD, 不发布, 不直接改业务代码.
+        </div>
+        <div class="summary-cards" id="summary-cards"></div>
+        <details>
+          <summary>阅读方式与操作说明</summary>
+          <p>每项有三组动作: 「确认决策 / 方案」用于拍板; 「发起修改原型」把该项排入父 Agent 执行队列; 「确认原型」表示本地实现可接受.</p>
+          <p>状态与按钮: 原型已确认 → 「已确认原型」禁用; 已入队 → 「已入队」禁用防重复; 可确认原型 → 主按钮「确认原型」, 「再次修改」为次要重开.</p>
+          <p>徽章颜色: 灰=待处理, 蓝=进行中/可操作, 绿=已确认, 橙=仍缺信息或讨论中, 紫=排除本轮 PRD.</p>
+          <p>种子状态来自约 22:14 的父审计快照. 刷新页面后状态应保留.</p>
+        </details>
+      </section>
+      <div id="items"></div>
+      <footer>
+        范围: 仅本 reviews 页状态与队列. 不改 PRD 正文, 不实现 13 项业务改动.
+        持久化键: <code id="storage-key-label"></code>.
+        导出 JSON 含 machine-readable queue, 供父 Agent 逐项执行原型修改.
+      </footer>
+    </main>
+  </div>
+  <script src="review.js"></script>
+</body>
+</html>

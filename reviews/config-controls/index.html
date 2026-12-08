@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>BestCheckout / 配置控件规范验收</title>
+  <link rel="stylesheet" href="review.css">
+  <link rel="stylesheet" href="selector.css">
+</head>
+<body>
+  <header><a href="#intro" class="brand">BestCheckout <span>/ 配置控件实验室</span></a><div class="actions"><span id="save-state" role="status">仅保存到本机</span><button id="export">导出 JSON</button><button id="reset">重置评审</button></div></header>
+  <div class="layout">
+    <aside><div class="aside-label">控件分类 / CONTROL INDEX</div><nav id="nav" aria-label="控件分类"></nav><p id="progress"></p><p class="muted">每类独立确认.<br>操作示例不代表验收通过.</p></aside>
+    <main>
+      <section id="intro" class="intro"><div class="eyebrow">INTERACTIVE SPEC / 2026-12-07</div><h1>逐个操作, 再确认规范.</h1><p>左侧选择类型, 右侧操作控件并查看当前值与提交值. 每类的确认和备注自动保存在当前浏览器, 可导出交接.</p><div class="notice">这是独立规范演示, 尚未全局替换业务控件. 本页不保存线上草稿, 不发布, 不上传媒体.</div><details><summary>证据范围与阅读方式</summary><p>线上已核实: 2026-12-07 的 New customer offer / Upsell, Offer / Static content / Order confirmation DOM 与交互. 品牌显示 plus, 未确认是 lidj 店.</p><p>构建证据: CheckoutThemeEditor-CEJoG-9L.js. 目录映射覆盖 37 类 section / 39 类 block / 741 个字段定义, 包括 64 个恒隐藏兼容字段. 数量不是可见行数.</p><p>绿色标签只说明列明的线上事实已有证据, 不代表本页与线上全量一致. 蓝色为本地演示, 黄色为差异或待核实. 所有评审默认未确认.</p><a href="https://bc.bestfulfill.tech/theme/admin/channels/online-store/themes/108/edit/checkout/upsell/New%20customer%20offer" target="_blank" rel="noreferrer">查看线上证据页面</a></details></section>
+      <div id="groups"></div>
+      <footer>评审范围: 控件外观与交互规范. 差异说明基于 2026-12-07 只读审查快照, 并行修复可能已改变现状. 价格计算 / 商品数据 / 全页面预览不在本页验收范围. 新的业务字段请继续使用原编辑器.</footer>
+    </main>
+  </div>
+  <script src="../../assets/richtext-editor.js"></script>
+  <script src="selector.js"></script>
+  <script src="review.js"></script>
+  <script src="shopify-audit.js"></script>
+</body>
+</html>

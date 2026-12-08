@@ -58,7 +58,7 @@
   OS.register('checkout-trust', {
     name: 'Trust & certifications', group: 'commerce', icon: 'lock',
     schema: [
-      { key: 'heading', control: 'text', label: 'Heading', default: '', placeholder: 'Optional — e.g. Why people trust us' },
+      { key: 'heading', control: 'richtext', textFormat: 'inline', autoHeight: true, label: 'Heading', default: '', placeholder: 'Optional — e.g. Why people trust us' },
       { key: 'columns_desktop', control: 'range', label: 'Per row · Desktop', min: 2, max: 6, step: 1, default: 5 },
       { key: 'columns_mobile', control: 'range', label: 'Per row · Mobile', min: 2, max: 4, step: 1, default: 3 },
       { key: 'badge_size', control: 'range', label: 'Badge size', min: 40, max: 96, step: 2, unit: 'px', default: 64 },
@@ -107,7 +107,7 @@
       const subFs = rail ? 9.5 : 10.5;
 
       const head = s.heading
-        ? '<div class="ckt-h" style="font-family:' + OS.headingFamily(t) + ';color:' + (c.heading_color || '#1a1a1a') + ';font-size:' + (rail ? 13 : OS.headingSize(t, mob ? 16 : 18)) + 'px">' + OS.esc(s.heading) + '</div>'
+        ? '<div class="ckt-h" style="font-family:' + OS.headingFamily(t) + ';color:' + (c.heading_color || '#1a1a1a') + ';font-size:' + (rail ? 13 : OS.headingSize(t, mob ? 16 : 18)) + 'px">' + BSRichText.textMarkup(s, 'heading') + '</div>'
         : '';
       const body = seals.length
         ? '<div class="ckt-grid" style="grid-template-columns:repeat(' + per + ',minmax(0,1fr))">' +

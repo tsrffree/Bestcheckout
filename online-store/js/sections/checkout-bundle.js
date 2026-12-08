@@ -31,15 +31,15 @@
   OS.register('checkout-bundle', {
     name: 'Bundle picker', group: 'commerce', icon: 'layers',
     schema: [
-      { key: 'step_title', control: 'text', label: 'Step title', default: 'Step 1: Choose Your Bundles' },
+      { key: 'step_title', control: 'richtext', textFormat: 'inline', autoHeight: true, label: 'Step title', default: 'Step 1: Choose Your Bundles' },
       { key: 'currency', control: 'text', label: 'Currency symbol', default: '$' },
       { key: 'variant_label', control: 'text', label: 'Variant label', default: 'Color' },
     ],
     blocks: {
       name: 'Offer', kind: 'offer', max: 5,
       fields: [
-        { key: 'title', control: 'text', label: 'Title', default: 'Buy 2, Get 2 FREE' },
-        { key: 'subtitle', control: 'text', label: 'Subtitle', default: '4 Collagen Face Wraps' },
+        { key: 'title', control: 'richtext', textFormat: 'inline', autoHeight: true, label: 'Title', default: 'Buy 2, Get 2 FREE' },
+        { key: 'subtitle', control: 'richtext', textFormat: 'inline', autoHeight: true, label: 'Subtitle', default: '4 Collagen Face Wraps' },
         { key: 'price', control: 'text', label: 'Price', default: '55.90' },
         { key: 'compare_at', control: 'text', label: 'Compare-at price', default: '159.60' },
         { key: 'badge', control: 'text', label: 'Corner badge', default: '' },
@@ -80,8 +80,8 @@
           badge +
           '<span class="ckb-dot"><i></i></span>' +
           '<div class="ckb-main" style="color:' + (c.text_color || '#1a1a1a') + '">' +
-          '<div class="ckb-title">' + OS.esc(b.title) + ship + '</div>' +
-          (b.subtitle ? '<div class="ckb-sub">' + OS.esc(b.subtitle) + '</div>' : '') +
+          '<div class="ckb-title">' + BSRichText.textMarkup(b, 'title') + ship + '</div>' +
+          (b.subtitle ? '<div class="ckb-sub">' + BSRichText.textMarkup(b, 'subtitle') + '</div>' : '') +
           variant +
           '</div>' +
           '<div class="ckb-price" style="color:' + (c.text_color || '#1a1a1a') + '"><span class="ckb-now">' + cur + OS.esc(b.price) + '</span>' + was + '</div>' +
@@ -89,7 +89,7 @@
       }).join('');
 
       const head = s.step_title
-        ? '<h2 class="ckb-head" style="font-family:' + OS.headingFamily(t) + ';font-size:' + OS.headingSize(t, mob ? 20 : 24) + 'px;color:' + (c.heading_color || '#1a1a1a') + '">' + OS.esc(s.step_title) + '</h2>'
+        ? '<h2 class="ckb-head" style="font-family:' + OS.headingFamily(t) + ';font-size:' + OS.headingSize(t, mob ? 20 : 24) + 'px;color:' + (c.heading_color || '#1a1a1a') + '">' + BSRichText.textMarkup(s, 'step_title') + '</h2>'
         : '';
 
       return '<div class="ck-bundle' + (mob ? ' mob' : '') + '" style="background:' + OS.bgOrTransparent(c.background) + ';font-family:' + OS.bodyFamily(t) + ';padding:' + padV + 'px ' + padH + 'px">' +

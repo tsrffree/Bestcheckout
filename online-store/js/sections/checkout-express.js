@@ -13,10 +13,10 @@
   OS.register('checkout-express', {
     name: 'Express checkout', icon: 'lock',
     schema: [
-      { key: 'heading', label: 'Heading', control: 'text', default: 'Express checkout', placeholder: 'Express checkout' },
+      { key: 'heading', label: 'Heading', control: 'richtext', textFormat: 'inline', autoHeight: true, default: 'Express checkout', placeholder: 'Express checkout' },
     ],
     render(s) {
-      const heading = '<div class="ck-exp-h">' + esc(s.heading || 'Express checkout') + '</div>';
+      const heading = '<div class="ck-exp-h">' + BSRichText.textMarkup(s, 'heading', 'Express checkout') + '</div>';
       return '<div class="cksec ck-express">' + heading +
         '<div class="ck-exp-btns">' +
           '<button class="ck-exp-btn shop-pay" type="button" aria-label="Shop Pay">' + LOGO.shopPay + '</button>' +

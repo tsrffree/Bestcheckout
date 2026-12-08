@@ -16,7 +16,7 @@
     schema: [
       { info: 'Offers a membership the buyer can tick to join. Price & Order-Summary image are configured here.' },
       { sub: 'Content' },
-      { key: 'title', label: 'Title', control: 'text', default: 'Welcome to the VIP Club!', placeholder: 'Welcome to the VIP Club!' },
+      { key: 'title', label: 'Title', control: 'richtext', textFormat: 'inline', autoHeight: true, default: 'Welcome to the VIP Club!', placeholder: 'Welcome to the VIP Club!' },
       { key: 'description', label: 'Description', control: 'richtext', default: '', autoHeight: true,
         placeholder: 'Add description...', info: 'Membership perks. Use the toolbar for formatting.' },
       { key: 'price', label: 'Price', control: 'number', default: 29.99, min: 0, step: 0.01, info: 'Membership fee added to the Order Summary when selected.' },
@@ -56,7 +56,7 @@
         '<label class="ckvip-card' + (sel ? ' sel' : '') + '" data-ckvip-card style="' + cardStyle + '">' +
           '<div class="ckvip-head">' +
             '<span class="ckvip-check' + (sel ? ' on' : '') + '" data-ckvip-check role="checkbox" aria-checked="' + (sel ? 'true' : 'false') + '">' + CHECK + '</span>' +
-            '<div class="ckvip-title">' + esc(title) + '</div>' +
+            '<div class="ckvip-title">' + BSRichText.textMarkup(s, 'title', title) + '</div>' +
           '</div>' + desc +
         '</label>' +
         (s.custom_css ? '<style>' + s.custom_css + '</style>' : '') +

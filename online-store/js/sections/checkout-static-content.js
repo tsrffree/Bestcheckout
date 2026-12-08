@@ -42,7 +42,7 @@
       { key: 'icon', label: 'Icon', control: 'select', default: 'check', options: [
         { value: 'none', label: 'No icon' }, { value: 'check', label: 'Check' }, { value: 'info', label: 'Info' }, { value: 'warning', label: 'Warning' }, { value: 'truck', label: 'Truck' }, { value: 'shield', label: 'Shield' }, { value: 'gift', label: 'Gift' }, { value: 'custom', label: 'Custom icon' } ] },
       { key: 'icon_image', label: 'Custom icon', control: 'image', default: '', visibleWhen: (s) => s.icon === 'custom' },
-      { key: 'heading', label: 'Heading', control: 'text', default: '', placeholder: 'Optional heading' },
+      { key: 'heading', label: 'Heading', control: 'richtext', textFormat: 'inline', autoHeight: true, default: '', placeholder: 'Optional heading' },
       { key: 'content', label: 'Content', control: 'richtext', default: '' },
       { key: 'link_text', label: 'Link text', control: 'text', default: '' },
       { key: 'link_url', label: 'Link URL', control: 'url', default: '' },
@@ -50,8 +50,8 @@
       { key: 'text_alignment', label: 'Text alignment', control: 'select', default: 'left', options: [
         { value: 'left', label: 'Left' }, { value: 'center', label: 'Center' } ] },
       { sub: 'Type' },
-      { key: 'heading_font_size', label: 'Heading font size', control: 'range', default: 0, min: 0, max: 40, step: 1, unit: 'px', align: 'new',
-        info: '0 = style default for the heading.' },
+      { key: 'heading_font_size', label: 'Heading font size', control: 'range', default: 18, min: 0, max: 40, step: 1, unit: 'px', align: 'new',
+        info: 'Defaults to Theme › Typography › Heading font size. Templates may set an explicit size.' },
       { key: 'heading_font_weight', label: 'Heading font weight', control: 'select', default: '', align: 'new', options: WEIGHTS },
       { key: 'font_size', label: 'Font size', control: 'range', default: 0, min: 0, max: 40, step: 1, unit: 'px',
         info: '0 = style default. Applies to content (and heading when content is empty and heading size is unset).' },
@@ -121,7 +121,7 @@
       const textAttr = textStyle.length ? ' style="' + textStyle.join(';') + '"' : '';
 
       const body = '<div class="cksc-body">' +
-        (s.heading ? '<div class="cksc-head"' + headAttr + '>' + esc(s.heading) + '</div>' : '') +
+        (s.heading ? '<div class="cksc-head"' + headAttr + '>' + BSRichText.textMarkup(s, 'heading') + '</div>' : '') +
         (s.content ? '<div class="cksc-text"' + textAttr + '>' + s.content + '</div>' : '') + link + '</div>';
 
       const boxed = style !== 'plain';

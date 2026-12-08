@@ -63,7 +63,7 @@
       { key: 'desktop_content_position', control: 'select', label: 'Desktop content position', default: 'middle-center', options: POSITIONS },
       { key: 'mobile_content_position', control: 'select', label: 'Mobile content position', default: 'middle-center', options: POSITIONS },
       { sub: 'Featured product' },
-      { key: 'featured_product_id', control: 'select', label: 'Product', default: '', options: productOptions(), info: 'Shown as a card on the right (desktop only).' },
+      { key: 'featured_product_id', control: 'select', selectorPresentation: 'dropdown', label: 'Product', default: '', options: productOptions(), info: 'Shown as a card on the right (desktop only).' },
       { key: 'featured_heading', control: 'text', label: 'Heading', default: 'Featured product', visibleWhen: (s) => !!s.featured_product_id },
       { sub: 'Colors' },
       { key: 'text_color', control: 'color', label: 'Text', default: '#FFFFFF' },

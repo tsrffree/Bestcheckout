@@ -7,10 +7,30 @@
 
   const RULE_LABELS = {
     best_sellers: 'Best sellers',
+    product_type: 'Product type',
     specific: 'Specific products',
     mapping: 'Order product mapping',
     most_expensive: 'Most expensive purchased product',
     least_expensive: 'Least expensive purchased product',
+  };
+  const productTypeOf = (product) => String((product && (product.productType || product.product_type || product.type)) || '').trim();
+  const productTypeOptions = (_values, ctx) => {
+    let catalog = catalogOf(((ctx || {}).offer) || {});
+    if (!catalog.some(productTypeOf) && ctx && ctx.sample && Array.isArray(ctx.sample.products)) {
+      catalog = ctx.sample.products;
+    }
+    const seen = new Set();
+    const types = [];
+    catalog.forEach((product) => {
+      const type = productTypeOf(product);
+      if (!type || seen.has(type)) return;
+      seen.add(type);
+      types.push(type);
+    });
+    types.sort((a, b) => a.localeCompare(b, 'en'));
+    const opts = [{ value: '', label: 'Select product type' }].concat(types.map((type) => ({ value: type, label: type })));
+    if (!types.length) opts[0] = { value: '', label: 'No product types found.' };
+    return opts;
   };
   const currencyDigits = (currency) => {
     try {
@@ -381,25 +401,36 @@
     const purchased = new Set(acceptedIds().concat(offer.acceptedProductIds || []));
     const max = maxProducts(settings);
     const rule = settings.recommendation_rule || 'best_sellers';
+    const buyerRule = rule === 'best_sellers' || rule === 'product_type';
     let candidateRefs = [], matchedMapping = null;
     let upsellThreshold = null;
+    const selectedType = String(settings.recommended_product_type || '').trim();
+
+    const applyDownsellPriceGate = (pool) => {
+      let refs = pool.map((product) => product.id);
+      if (ctx.checkoutPage !== 'downsell') return refs;
+      const preceding = liveUpsellState.generated && Array.isArray(liveUpsell)
+        ? liveUpsell : (offer.precedingUpsellOfferProducts || []);
+      const prices = preceding.map((item) => +item.effectivePrice)
+        .filter((price) => Number.isFinite(price) && price >= 0);
+      upsellThreshold = prices.length ? Math.min.apply(null, prices) : null;
+      // No prior upsell price: skip the threshold (keep other filters). Do not empty the pool.
+      if (upsellThreshold == null) return refs;
+      return pool.filter((product) => effectivePrice(product, settings, offer.currency, ctx) < upsellThreshold)
+        .map((product) => product.id);
+    };
 
     if (rule === 'best_sellers') {
       const ranked = catalog.slice().sort((a, b) =>
         ((a.bestSellerRank == null ? 9999 : a.bestSellerRank) - (b.bestSellerRank == null ? 9999 : b.bestSellerRank))
       ).slice(0, 20);
-      if (ctx.checkoutPage === 'downsell') {
-        const preceding = liveUpsellState.generated && Array.isArray(liveUpsell)
-          ? liveUpsell : (offer.precedingUpsellOfferProducts || []);
-        const prices = preceding.map((item) => +item.effectivePrice)
-          .filter((price) => Number.isFinite(price) && price >= 0);
-        upsellThreshold = prices.length ? Math.min.apply(null, prices) : null;
-        candidateRefs = upsellThreshold != null
-          ? ranked.filter((product) => effectivePrice(product, settings, offer.currency, ctx) < upsellThreshold).map((product) => product.id)
-          : [];
-      } else {
-        candidateRefs = ranked.map((product) => product.id);
-      }
+      candidateRefs = applyDownsellPriceGate(ranked);
+    } else if (rule === 'product_type') {
+      // Candidates keep Shopify catalog order among the selected product.type; no bestseller re-rank.
+      const typed = selectedType
+        ? catalog.filter((product) => productTypeOf(product) === selectedType)
+        : [];
+      candidateRefs = applyDownsellPriceGate(typed);
     } else if (rule === 'mapping') {
       const mappings = Array.isArray(settings.product_mappings) ? settings.product_mappings : [];
       matchedMapping = mappings.find((mapping) => mappingPurchasedVariantRefs(mapping).some((value) => {
@@ -429,14 +460,16 @@
         seen.add(id);
         if (!availableProduct(product) || purchased.has(id)) return;
         if (rule !== 'specific' && priorIds.has(id)) return;
-        if (rule === 'best_sellers' && ctx.checkoutPage === 'downsell' &&
-            (upsellThreshold == null || effectivePrice(product, settings, offer.currency, ctx) >= upsellThreshold)) return;
-        // Theme editor WYSIWYG: merchant-picked Specific / Mapping / Default rows must still
-        // render when the mock order already contains that product. Best sellers keep skipping
-        // purchased lines; most/least expensive intentionally reuse the ordered line itself.
-        const allowOrdered = rule === 'specific' || rule === 'mapping' || isDefault ||
+        if (buyerRule && ctx.checkoutPage === 'downsell' &&
+            upsellThreshold != null &&
+            effectivePrice(product, settings, offer.currency, ctx) >= upsellThreshold) return;
+        // Merchant-picked Specific / Mapping may still preview ordered lines. Buyer rules
+        // (Best sellers / Product type) always skip original-order products, including defaults.
+        const allowOrdered = rule === 'specific' || rule === 'mapping' ||
           (allowOriginalPrimary && !isDefault);
         if (orderIds.has(id) && !allowOrdered) return;
+        // Product type primary pool stays in-type. Cross-type only via explicit default fill.
+        if (!isDefault && rule === 'product_type' && selectedType && productTypeOf(product) !== selectedType) return;
         filtered.push(product);
       });
     };
@@ -444,6 +477,7 @@
     const primaryCount = filtered.length;
     const defaults = Array.isArray(settings.default_products) ? settings.default_products : [];
     // Live: defaults only fill when the merchant explicitly turns the toggle on.
+    // When ON, defaults may cross type after the primary filter (Product type rule).
     const shouldUseDefaults = settings.fill_default_products === true && (primaryCount === 0 || primaryCount < max);
     if (shouldUseDefaults) append(defaults, true);
 
@@ -457,7 +491,10 @@
       defaultProductsUsed: filtered.length > primaryCount,
       noMappingMatched: rule === 'mapping' && !matchedMapping,
       upsellThreshold,
-      candidatePoolSize: Math.min(20, catalog.length),
+      selectedProductType: selectedType,
+      candidatePoolSize: rule === 'product_type'
+        ? (selectedType ? catalog.filter((product) => productTypeOf(product) === selectedType).length : 0)
+        : Math.min(20, catalog.length),
     };
   }
   function discountIssues(settings) {
@@ -647,6 +684,137 @@
       (text ? '<span class="cko-rating-text" style="color:' + esc(b.text_color || 'var(--ck-text,#000)') +
         (b.underline_text ? ';text-decoration:underline;text-underline-offset:3px' : '') + '">' + esc(text) + '</span>' : '') + '</div>';
   }
+  function richFieldMarkup(settings, key, fallback) {
+    const RT = window.BSRichText;
+    if (RT && typeof RT.textMarkup === 'function') return RT.textMarkup(settings, key, fallback);
+    return esc(String((settings && settings[key]) || fallback || ''));
+  }
+  function inlineHeadingHtml(value) {
+    const RT = window.BSRichText;
+    if (!value) return '';
+    if (RT && typeof value === 'object') return RT.titleHtml(value);
+    if (RT && typeof RT.cleanTitle === 'function') return RT.cleanTitle(String(value));
+    return esc(String(value));
+  }
+  function copyBlockStyles(bs) {
+    const styles = [];
+    if (bs.width === 'fill') styles.push('width:100%');
+    if (bs.alignment) styles.push('text-align:' + bs.alignment);
+    if (bs.background) {
+      styles.push('background:' + esc(bs.background_color || '#ffffff'));
+      styles.push('border-radius:' + (Number(bs.corner_radius) || 0) + 'px');
+    }
+    [['padding_top', 'padding-top'], ['padding_bottom', 'padding-bottom'], ['padding_left', 'padding-left'], ['padding_right', 'padding-right']]
+      .forEach(([k, css]) => { if (bs[k] != null && bs[k] !== '') styles.push(css + ':' + Number(bs[k]) + 'px'); });
+    return styles.join(';');
+  }
+  function productBadgesHtml(product, shown, quote, bs) {
+    bs = bs || {};
+    const tags = [];
+    (Array.isArray(product.tags) ? product.tags : []).forEach((raw) => {
+      const text = String(raw || '');
+      let m = text.match(/^tag__hot_(.+)$/i);
+      if (m) { tags.push({ kind: 'hot', label: m[1] }); return; }
+      m = text.match(/^tag__new_(.+)$/i);
+      if (m) tags.push({ kind: 'new', label: m[1] });
+    });
+    if (!tags.length && product.productType) tags.push({ kind: 'hot', label: product.productType });
+    const outline = bs.custom_tag_style === 'outline';
+    const chip = (label, bg, color, extra) =>
+      '<span class="pdp-tag' + (outline ? ' outline' : '') + (extra || '') + '" style="' +
+      (outline ? 'color:' + esc(color) + ';background:#f9fafb;box-shadow:inset 0 0 0 1px color-mix(in srgb,' + esc(color) + ' 30%, transparent)' :
+        'background:' + esc(bg) + ';color:' + esc(color)) + '">' + esc(label) + '</span>';
+    let html = tags.map((t) => {
+      const bg = t.kind === 'new' ? (bs.new_badge_bg || '#FFC439') : (bs.hot_badge_bg || '#103635');
+      const color = t.kind === 'new' ? (bs.new_badge_text_color || '#ffffff') : (bs.hot_badge_text_color || '#ffffff');
+      return chip(t.label, bg, color, t.kind === 'new' ? '' : ' sale');
+    }).join('');
+    const compare = Number(shown.compareAt || product.compareAt || 0);
+    const price = Number(shown.price || product.price || 0);
+    if (bs.show_saving !== false && compare > price) {
+      const pct = Math.round((1 - price / compare) * 100);
+      const label = bs.saving_type === 'text' ? 'Sale' : (bs.saving_type === 'label' && bs.saving_label ? bs.saving_label : '-' + pct + '%');
+      html += chip(label, bs.saving_bg || '#d63a2f', bs.saving_text_color || '#ffffff', ' sale');
+    }
+    if (bs.show_sold_out && shown && shown.available === false) html += chip('Sold out', '#6b7280', '#ffffff');
+    if (!html) return '';
+    const gap = Number(bs.badge_gap) || 8;
+  const justify = bs.badge_position === 'right' ? 'flex-end' : 'flex-start';
+    return '<div class="cko-badges" style="display:flex;flex-wrap:wrap;gap:' + gap + 'px;justify-content:' + justify + '">' + html + '</div>';
+  }
+  function richContentHtml(raw) {
+    if (raw == null || raw === '') return '';
+    const RT = window.BSRichText;
+    if (typeof raw === 'object' && RT) return RT.textMarkup(raw, 'html', '');
+    if (RT && typeof RT.bodyMarkup === 'function') return RT.bodyMarkup(String(raw));
+    return esc(String(raw));
+  }
+  function productDescriptionBlockHtml(b) {
+    const bs = b.settings || {};
+    const inner = richFieldMarkup(bs, 'text', 'Soft knit bottle cover with festive trim. Perfect for holiday gifting.');
+    if (!inner.replace(/<[^>]+>/g, '').trim()) return '';
+    const style = copyBlockStyles(bs);
+    return '<div class="cko-copy cko-desc-block"' + (style ? ' style="' + style + '"' : '') + '>' + inner + '</div>';
+  }
+  function productTextBlockHtml(b) {
+    const bs = b.settings || {};
+    const inner = richFieldMarkup(bs, 'text', '');
+    if (!inner.replace(/<[^>]+>/g, '').trim()) return '';
+    const styleClass = ' cko-text-' + esc(bs.text_style || 'body');
+    return '<div class="cko-copy cko-text-block' + styleClass + '">' + inner + '</div>';
+  }
+  function productSkuHtml(product, shown, b) {
+    const bs = b.settings || {};
+    const raw = shown.sku || product.sku || String(shown.id || product.id || 'SKU-01').toUpperCase().replace(/-/g, '_');
+    const styleClass = ' cko-sku-' + esc(bs.text_style || 'body');
+    return '<p class="cko-sku' + styleClass + '">SKU: ' + esc(String(raw).replace(/^SKU:\s*/i, '')) + '</p>';
+  }
+  function productIconTextHtml(b) {
+    const bs = b.settings || {};
+    const slots = [
+      { icon: bs.icon_1, image: bs.image_1, heading: bs.first_heading, content: bs.first_content },
+      { icon: bs.icon_2, image: bs.image_2, heading: bs.second_heading, content: bs.second_content },
+      { icon: bs.icon_3, image: bs.image_3, heading: bs.third_heading, content: bs.third_content },
+    ];
+    const items = slots.map((slot) => {
+      const heading = inlineHeadingHtml(slot.heading);
+      const content = richContentHtml(slot.content);
+      if (!heading.replace(/<[^>]+>/g, '').trim() && !content.replace(/<[^>]+>/g, '').trim()) return '';
+      const icon = slot.image
+        ? '<img class="cko-icon-img" src="' + esc(slot.image) + '" alt="">'
+        : (slot.icon && slot.icon !== 'none' && window.OS_THEME_ICONS?.svg?.(slot.icon, Number(bs.icon_size) || 20) || '');
+      return '<div class="cko-icon-item item-' + esc(bs.item_layout || 'icon-left') + '">' +
+        (icon ? '<span class="cko-icon-mark" style="color:' + esc(bs.icon_color || 'var(--ck-text)') + '">' + icon + '</span>' : '') +
+        '<div class="cko-icon-copy">' + (heading ? '<div class="cko-icon-title" style="font-size:' + (Number(bs.size) || 16) + 'px;color:' +
+          esc(bs.text_color || 'var(--ck-text)') + '">' + heading + '</div>' : '') +
+        (content ? '<div class="cko-icon-body">' + content + '</div>' : '') + '</div></div>';
+    }).filter(Boolean);
+    if (!items.length) return '';
+    const layout = bs.layout === 'vertical' ? 'vertical' : 'horizontal';
+    const wrapStyle = [
+      'display:flex', 'flex-direction:' + (layout === 'vertical' ? 'column' : 'row'), 'flex-wrap:wrap',
+      'gap:' + (Number(bs.item_gap) || 24) + 'px', 'justify-content:' + ({ left: 'flex-start', center: 'center', right: 'flex-end' }[bs.alignment] || 'flex-start'),
+      bs.background ? 'background:' + esc(bs.background_color || '#f6f6f6') + ';border-radius:' + (Number(bs.corner_radius) || 10) + 'px;padding:12px' : '',
+      bs.text_color ? 'color:' + esc(bs.text_color) : '',
+    ].filter(Boolean).join(';');
+    return '<div class="cko-icon-text"' + (wrapStyle ? ' style="' + wrapStyle + '"' : '') + '>' + items.join('') + '</div>';
+  }
+  function productCollapsibleHtml(b) {
+    const bs = b.settings || {};
+    const heading = inlineHeadingHtml(bs.heading) || esc('Overview');
+    const content = richFieldMarkup(bs, 'content', 'Add product details such as fit, materials, care, or shipping notes.');
+    if (!content.replace(/<[^>]+>/g, '').trim() && !heading.replace(/<[^>]+>/g, '').trim()) return '';
+    const icon = bs.icon && bs.icon !== 'none' && window.OS_THEME_ICONS?.svg?.(bs.icon, 14) || '';
+    const iconPos = bs.icon_position === 'left' ? 'left' : 'right';
+    return '<details class="cko-collapse icon-' + iconPos + '"' + (bs.open ? ' open' : '') +
+      (bs.accordion_mode ? ' data-cko-accordion="1"' : '') + '>' +
+      '<summary><span class="cko-collapse-sum">' +
+      (iconPos === 'left' && icon ? '<span class="cko-collapse-ico">' + icon + '</span>' : '') +
+      '<span class="cko-collapse-title">' + heading + '</span>' +
+      '<span class="cko-collapse-mark" aria-hidden="true">+</span>' +
+      (iconPos === 'right' && icon ? '<span class="cko-collapse-ico">' + icon + '</span>' : '') +
+      '</span></summary><div class="cko-collapse-body">' + content + '</div></details>';
+  }
   function feeFor(settings, currency) {
     return settings.shipping_mode === 'specific' ? roundCurrency(Math.max(0, Number(settings.shipping_amount) || 0), currency) : 0;
   }
@@ -737,14 +905,19 @@
         if (as[k] !== undefined) s[k] = as[k];
       });
       s._acceptAppearance = window.OS_OFFER_PRODUCT_BLOCKS.accept.appearance(as,s);
+      s._acceptWidth = as.accept_width;
       s._block_hide_accept = as.show_add === false;
     } else {
       s._block_hide_accept = true;
+      // The quantity, purchase options and reassurance belong to the inner block.
+      // Its absence must not resurrect section defaults beside a standalone CTA.
+      s.show_quantity = s.show_subscription_option = s.show_payment_note = false;
     }
 
     const decline = vis('decline');
     if (decline) {
       const ds = decline.settings || {};
+      s._declineWidth = ds.decline_width;
       ['decline_text', 'decline_button_type', 'require_second_click_decline', 'decline_confirm_text', 'decline_color'].forEach((k) => {
         if (ds[k] !== undefined) s[k] = ds[k];
       });
@@ -794,6 +967,7 @@
         .filter((field) => field.key).map((field) => [field.key, field.default]))),
       pair('accept', {
         accept_text: 'Add to my order · {amount}',
+        accept_width: 100,
         accept_button_type: 'primary',
         show_quantity: true,
         show_subscription_option: true,
@@ -802,6 +976,7 @@
       pair('trust', { text: '' }, true),
       pair('decline', {
         decline_text: 'No thanks, continue',
+        decline_width: 33,
         decline_button_type: 'plain',
         in_panel: false,
         embedded: true,
@@ -817,11 +992,16 @@
       { info: 'Choose which products this template recommends. Rules may return several candidates; Product always shows one. Live storefront eligibility and Session locking are validated by the Offer service.' },
       { key: 'recommendation_rule', label: 'Recommendation rule', control: 'select', default: 'best_sellers', options: [
         { value: 'best_sellers', label: 'Best sellers' },
+        { value: 'product_type', label: 'Product type' },
         { value: 'specific', label: 'Specific products' },
         { value: 'mapping', label: 'Order product mapping' },
         { value: 'most_expensive', label: 'Most expensive purchased product' },
         { value: 'least_expensive', label: 'Least expensive purchased product' },
       ] },
+      { key: 'recommended_product_type', label: 'Product type', control: 'select', default: '',
+        options: productTypeOptions, refreshPanel: true, selectorPresentation: 'dropdown', searchPlaceholder: 'Search product types',
+        info: 'Candidates use products with this Shopify product type, in catalog order, then the same eligibility filters as Best sellers.',
+        visibleWhen: (s) => s.recommendation_rule === 'product_type' },
       { key: 'specific_products',
         label: 'Specific product variants',
         control: 'ordered_variants', default: [], max: 10, countMax: 10,
@@ -830,7 +1010,7 @@
         visibleWhen: (s) => s.recommendation_rule === 'mapping' },
       { sub: 'Default products' },
       { key: 'fill_default_products', label: 'Fill with default products', control: 'toggle', default: false, refreshPanel: true,
-        info: 'Fallback pool when the main rule has no eligible product. Display still shows only one Product card.' },
+        info: 'Fallback pool when the main rule has no eligible product. Display still shows only one Product card. Off keeps Product type results in-type only; on may fill with defaults from other types.' },
       { key: 'default_products',
         label: 'Default product variants',
         control: 'ordered_variants', default: [], max: 10, countMax: 10,
@@ -923,8 +1103,9 @@
         variables:[{value:'{title}',label:'Product title'},{value:'{amount}',label:'Product amount'},{value:'{compare_price}',label:'Reference price'}],
         placeholder: 'Add offer pitch...',
         info: 'Use {title}, {amount}, or {compare_price} in product copy.' },
-      { key: 'offer_limit', label: 'Urgency / limit line', control: 'text', default: '', align: 'new',
-        info: 'Shown under the pitch when set, e.g. “Limited to 1 per customer”. Supports {title} and {amount}.' },
+      { key: 'offer_limit', label: 'Urgency / limit line', control: 'richtext', default: '', align: 'new', autoHeight: true,
+        variables:[{value:'{title}',label:'Product title'},{value:'{amount}',label:'Product amount'},{value:'{compare_price}',label:'Reference price'}],
+        info: 'Shown under the pitch when set. Supports {title}, {amount}, and {compare_price}.' },
       { key: 'trust_line', label: 'Trust line', control: 'text', default: '', align: 'new',
         info: 'Optional reassurance near Yes/No, e.g. “100% Money-Back Guarantee”.', visibleWhen: () => false },
       { key: 'trust_line_position', label: 'Trust line position', control: 'segmented', default: 'after_decline', align: 'new', options: [
@@ -999,6 +1180,8 @@
     })),
     defaults() {
       return {
+        recommended_product_type: '',
+        fill_default_products: false,
         specific_products: ['p3::p3-blk-m', 'p5::default', 'p6::default', 'p7::default'],
         product_mappings: [
           { id: 'map-p1', purchasedVariantIds: ['p1::default'], recommendedProductIds: ['p3::p3-blk-m', 'p6::default'] },
@@ -1012,6 +1195,9 @@
       const issues = [];
       const defaults = Array.isArray(settings.default_products) ? settings.default_products : [];
       const rule = settings.recommendation_rule || 'best_sellers';
+      if (rule === 'product_type' && !String(settings.recommended_product_type || '').trim()) {
+        issues.push('Select a product type.');
+      }
       if (rule === 'specific' && !(settings.specific_products || []).length && !defaults.length) {
         issues.push('Select at least one product or configure default products.');
       }
@@ -1121,15 +1307,21 @@
       };
       const acceptType = s.accept_button_type || 'primary';
       const declineType = s.decline_button_type || 'plain';
+      const widthPercent = value => value == null || value === '' || !Number.isFinite(Number(value))
+        ? '' : Math.max(1, Math.min(100, Math.round(Number(value)))) + '%';
+      const acceptWidth = widthPercent(s._acceptWidth);
+      const declineWidth = widthPercent(s._declineWidth);
       // Empty decline_color must not become CSS transparent (bgOrTransparent('') === 'transparent'
       // wrote style="color:transparent" and --cko-decline-color:transparent → invisible decline).
       const declineRaw = String(s.decline_color || '').trim();
       const declineColor = (declineRaw && declineRaw !== 'transparent') ? declineRaw : '';
       const decline = '<button class="cko-decline cko-btn-' + esc(declineType) + '" type="button" data-offer-decline' +
         (s.require_second_click_decline ? ' data-second-click="1" data-confirm-text="' + esc(s.decline_confirm_text || 'Click again to decline') + '"' : '') +
-        (declineColor ? ' style="color:' + declineColor + '"' : '') +
+        ((declineColor || declineWidth) ? ' style="' + (declineColor ? 'color:' + declineColor + ';' : '') +
+          (declineWidth ? 'width:' + declineWidth + ';box-sizing:border-box;min-width:0;max-width:100%;overflow-wrap:anywhere' : '') + '"' : '') +
         '>' + esc(s.decline_text || 'No thanks, continue') + '</button>';
-      const declineHtml = s._block_hide_decline ? '' : wrapBlk('decline', decline);
+      const declineHtml = s._block_hide_decline ? '' : wrapBlk('decline', declineWidth
+        ? '<div class="cko-decline-width">' + decline + '</div>' : decline);
       const acceptOutsideParts = [];
       const pb = findProductBlock(blocks, 'price_breakdown', false);
       const bd = pb && {...pb.settings,shipping_line_name:s.shipping_line_name};
@@ -1142,8 +1334,9 @@
       const alternativeTitle = window.BSRichText ? window.BSRichText.titleText(s.alt_title) : String(s.alt_title || '');
       const titleMarkup = (fallback) => formattedTitle && alternativeTitle.trim()
         ? window.BSRichText.titleHtml(s.alt_title) : esc(s.alt_title_enabled && alternativeTitle.trim() ? alternativeTitle : fallback);
-      const titleStyle = titleFont + (formattedTitle && alternativeTitle.trim() ? ';font-style:normal;font-weight:400' : '');
-      let outsideAbove = '', breakdownBottom = '';
+      const titleStyle = titleFont + (formattedTitle && alternativeTitle.trim() ? ';font-style:normal;font-weight:400' : '') +
+        (titleDescSettings.title_color ? ';color:' + esc(titleDescSettings.title_color) : '');
+      let breakdownMarkup = '';
       const cardHtml = products.map((product, index) => {
         const variants = Array.isArray(product.variants) ? product.variants : [];
         const pre = s.variant_preselect || 'default';
@@ -1160,6 +1353,7 @@
           quote.basePrice > 0 && !needsVariant && (!variants.length || !!selectedVariant.id || s.show_variant === false && variants.some(availableVariant))));
         const fee = feeFor(s, cur);
         const amount = moneyLabel(roundCurrency(quote.subtotal + fee, cur));
+        if(index===0 && ctx.onPrimaryProduct)ctx.onPrimaryProduct({title:product.title,image:product.image,amount,compare_price:moneyLabel(quote.discountAmount>0?quote.basePrice:shown.compareAt||quote.basePrice)});
         const alreadyAdded = acceptedIds().indexOf(product.id) >= 0;
         const accept = alreadyAdded ? 'Added to order' : acceptTemplate.replace(/\{amount\}/g, amount);
         let variant = '';
@@ -1248,20 +1442,40 @@
           '<div class="cko-media-wrap' + (thumbsLeft ? ' cko-media-layout-left' : '') +
           '" style="width:' + imageSize + '%">' +
           (thumbsLeft ? mediaNav : '') +
-          '<div class="cko-media' + (s.image_ratio === 'portrait' && mediaFit === 'contain' ? ' cko-natural-height' : '') + (hasRealMedia ? '' : ' is-skeleton') + '" role="img" aria-label="' +
+          '<div class="cko-media' + (s.image_ratio === 'portrait' && mediaFit === 'contain' ? ' cko-natural-height' : '') + (hasRealMedia ? '' : ' is-skeleton') + '"' +
+          (s.enable_zoom !== false ? ' data-product-image-zoom role="button" tabindex="0" aria-pressed="false" aria-label="Zoom: ' : ' role="img" aria-label="') +
           esc(product.title || 'Offer product') + '" style="--cko-frame-ratio:' + ratio + '">' + mediaSlides + '</div>' +
           (thumbsLeft ? '' : mediaNav) + '</div>');
         const titleText = (s.alt_title_enabled && alternativeTitle.trim()) ? alternativeTitle : (product.title || 'Preview offer product');
         const titleDescRaw = String(titleDescSettings.description || '').trim();
         const titleDescHtml = (() => {
           if (!titleDescRaw) return '';
-          const withTokens = titleDescRaw
-            .replace(/\{title\}/g, titleText)
-            .replace(/\{amount\}/g, moneyLabel(quote.subtotal));
-          const looksHtml = /<[a-z][\s\S]*>/i.test(withTokens);
-          const html = looksHtml
-            ? withTokens.replace(/<script[\s\S]*?<\/script>/gi, '').replace(/\son\w+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '')
-            : esc(withTokens).replace(/\n/g, '<br>');
+          const doc = new DOMParser().parseFromString(titleDescRaw, 'text/html');
+          doc.querySelectorAll('script,iframe,object,embed').forEach(n => n.remove());
+          doc.querySelectorAll('*').forEach(n => Array.from(n.attributes).forEach(a => {
+            if (/^on/i.test(a.name)) n.removeAttribute(a.name);
+          }));
+          const walker = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT);
+          const nodes = [];
+          while (walker.nextNode()) nodes.push(walker.currentNode);
+          for (const n of nodes) {
+            const parts = n.data.split(/(\{(?:title|amount|compare_price)\})/g);
+            if (parts.length === 1) continue;
+            n.replaceWith(...parts.map(part => {
+              if (!/^\{(?:title|amount|compare_price)\}$/.test(part)) return doc.createTextNode(part);
+              if (part === '{title}') return doc.createTextNode(titleText);
+              const span = doc.createElement('span');
+              if (part === '{amount}') {
+                span.dataset.titleDescriptionAmount = '';
+                span.textContent = moneyLabel(quote.subtotal);
+              } else {
+                span.dataset.priceToken = 'compare';
+                span.textContent = moneyLabel(quote.discountAmount > 0 ? quote.basePrice : shown.compareAt || quote.basePrice);
+              }
+              return span;
+            }));
+          }
+          const html = !/<[a-z]/i.test(titleDescRaw) ? doc.body.innerHTML.replace(/\n/g, '<br>') : doc.body.innerHTML;
           const styles = [];
           if (titleDescSettings.description_color) styles.push('color:' + titleDescSettings.description_color);
           if (titleDescSettings.description_size != null && titleDescSettings.description_size !== '') {
@@ -1289,22 +1503,20 @@
           ' aria-live="polite"' +
           ' style="' + esc('background:' + a.bg + ';color:' + a.color + ';border:' +
             (a.border === 'transparent' ? '0' : '1px solid ' + a.border) +
-            ';width:' + (a.layout === 'with-quantity' ? 'fit-content' : '100%') +
+            ';width:' + (acceptWidth || (a.layout === 'with-quantity' ? 'fit-content' : '100%')) +
+            (acceptWidth ? ';flex:0 0 auto;overflow-wrap:anywhere' : '') +
             (a.radius != null ? ';border-radius:' + a.radius + 'px' : ';border-radius:var(--ck-btn-radius,12px)')) +
           '">' + (glyph ? '<span class="cko-accept-icon" aria-hidden="true">' + glyph + '</span>' : '') +
           '<span data-accept-label>' + esc(accept) + '</span></button>';
         // 卡片1: Accept sits outside the panel (Feishu). Other chromes keep Accept in-card.
         const acceptOutside = chrome === 'card1';
-        let breakdownAbove = '';
         if (index === 0 && bd && bd.show_breakdown !== false) {
-          const full = bd.alignment === 'full_width';
-          const markup = wrapBlk('price_breakdown', '<div class="cko-bd" data-offer-breakdown>' + breakdownRows(bd, quote, fee, cur) + '</div>');
-          if (full || bd.position === 'bottom') breakdownBottom = '<div class="cko-bd-bottom' + (full ? '' : ' match') + '">' + markup + '</div>';
-          else if (acceptOutside) outsideAbove = '<div class="cko-accept-outside-block">' + markup + '</div>';
-          else breakdownAbove = markup;
+          breakdownMarkup = wrapBlk('price_breakdown', '<div class="cko-bd' +
+            (bd.alignment === 'full_width' ? ' full-width' : '') +
+            '" data-offer-breakdown>' + breakdownRows(bd, quote, fee, cur) + '</div>');
         }
         const inlineQty = a.layout === 'with-quantity' && !s._block_hide_accept && s.show_quantity !== false && !liteChrome;
-        const acceptContent = (inlineQty ? '<div class="cko-accept-row" data-qty-owner="' +
+        const acceptContent = (inlineQty ? '<div class="cko-accept-row"' + (acceptWidth ? ' style="flex-wrap:wrap"' : '') + ' data-qty-owner="' +
           esc(product.id || String(index + 1)) + '">' + qty + acceptBtn + '</div>' : acceptBtn);
         const acceptWrap = (acceptOutside || s._block_hide_accept) ? '' : wrapBlk('accept',
           '<div class="cko-accept-wrap">' + acceptContent + '</div>');
@@ -1340,7 +1552,7 @@
         // Anchor repeatable info blocks after their nearest rendered tree neighbor.
         // Preserve the existing placement of media, CTA and other card chrome.
         const parts = { title: titleBlock, price: priceHtml, inventory: inventoryBlock, variant: choicesWrapped,
-          purchase: purchaseBlock, trust: trustInCard, price_breakdown: breakdownAbove, accept: acceptWrap };
+          purchase: purchaseBlock, trust: trustInCard, accept: acceptWrap };
         const following = {};
         {
           let anchor = '';
@@ -1351,6 +1563,18 @@
               following[anchor] = (following[anchor] || '') + wrapBlk('divider', separator.render(b.settings || {}), b);
             } else if (b.kind === 'rating' && !liteChrome && s.show_rating !== false) {
               following[anchor] = (following[anchor] || '') + wrapBlk('rating', productRating(product, b.settings || {}), b);
+            } else if (b.kind === 'badges' && !liteChrome) {
+              following[anchor] = (following[anchor] || '') + wrapBlk('badges', productBadgesHtml(product, shown, quote, b.settings || {}), b);
+            } else if (b.kind === 'description' && !liteChrome) {
+              following[anchor] = (following[anchor] || '') + wrapBlk('description', productDescriptionBlockHtml(b), b);
+            } else if (b.kind === 'text' && !liteChrome) {
+              following[anchor] = (following[anchor] || '') + wrapBlk('text', productTextBlockHtml(b), b);
+            } else if (b.kind === 'sku' && !liteChrome) {
+              following[anchor] = (following[anchor] || '') + wrapBlk('sku', productSkuHtml(product, shown, b), b);
+            } else if (b.kind === 'icon_text' && !liteChrome) {
+              following[anchor] = (following[anchor] || '') + wrapBlk('icon_text', productIconTextHtml(b), b);
+            } else if (b.kind === 'collapsible' && !liteChrome) {
+              following[anchor] = (following[anchor] || '') + wrapBlk('collapsible', productCollapsibleHtml(b), b);
             } else if (Object.hasOwn(parts, b.kind) && parts[b.kind]) anchor = b.kind;
           }
           if ((!blocks || !blocks.length) && !liteChrome && s.show_rating !== false) following.title = productRating(product, {});
@@ -1405,38 +1629,59 @@
       const primaryQuote = quotePrice(+primaryShown.price || +primary.price || 0, qtyBounds(s).def, s, cur, ctx);
       const pitchTokens = {
         title: (s.alt_title_enabled && alternativeTitle.trim()) ? alternativeTitle : (primary.title || 'Preview offer product'),
-        amount: moneyLabel(primaryQuote.subtotal),
+        amount: moneyLabel(primaryQuote.subtotal + (s.tsl_one_role==='product'?feeFor(s,cur):0)),
+        compare_price: moneyLabel(primaryQuote.discountAmount > 0 ? primaryQuote.basePrice : primaryShown.compareAt || primaryQuote.basePrice),
       };
-      const applyPitchTokens = (text) => String(text || '')
-        .replace(/\{title\}/g, pitchTokens.title)
-        .replace(/\{amount\}/g, pitchTokens.amount)
-        .replace(/\{compare_price\}/g, moneyLabel(primaryQuote.discountAmount > 0 ? primaryQuote.basePrice : primaryShown.compareAt || primaryQuote.basePrice));
-      const sanitizeRichHtml = (html) => String(html || '')
-        .replace(/<script[\s\S]*?<\/script>/gi, '')
-        .replace(/\son\w+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '');
-      const richOrPlainHtml = (raw) => {
-        const src = applyPitchTokens(String(raw || '').trim());
-        if (!src) return '';
-        if (/<[a-z][\s\S]*>/i.test(src)) return sanitizeRichHtml(src);
-        return esc(src).replace(/\n/g, '<br>');
-      };
-      const pitchRaw = String(s.offer_pitch || '').trim();
-      const limitText = applyPitchTokens(String(s.offer_limit || '').trim()).trim();
+      const pitchRaw = String(s.offer_pitch || '');
+      const limitRaw = String(s.offer_limit || '').trim();
       const trustText = String(s.trust_line || '').trim();
       const trustPos = s.trust_line_position || 'after_decline';
-      const pitchBodyHtml = (() => {
-        if (!pitchRaw) return '';
-        const html = richOrPlainHtml(pitchRaw.replace(/\{amount\}/g,'__BC_PRODUCT_AMOUNT__').replace(/\{compare_price\}/g,'__BC_PRODUCT_REF__'));
-        // Only replace tokens in text nodes, never inside merchant markup attributes.
-        return html.split(/(<[^>]+>)/g).map(part => part.startsWith('<') ? part : part
-          .replace(/(Only\s+)?__BC_PRODUCT_AMOUNT__/gi,(_,only) => (only ? '<span class="cko-pitch-only">Only ' : '') +
-            '<span class="cko-pitch-amount" data-price-token="amount">' + esc(pitchTokens.amount) + '</span>' + (only ? '</span>' : ''))
-          .replace(/__BC_PRODUCT_REF__/g,'<span data-price-token="compare">' + esc(applyPitchTokens('{compare_price}')) + '</span>')).join('');
-      })();
-      const pitchBlock = (pitchRaw || limitText)
+      const renderOfferCopy = (raw) => {
+        if (!raw) return '';
+        // The editor stores HTML, including entity-only content. Parse once, then
+        // rebuild allowed markup. Resolve variables only in escaped text nodes.
+        const doc = new DOMParser().parseFromString(raw, 'text/html');
+        const walk = (node) => {
+          if (node.nodeType === 3) {
+            return node.textContent.split(/(\{(?:title|amount|compare_price)\})/g).map(part => {
+              const key = part.slice(1, -1);
+              if (!/^\{(?:title|amount|compare_price)\}$/.test(part)) return esc(part);
+              const text = esc(pitchTokens[key]);
+              return key === 'title' ? text : '<span data-price-token="' +
+                (key === 'amount' ? 'amount' : 'compare') + '">' + text + '</span>';
+            }).join('');
+          }
+          if (node.nodeType !== 1 || /^(SCRIPT|STYLE|IFRAME|OBJECT|EMBED|SVG|MATH|TEMPLATE)$/.test(node.tagName)) return '';
+          if (node.classList.contains('bs-rt-inline-icon') && window.OS_THEME_ICONS) {
+            const icon = window.OS_THEME_ICONS.svg(node.getAttribute('data-icon'), 18);
+            return icon ? '<span class="bs-rt-inline-icon">' + icon + '</span>' : '';
+          }
+          const body = Array.from(node.childNodes).map(walk).join('');
+          if (!/^(P|DIV|BR|B|STRONG|I|EM|U|S|STRIKE|UL|OL|LI|H[1-6]|SPAN|FONT|A|BLOCKQUOTE)$/.test(node.tagName)) return body;
+          const tag = node.tagName.toLowerCase();
+          let attrs = '';
+          if (tag === 'a') {
+            const href = (node.getAttribute('href') || '').trim();
+            if (href && !/[\u0000-\u0020\u007f\\]/.test(href) &&
+                /^(https?:\/\/[^/]+|mailto:[^@]+@|\/(?!\/)|#)/i.test(href)) attrs += ' href="' + esc(href) + '"';
+          }
+          const style = doc.createElement('span').style;
+          for (const prop of ['color', 'background-color', 'font-weight', 'font-style', 'text-decoration', 'text-align', 'font-size', 'font-family', 'white-space']) {
+            const value = node.style.getPropertyValue(prop);
+            if (value && !/url\s*\(|var\s*\(/i.test(value)) style.setProperty(prop, value);
+          }
+          if (tag === 'font' && node.hasAttribute('color')) style.color = node.getAttribute('color');
+          if (style.cssText) attrs += ' style="' + esc(style.cssText) + '"';
+          return '<' + tag + attrs + '>' + (tag === 'br' ? '' : body + '</' + tag + '>');
+        };
+        return Array.from(doc.body.childNodes).map(walk).join('');
+      };
+      const limitHtml = renderOfferCopy(limitRaw);
+      const hasLimit = /class="bs-rt-inline-icon"/.test(limitHtml) || !!limitHtml.replace(/<[^>]*>/g, '').replace(/&nbsp;|\u00a0/g, ' ').trim();
+      const pitchBlock = (pitchRaw || hasLimit)
         ? '<div class="cko-pitch">' +
-            (pitchRaw ? '<div class="cko-pitch-body">' + pitchBodyHtml + '</div>' : '') +
-            (limitText ? '<p class="cko-pitch-limit">' + esc(limitText) + '</p>' : '') +
+            (pitchRaw ? '<div class="cko-pitch-body">' + renderOfferCopy(pitchRaw) + '</div>' : '') +
+            (hasLimit ? '<div class="cko-pitch-limit">' + limitHtml + '</div>' : '') +
           '</div>'
         : '';
       const trustBlock = (trustText && trustPos !== 'before_accept')
@@ -1515,12 +1760,55 @@
         (priceColor ? ';--cko-price-color:' + priceColor : '') +
         (declineColor ? ';--cko-decline-color:' + declineColor : '') +
         ';--cko-panel-accent:' + panelBorder;
+      let body = shelled + acceptOutsideBlock + pageActions;
+      if (breakdownMarkup) {
+        // Card chrome may put Accept or Decline outside the card. Use the
+        // actual first product's rendered neighbor, not a fixed footer slot.
+        const t = document.createElement('template');
+        t.innerHTML = body;
+        const wrappers = Array.from(t.content.querySelectorAll('[data-block-id]'));
+        const neighbor = b => b && !b.hidden && wrappers.find(n => n.dataset.blockId === b.id &&
+          (b.kind !== 'accept' || n.querySelector('[data-offer-accept]')));
+        const i = blocks.indexOf(pb);
+        const next = blocks.slice(i + 1).map(neighbor).find(Boolean);
+        const prev = blocks.slice(0, i).reverse().map(neighbor).find(Boolean);
+        const prior = blocks.slice(0,i).filter(b=>!b.hidden).at(-1);
+        const following = blocks.slice(i+1).find(b=>!b.hidden);
+        const adjacent = prior?.kind==='accept' ? neighbor(prior) :
+          following?.kind==='accept' ? neighbor(following) : null;
+        const afterAction = ['accept','decline'].includes(prior?.kind) && neighbor(prior);
+        const slot = afterAction || next || prev;
+        if (adjacent) {
+          const group = document.createElement('div');
+          group.className = 'cko-accept-breakdown';
+          adjacent.replaceWith(group); group.appendChild(adjacent);
+          group.insertAdjacentHTML(prior?.kind==='accept'?'beforeend':'afterbegin',breakdownMarkup);
+        } else if (slot) slot.insertAdjacentHTML(next && !afterAction ? 'beforebegin' : 'afterend', breakdownMarkup);
+        else t.content.querySelector('.cko-info')?.insertAdjacentHTML('beforeend', breakdownMarkup);
+        body = t.innerHTML;
+      }
       return '<div class="' + rootClass + '" data-offer-count="' + products.length + '" data-product-chrome="' + esc(chrome) + '" style="' + rootStyle + '">' +
-        shelled + outsideAbove + acceptOutsideBlock + pageActions + breakdownBottom +
+        body +
         (s.custom_css ? '<style>' + s.custom_css + '</style>' : '') +
       '</div>';
     },
     hydrate(el, settings, blocks, ctx) {
+      for (const group of el.querySelectorAll('.cko-accept-breakdown')) {
+        const button=group.querySelector('[data-offer-accept]'), bd=group.querySelector('.cko-bd:not(.full-width)');
+        if (!button || !bd) continue;
+        const sync=()=>{
+          const b=button.getBoundingClientRect(), g=group.getBoundingClientRect();
+          if(b.width && g.width) {
+            bd.style.width=b.width+'px';
+            bd.style.marginLeft=(b.left-g.left)+'px';
+          }
+        };
+        sync();
+        if(typeof ResizeObserver!=='undefined'){
+          const observer=new ResizeObserver(()=>{if(group.isConnected)sync();else observer.disconnect()});
+          observer.observe(button);observer.observe(group);
+        }
+      }
       settings = applyBlocksToSettings(discountSettings(settings, blocks), blocks);
       el.addEventListener('click',event => {
         if (!event.target.closest('[data-price-policy]')) return;
@@ -1530,21 +1818,6 @@
       const priceSettings = findProductBlock(blocks,'price',false)?.settings || {};
       const bdBlock = findProductBlock(blocks, 'price_breakdown', false);
       const bdRows = el.querySelector('[data-offer-breakdown]');
-      const bottom = el.querySelector('.cko-bd-bottom.match');
-      const container = el.querySelector('.cko-accept-outside-block') || el.querySelector('.cko-info');
-      if (bottom && container) {
-        const sync = () => {
-          const ref = container.getBoundingClientRect(), parent = bottom.parentNode.getBoundingClientRect();
-          bottom.style.width = ref.width + 'px';
-          bottom.style.alignSelf = 'flex-start';
-          bottom.style.marginLeft = Math.max(0, ref.left - parent.left) + 'px';
-        };
-        sync();
-        if (typeof ResizeObserver !== 'undefined') {
-          const observer = new ResizeObserver(() => { if (bottom.isConnected) sync(); else observer.disconnect(); });
-          observer.observe(container);
-        }
-      }
       const skip = el.querySelector('[data-offer-skip-continue]');
       if (skip) {
         skip.addEventListener('click', (e) => {
@@ -1572,6 +1845,30 @@
         if (img.complete) img.naturalWidth ? loaded() : markBroken();
       };
       el.querySelectorAll('[data-offer-media-img]').forEach(wireOfferMediaImg);
+      el.querySelectorAll('[data-product-image-zoom]').forEach(media => {
+        const toggle = event => {
+          const img = media.querySelector('.cko-media-slide.on img');
+          if (!img?.naturalWidth) return;
+          const box = media.getBoundingClientRect();
+          const origin = event.detail && box.width && box.height
+            ? (100 * (event.clientX - box.left) / box.width) + '% ' + (100 * (event.clientY - box.top) / box.height) + '%' : '50% 50%';
+          media.style.setProperty('--cko-zoom-origin', origin);
+          media.setAttribute('aria-pressed', String(media.getAttribute('aria-pressed') !== 'true'));
+        };
+        media.addEventListener('click', toggle);
+        media.addEventListener('keydown', event => {
+          if (event.key === 'Escape') media.setAttribute('aria-pressed', 'false');
+          if (event.key !== 'Enter' && event.key !== ' ') return;
+          event.preventDefault();
+          if (!event.repeat) toggle(event);
+        });
+      });
+      el.querySelectorAll('details[data-cko-accordion]').forEach((d) => {
+        d.addEventListener('toggle', () => {
+          if (!d.open) return;
+          el.querySelectorAll('details[data-cko-accordion]').forEach((other) => { if (other !== d) other.open = false; });
+        });
+      });
       const declines = Array.from(el.querySelectorAll('[data-offer-decline]'));
       const accepts = Array.from(el.querySelectorAll('[data-offer-accept]'));
       const page = el.closest('.ckoffer-page');
@@ -1620,7 +1917,7 @@
           const label = (b.querySelector('[data-accept-label]') || b);
           label.textContent = done && action === 'accept' ? 'Added to order' :
             adding && action === 'accept' ? 'Adding...' :
-            confirmed === action ? conf[action + '_confirm_text'] || (action === 'accept' ? 'Click again to confirm' : 'Click again to decline') :
+            confirmed === action ? b.dataset.confirmText || conf[action + '_confirm_text'] || (action === 'accept' ? 'Click again to confirm' : 'Click again to decline') :
             !state && action === 'accept' && !done ? (card?.querySelector('[data-offer-variant]')?.value === '' ? 'Select a variant' : 'Product unavailable') :
             String(template || '').replace(/\{amount\}/g, amount);
         });
@@ -1719,13 +2016,20 @@
               validPrice && card.dataset.eligibleVariant !== '0' && usableVariant);
           });
           const reference = quote.discountAmount > 0 ? base : Number(option?.dataset.compare ?? price?.dataset.catalogCompare) || base;
+          page?.querySelectorAll('[data-offer-copy-token]').forEach(n=>{
+            if(n.dataset.offerCopyToken==='title') return;
+            n.textContent=formatMoney(n.dataset.offerCopyToken==='amount'?roundCurrency(quote.subtotal+feeFor(settings,currency),currency):reference,currency)+' '+currency;
+          });
           el.querySelectorAll('[data-price-token]').forEach(token => {
-            token.textContent = formatMoney(token.dataset.priceToken === 'amount' ? quote.subtotal : reference,currency) + ' ' + currency;
+            token.textContent = formatMoney(token.dataset.priceToken === 'amount' ? quote.subtotal + (settings.tsl_one_role==='product'?feeFor(settings,currency):0) : reference,currency) + ' ' + currency;
           });
           const preview = document.querySelector('[data-discount-preview]');
           if (preview && preview.dataset.discountSection === ctx.sectionId) preview.outerHTML = discountPreviewHtml(settings,ctx,base);
         }
         const subtotalEl = card.querySelector('[data-offer-subtotal]');
+        card.querySelectorAll('[data-title-description-amount]').forEach(n => {
+          n.textContent = formatMoney(quote.subtotal, currency) + ' ' + currency;
+        });
         const totalEl = card.querySelector('[data-offer-total]');
         if (subtotalEl) subtotalEl.textContent = formatMoney(quote.subtotal, currency) + ' ' + currency;
         if (totalEl) totalEl.textContent = formatMoney(roundCurrency(quote.subtotal + feeFor(settings,currency),currency), currency) + ' ' + currency;
@@ -1957,7 +2261,10 @@
             return;
           }
           const key = JSON.stringify(selection);
-          if ((config(action)['require_second_click_'+action] ?? settings['require_second_click_'+action]) &&
+          const secondClick = button.hasAttribute('data-action-second-click')
+            ? button.dataset.actionSecondClick === '1'
+            : config(action)['require_second_click_'+action] ?? settings['require_second_click_'+action];
+          if (secondClick &&
               (confirmed !== action || confirmationKey !== key)) {
             confirmed = action; confirmationKey = key; syncActions();
             return;
@@ -2049,6 +2356,23 @@
   OS.css('ck-offer-product', `
   .cko-offers{display:flex;flex-direction:column;gap:0;width:100%;max-width:var(--ck-offer-max,980px);margin:0 auto;box-sizing:border-box}
   .cko-pitch{padding:8px 16px 4px;text-align:center;box-sizing:border-box}
+  [data-tsl-one=hero] .ckimg img{max-height:420px;height:420px!important;max-width:100%;object-fit:contain;border:0;box-shadow:none}
+  [data-tsl-one=mid-copy] .mwtx .mwt-media{height:212px;width:100%;background-size:contain;background-repeat:no-repeat;aspect-ratio:auto}
+  [data-tsl-one=mid-copy] .mwt-copy{justify-content:center;align-items:center;text-align:center}
+  [data-tsl-one=hero-copy] .cksc-text mark,[data-tsl-one=mid-copy] .mwt-rich mark{background:#fff099;color:inherit;font-weight:700}
+  [data-tsl-one=checklist] ul{display:grid;gap:12px;padding:0;margin:0;list-style:none}
+  [data-tsl-one=checklist] li::before{content:'\\2713';display:inline-grid;place-items:center;background:#4ca95a;color:white;width:18px;height:18px;border-radius:50%;margin-inline-end:10px;font-weight:700}
+  [data-tsl-one=product]:not(:has(.cko-card [data-block-id])) .cko-card{display:none}
+  [data-tsl-one=product] .cko-flow-actions:empty{display:none}
+  [data-tsl-one=product] .cko-pitch,[data-tsl-one=product] .cko-pitch-body{padding:0;margin:0;font-size:16px;color:#171717}
+  [data-tsl-one=closing-accept] .ck-repeat-action,[data-tsl-one=closing-decline] .ck-repeat-action{padding:0}
+  [data-tsl-one=closing-accept] [data-repeat-action]{min-height:54px}
+  .ckpage.mob [data-tsl-one=closing-accept] [data-repeat-action]{padding:6px 8px;line-height:1.2}
+  [data-tsl-one=progress] .ckop-chev.done .ckop-chev-mark{background:#4ca95a;color:white}
+  [data-tsl-one=progress] .ckop-chev.done .ckop-chev-mark svg{stroke:white}
+  [data-tsl-one=closing-accept] small{font-size:12px;color:#888}
+  .ckpage.mob [data-tsl-one=hero] .ckimg img{height:min(420px,80vw)!important}
+  .ckpage.mob [data-tsl-one=mid-copy] .mwt-copy{grid-row:2}
   .cko-pitch-body{font-size:18px;font-weight:700;line-height:1.35;margin:0 0 8px}
   .cko-pitch-only{display:block;margin-top:6px;font-size:28px;font-weight:800;line-height:1.15;color:#047857}
   .cko-pitch-amount{color:#047857;font-weight:800}
@@ -2149,6 +2473,10 @@
   .cko-natural-height>.on.is-loaded img{height:auto}
   .cko-media-slide{position:absolute;inset:0;opacity:0;transition:opacity .2s;background:#eef0f3}
   .cko-media-slide.on{opacity:1}
+  [data-product-image-zoom]:has(.on.is-loaded){cursor:zoom-in}
+  [data-product-image-zoom][aria-pressed="true"]{cursor:zoom-out}
+  [data-product-image-zoom][aria-pressed="true"] .cko-media-slide.on{overflow:hidden}
+  [data-product-image-zoom][aria-pressed="true"] .cko-media-slide.on img{transform:scale(2);transform-origin:var(--cko-zoom-origin,center)}
   .cko-media-img{display:block;width:100%;height:100%;object-fit:cover;object-position:center}
   .cko-media-slide[data-fit="contain"] .cko-media-img{object-fit:contain}
   .cko-media.is-skeleton,.cko-media-slide.is-skeleton{background:linear-gradient(90deg,#eef0f3 0%,#e4e7ec 45%,#eef0f3 100%);background-size:200% 100%;animation:cko-skel 1.2s ease-in-out infinite}
@@ -2203,6 +2531,27 @@
   .cko-rating-star.boxed svg{width:72%;height:72%}
   .cko-rating-text{display:inline-flex;align-items:center;line-height:1;overflow-wrap:anywhere;min-width:0}
   .cko-desc{margin:0;color:var(--ck-text);font-size:var(--ck-base-fs);line-height:1.45}
+  .cko-badges .pdp-tag{display:inline-flex;align-items:center;height:24px;padding:2px 8px;border-radius:5px;font-size:11px;font-weight:700;line-height:1;letter-spacing:.01em}
+  .cko-copy{margin:0;color:var(--ck-text);font-size:var(--ck-base-fs);line-height:1.55}
+  .cko-copy p{margin:0 0 8px}.cko-copy p:last-child{margin-bottom:0}
+  .cko-text-subtitle{font-size:13px;opacity:.82}.cko-text-uppercase{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+  .cko-sku{margin:0;color:var(--ck-muted);font-size:12px;line-height:1.4}
+  .cko-sku-subtitle{font-size:13px}.cko-sku-uppercase{font-size:11px;letter-spacing:.08em;text-transform:uppercase}
+  .cko-icon-text .cko-icon-item{display:flex;gap:8px;align-items:flex-start;min-width:0}
+  .cko-icon-text .cko-icon-item.item-icon-top{flex-direction:column;align-items:flex-start}
+  .cko-icon-mark{display:inline-flex;flex:none;align-items:center;justify-content:center;line-height:0}
+  .cko-icon-img{width:1em;height:1em;object-fit:contain}
+  .cko-icon-title{font-weight:650;line-height:1.35;margin:0 0 4px}
+  .cko-icon-body{font-size:13px;line-height:1.45;color:var(--ck-muted)}
+  .cko-collapse{border-top:1px solid var(--ck-divider,#e5e7eb);border-bottom:1px solid var(--ck-divider,#e5e7eb)}
+  .cko-collapse+details.cko-collapse{border-top:0;margin-top:-1px}
+  .cko-collapse summary{list-style:none;cursor:pointer;padding:12px 0}
+  .cko-collapse summary::-webkit-details-marker{display:none}
+  .cko-collapse-sum{display:flex;align-items:center;gap:8px;font-weight:650;line-height:1.35}
+  .cko-collapse.icon-right .cko-collapse-sum{justify-content:space-between}
+  .cko-collapse-mark{margin-left:auto;font-size:18px;line-height:1;opacity:.7}
+  .cko-collapse[open] .cko-collapse-mark{transform:rotate(45deg)}
+  .cko-collapse-body{padding:0 0 12px;color:var(--ck-text);font-size:var(--ck-base-fs);line-height:1.55}
   .cko-choices{display:flex;flex-direction:column;gap:14px;margin:0}
   .cko-axes{display:flex;flex-direction:column;gap:14px}
   .cko-axis{display:flex;flex-direction:column;gap:8px}
@@ -2257,9 +2606,10 @@
   .cko-stock.is-badge{display:inline-flex;padding:2px 8px;border-radius:999px;background:color-mix(in srgb, currentColor 14%, transparent)}
   .cko-stock-mark.is-badge{border-radius:2px}
   .cko-bd{width:100%;box-sizing:border-box;border-top:1px solid var(--ck-divider,#ddd);padding:8px 0;font-size:13px}
+  .cko-accept-breakdown{display:flex;flex-direction:column;align-self:stretch;width:100%;min-width:0;gap:8px}
   .cko-bd-row{display:flex;justify-content:space-between;gap:12px;padding:3px 0}
   .cko-bd-row.sum{border-top:1px solid var(--ck-divider,#ddd);margin-top:6px;padding-top:8px}
-  .cko-bd-bottom{width:100%;box-sizing:border-box}
+  .cko-blk:has(> .cko-bd.full-width){width:100%;align-self:stretch;box-sizing:border-box}
   .cko-disc-preview{margin:12px 0 4px;padding:12px;border:1px solid #d8dde6;border-radius:9px;background:#f8f9fb;color:#2c3440;font-size:11.5px;line-height:1.45}
   .cko-disc-preview-head{display:flex;align-items:center;justify-content:space-between;gap:8px}.cko-disc-preview-head strong{font-size:12.5px}.cko-disc-preview-head span{color:#6a7482;font-size:10.5px}
   .cko-disc-preview p{margin:7px 0 0}.cko-disc-note{color:#6a7482}.cko-disc-error{margin-top:8px;color:#a63b32}
@@ -2275,6 +2625,9 @@
   .cko-banner-err{background:#fdecec;color:#b42318}
   .cko-accept:disabled{opacity:.72;cursor:default}
   .cko-decline{align-self:center;margin:0;border:0;background:none;color:#121927;font:inherit;font-size:14px;font-weight:400;text-decoration:underline;cursor:pointer;padding:0}
+  .cko-decline-width{display:flex;justify-content:center;width:100%;min-width:0}
+  .cko-offers .cko-blk:has(> .cko-decline-width){width:100%;max-width:100%;align-self:stretch}
+  .cko-offers .cko-flow-actions:has(.cko-decline-width){max-width:100%}
   .cko-decline:disabled{opacity:.5;cursor:wait}
   .cko-payment-note{display:flex;align-items:center;justify-content:center;gap:6px;margin:0;color:#121927;font-size:16px;font-weight:400;line-height:1.4;text-align:center}
   .cko-payment-note svg{flex:none;color:currentColor}

@@ -1,0 +1,16 @@
+/* Local experiment only. No business control styles are loaded or changed. */
+#segmented .spec-grid{grid-template-columns:minmax(0,1fr)}
+#segmented .demo{max-width:none}
+.lab-settings{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin:16px 0}
+.lab-settings label{font-size:12px;min-width:0}
+.lab-settings .control{margin-top:6px}
+#selector-panel{position:relative;max-width:100%;min-width:0;margin:24px 0 12px}
+#selector-measure{position:absolute;visibility:hidden;pointer-events:none;top:0;left:0;width:0;max-width:none;height:0;overflow:hidden;padding:0}
+#selector-measure button,.adaptive-segment button{flex:0 0 auto;white-space:nowrap}
+.adaptive-segment button{flex-grow:1}
+#selector-host select{width:100%;text-overflow:ellipsis}
+#selector-reason{font-size:12px;color:#245194}
+.panel-ref code{font-size:11px}
+.panel-presets{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+.panel-presets .preset{min-height:28px;padding:2px 10px;font-size:11px}
+@media(max-width:700px){.lab-settings{grid-template-columns:repeat(2,minmax(0,1fr))}}

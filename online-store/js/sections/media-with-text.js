@@ -16,6 +16,8 @@
     '.mwtx .mwt-media.is-large{aspect-ratio:3/4}',
     '.mwtx .mwt-media video{display:block;width:100%;height:100%;object-fit:cover}',
     '.mwtx .mwt-copy{display:flex;flex-direction:column;min-width:0;min-height:100%}',
+    '.mwtx .mwt-offer-col{display:flex;flex-direction:column;min-width:0;padding:clamp(12px,2vw,24px);gap:16px}.mwt-offer-col>.mwt-copy{flex:1;min-height:0}.mwt-offer-col .ck-repeat-action{padding:0}.mwt-offer-col .ck-repeat-action>div{width:100%;text-align:center}.mwt-offer-actions{display:grid;gap:8px}',
+    '.mwtx.mob .mwt-row.offer-row>.mwt-media{grid-row:1}.mwtx.mob .mwt-row.offer-row>.mwt-offer-col,.mwtx.mob .mwt-row.offer-row>.mwt-copy{grid-row:auto}',
     '.mwtx .mwt-num{font-size:13px;font-weight:700;opacity:.4;margin-bottom:8px}',
     '.mwtx .mwt-bh{font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;opacity:.7;margin-bottom:8px}',
     '.mwtx .mwt-bhead{margin:0 0 12px;line-height:1.15}.mwtx .mwt-bhead p{margin:0}',
@@ -78,8 +80,8 @@
     schema: [
       { sub: 'Content' },
       { key: 'full_width', control: 'toggle', label: 'Full width', default: false },
-      { key: 'section_heading', control: 'text', label: 'Heading', default: '' },
-      { key: 'section_subheading', control: 'text', label: 'Subheading', default: '' },
+      { key: 'section_heading', control: 'richtext', textFormat: 'inline', autoHeight: true, label: 'Heading', default: '' },
+      { key: 'section_subheading', control: 'richtext', textFormat: 'inline', autoHeight: true, label: 'Subheading', default: '' },
       { key: 'heading_alignment', control: 'segmented', label: 'Heading alignment', default: 'center', options: [{ value: 'left', label: 'Left' }, { value: 'center', label: 'Center' }, { value: 'right', label: 'Right' }] },
       { key: 'heading_size', control: 'select', label: 'Heading size', default: 'medium', options: [
         { value: 'small', label: 'Small' },
@@ -110,11 +112,13 @@
         { key: 'image_width', control: 'range', label: 'Image width', min: 30, max: 60, step: 1, unit: '%', default: 45 },
         { key: 'image_position', control: 'segmented', label: 'Image position', default: 'left', options: [{ value: 'left', label: 'Left' }, { value: 'right', label: 'Right' }] },
         { key: 'content_position', control: 'select', label: 'Content position', default: 'top-left', options: CONTENT_POS },
-        { key: 'subheading', control: 'text', label: 'Subheading', default: '' },
-        { key: 'heading', control: 'richtext', label: 'Heading', default: '' },
-        { key: 'heading_size', control: 'range', label: 'Heading size', min: 0, max: 48, step: 1, unit: 'px', default: 0,
-          info: '0 = theme heading size. Block-level override.' },
+        { key: 'subheading', control: 'richtext', textFormat: 'inline', autoHeight: true, label: 'Subheading', default: '' },
+        { key: 'heading', control: 'richtext', inlineHtml: true, autoHeight: true, label: 'Heading', default: '' },
+        { key: 'heading_size', control: 'range', label: 'Heading size', min: 0, max: 48, step: 1, unit: 'px', default: 18,
+          info: 'Defaults to Theme › Typography › Heading font size. Templates may set an explicit size.' },
         { key: 'content', control: 'richtext', label: 'Content', default: '' },
+        { key:'show_offer_buttons',label:'Show offer buttons',control:'toggle',default:false,refreshPanel:true,visibleWhen:(_s,c)=>!!c?.isOffer },
+        ...[['offer_accept_label','Accept button text'],['offer_guarantee','Guarantee text'],['offer_decline_label','Decline button text']].map(([key,label])=>({key,label,control:'text',default:'',visibleWhen:(s,c)=>!!c?.isOffer && !!s.show_offer_buttons})),
         { key: 'button_text', control: 'text', label: 'Button text', default: '' },
         { key: 'button_url', control: 'url', label: 'Button URL', default: '' },
         { key: 'button_style', control: 'select', label: 'Button style', default: 'text', options: [{ value: 'primary', label: 'Primary' }, { value: 'secondary', label: 'Secondary' }, { value: 'text', label: 'Text link' }, { value: 'underline', label: 'Underline link' }] },
@@ -129,14 +133,14 @@
       ],
       defaults: () => ({
         image: OS.sample.IMG.iwt, video: '', image_ratio: 'medium', image_width: 45, image_position: 'left', content_position: 'top-left',
-        heading: 'A heading for this block', heading_size: 0, content: 'Add a paragraph of supporting copy to describe this feature or product story.',
+        heading: 'A heading for this block', heading_size: (typeof OS.themeHeadingSize === 'function' ? OS.themeHeadingSize(18) : 18), content: 'Add a paragraph of supporting copy to describe this feature or product story.',
         button_text: 'Learn more', button_url: '#', button_style: 'text', button_size: 'medium',
         background: 'transparent', text: '', button_background: '', button_text_color: '', media_border_radius: 0, open_new_tab: false,
       }),
     },
     defaultBlocks: () => ([
-      { id: OS.uid('mwt'), kind: 'image', hidden: false, settings: { image: OS.sample.IMG.iwt, image_ratio: 'medium', image_width: 45, image_position: 'left', content_position: 'top-left', subheading: 'The science of comfort', heading: 'Engineered for your body', heading_size: 0, content: 'Our linen-feel fabric is breathable, lightweight and designed to move with you all day long.', button_text: 'Explore the technology', button_url: '#', button_style: 'text', button_size: 'medium', media_border_radius: 0 } },
-      { id: OS.uid('mwt'), kind: 'image', hidden: false, settings: { image: OS.sample.IMG.cat3 || OS.sample.IMG.iwt, image_ratio: 'medium', image_width: 45, image_position: 'right', content_position: 'top-left', subheading: 'Made to last', heading: 'Considered, not disposable', heading_size: 0, content: 'Every piece is built from durable materials and finished by hand, so it stays with you season after season.', button_text: 'Our story', button_url: '#', button_style: 'underline', button_size: 'medium', media_border_radius: 0 } },
+      { id: OS.uid('mwt'), kind: 'image', hidden: false, settings: { image: OS.sample.IMG.iwt, image_ratio: 'medium', image_width: 45, image_position: 'left', content_position: 'top-left', subheading: 'The science of comfort', heading: 'Engineered for your body', heading_size: (typeof OS.themeHeadingSize === 'function' ? OS.themeHeadingSize(18) : 18), content: 'Our linen-feel fabric is breathable, lightweight and designed to move with you all day long.', button_text: 'Explore the technology', button_url: '#', button_style: 'text', button_size: 'medium', media_border_radius: 0 } },
+      { id: OS.uid('mwt'), kind: 'image', hidden: false, settings: { image: OS.sample.IMG.cat3 || OS.sample.IMG.iwt, image_ratio: 'medium', image_width: 45, image_position: 'right', content_position: 'top-left', subheading: 'Made to last', heading: 'Considered, not disposable', heading_size: (typeof OS.themeHeadingSize === 'function' ? OS.themeHeadingSize(18) : 18), content: 'Every piece is built from durable materials and finished by hand, so it stays with you season after season.', button_text: 'Our story', button_url: '#', button_style: 'underline', button_size: 'medium', media_border_radius: 0 } },
     ]),
     render: function (s, blocks, ctx) {
       const t = ctx.tokens, mob = ctx.mob;
@@ -152,10 +156,10 @@
       const customCss = s.custom_css ? '<style>' + String(s.custom_css).replace(/<\/style/gi, '<\\/style') + '</style>' : '';
       const secHeadBase = SECTION_HEAD_SIZE[s.heading_size] || SECTION_HEAD_SIZE.medium;
       const secHeadPx = OS.headingSize(t, mob ? Math.round(secHeadBase * 0.76) : secHeadBase);
-      const heading = s.section_heading
+      const heading = s.section_heading || (ctx.surface==='checkout' && ['upsell','downsell'].includes(ctx.checkoutPage) && s.section_subheading)
         ? '<div class="mwt-shead" style="text-align:' + (mob ? 'center' : s.heading_alignment) + '">' +
-          (s.section_subheading ? '<div class="mwt-ssub" style="text-align:inherit">' + OS.esc(s.section_subheading) + '</div>' : '') +
-          '<h2 style="font-family:' + OS.headingFamily(t) + ';font-size:' + secHeadPx + 'px">' + OS.esc(s.section_heading) + '</h2></div>'
+          (s.section_subheading ? '<div class="mwt-ssub" style="text-align:inherit">' + BSRichText.textMarkup(s, 'section_subheading') + '</div>' : '') +
+          '<h2 style="font-family:' + OS.headingFamily(t) + ';font-size:' + secHeadPx + 'px">' + BSRichText.textMarkup(s, 'section_heading') + '</h2></div>'
         : '';
       const btnHtml = (b, blockText) => {
         if (!b.button_text) return '';
@@ -189,24 +193,29 @@
         const mediaRad = b.media_border_radius == null ? themeRad : OS.clamp(b.media_border_radius, 0, 40, 0);
         const blockText = OS.col(b.text, text);
         const blockBg = OS.bgOrTransparent(b.background);
-        const poster = b.image || OS.sample.IMG.iwt;
+        const offer=['upsell','downsell'].includes(ctx.checkoutPage) && ctx.surface==='checkout';
+        const poster = b.image || (offer?'':OS.sample.IMG.iwt);
         const ratioTier = IMAGE_RATIO_TIER[b.image_ratio] || IMAGE_RATIO_TIER.medium;
         const mediaClass = 'mwt-media is-' + ratioTier;
         const media = (b.video && String(b.video).trim())
           ? '<div class="' + mediaClass + '" style="border-radius:' + mediaRad + 'px"><video src="' + OS.esc(b.video) + '" poster="' + OS.esc(poster) + '" playsinline muted loop autoplay></video></div>'
-          : '<div class="' + mediaClass + '" style="background-image:url(' + OS.esc(poster) + ');border-radius:' + mediaRad + 'px"></div>';
+          : !poster ? '' : '<div class="' + mediaClass + '" style="background-image:url(' + OS.esc(poster) + ');border-radius:' + mediaRad + 'px"></div>';
         const headHtml = richOrText(b.heading);
         const headPx = (Number(b.heading_size) > 0)
           ? OS.clamp(b.heading_size, 12, 48, mob ? 22 : 28)
           : OS.headingSize(t, mob ? 22 : 28);
         const txt = '<div class="mwt-copy" style="' + posStyle(b.content_position) + ';color:' + blockText + (blockBg && blockBg !== 'transparent' ? ';background:' + blockBg + ';padding:16px;border-radius:8px' : '') + '">' +
           (s.show_block_numbers ? '<div class="mwt-num">' + String(i + 1).padStart(2, '0') + ' / ' + String(list.length).padStart(2, '0') + '</div>' : '') +
-          (b.subheading ? '<div class="mwt-bh">' + OS.esc(b.subheading) + '</div>' : '') +
+          (b.subheading ? '<div class="mwt-bh">' + BSRichText.textMarkup(b, 'subheading') + '</div>' : '') +
           (headHtml ? '<div class="mwt-bhead" style="font-family:' + OS.headingFamily(t) + ';font-size:' + headPx + 'px">' + headHtml + '</div>' : '') +
           (b.content ? '<div class="mwt-rich">' + b.content + '</div>' : '') + btnHtml(b, blockText) + '</div>';
         const cols = b.image_position === 'right' ? ('1fr ' + iw + '%') : (iw + '% 1fr');
-        const inner = b.image_position === 'right' ? txt + media : media + txt;
-        return '<div class="mwt-row" data-block-id="' + OS.esc(b0.id) + '" style="grid-template-columns:' + cols + ';gap:' + contentGap + 'px;margin-bottom:' + gap + 'px">' + inner + '</div>';
+        const actions = offer && s._offerAvailable && b.show_offer_buttons ?
+          window.OS_SECTIONS['checkout-offer-accept'].render({label:b.offer_accept_label?.trim(),guarantee:b.offer_guarantee?.trim(),accept_width:100}) +
+          (b.offer_decline_label?.trim()?window.OS_SECTIONS['checkout-offer-decline'].render({label:b.offer_decline_label.trim(),decline_width:100}):'') : '';
+        const col=actions?'<div class="mwt-offer-col">'+txt+'<div class="mwt-offer-actions">'+actions+'</div></div>':txt;
+        const inner = b.image_position === 'right' && !(offer&&mob) ? col + media : media + col;
+        return '<div class="mwt-row'+(offer?' offer-row':'')+'" data-block-id="' + OS.esc(b0.id) + '" style="grid-template-columns:' + (media?cols:'1fr') + ';gap:' + contentGap + 'px;margin-bottom:' + gap + 'px">' + inner + '</div>';
       }).join('');
       return customCss + '<div class="mwtx' + (mob ? ' mob' : '') + '" style="background:' + bg + ';color:' + text + ';font-family:' + OS.bodyFamily(t) + ';padding:' + padV + 'px ' + padX + '">' +
         '<div style="max-width:100%;margin:0 auto">' + heading + (list.length ? rows : '<div style="text-align:center;opacity:.5;font-size:13px;padding:24px">Add an image block.</div>') + '</div></div>';

@@ -50,7 +50,7 @@
       '</button>'
     ).join('');
     // Online paragraph control: compact Aa + chevron (not the word "Paragraph")
-    return '<div class="bs-rt-block-wrap i18n-skip">' +
+    return '<div class="bs-rt-block-wrap">' +
       '<button type="button" class="bs-rt-block-btn" data-rt-block-toggle title="Paragraph" aria-label="Paragraph"' + (disabled ? ' disabled' : '') + '>' +
         '<span class="bs-rt-aa" aria-hidden="true">Aa</span>' + I.chevron +
       '</button>' +
@@ -58,19 +58,19 @@
     '</div>';
   }
 
-  function morePanelHtml(disabled) {
+  function morePanelHtml(disabled, omitIcon) {
     // Collapsed remainder: Text color / Highlight / Insert icon
     return '<div class="bs-rt-more-panel" hidden data-rt-more-panel>' +
       '<div class="bs-rt-more-row">' +
         btn('foreColor', 'Text color', I.textColor, disabled) +
         btn('hiliteColor', 'Highlight', I.highlighter, disabled) +
-        btn('insertIcon', 'Insert icon', I.icon, disabled) +
+        (omitIcon ? '' : btn('insertIcon', 'Insert icon', I.icon, disabled)) +
       '</div>' +
     '</div>';
   }
 
   function varBtnHtml(disabled) {
-    return '<button type="button" class="bs-rt-btn bs-rt-var" data-rt-cmd="insertVariable" title="Insert variable"' +
+    return '<button type="button" class="bs-rt-btn bs-rt-var" data-rt-cmd="insertVariable" aria-haspopup="menu" aria-label="Insert variable" title="Insert variable"' +
       (disabled ? ' disabled' : '') + '><span class="bs-rt-var-mark">{ }</span></button>';
   }
 
@@ -148,6 +148,34 @@
     return new DOMParser().parseFromString(cleanTitle(value.html), 'text/html').body.textContent;
   }
 
+  // Untouched legacy strings remain literal text, even when they look like HTML.
+  // Edited headings use {html}; edited descriptions use an HTML string.
+  function textMarkup(settings, key, fallback, transform) {
+    const value = settings[key];
+    if (value && typeof value === 'object') return titleHtml(value);
+    if (value && settings[key + '_format'] === 'html') return bodyMarkup(value, transform);
+    return esc(transform ? transform(value || fallback || '') : value || fallback || '');
+  }
+
+  function bodyMarkup(html, transform) {
+    const doc = new DOMParser().parseFromString(String(html || ''), 'text/html');
+    function walk(n) {
+      if (n.nodeType === 3) return esc(transform ? transform(n.textContent) : n.textContent);
+      if (n.nodeType !== 1 || /^(SCRIPT|STYLE|SVG|MATH|IFRAME|OBJECT|TEMPLATE)$/.test(n.tagName)) return '';
+      const content = Array.from(n.childNodes).map(walk).join('');
+      const tag = n.tagName.toLowerCase();
+      if (tag === 'br') return '<br>';
+      if (!/^(p|div|h[1-6]|b|strong|i|em|ol|ul|li|a|span|font)$/.test(tag)) return content;
+      const href = n.getAttribute('href');
+      const style = doc.createElement('span').style;
+      for (const prop of ['color', 'background-color', 'font-weight', 'font-style']) style.setProperty(prop, n.style.getPropertyValue(prop));
+      if (tag === 'font' && n.hasAttribute('color')) style.color = n.getAttribute('color');
+      return '<' + tag + (tag === 'a' && safeTitleUrl(href) ? ' href="' + esc(href) + '"' : '') +
+        (style.cssText ? ' style="' + esc(style.cssText) + '"' : '') + '>' + content + '</' + tag + '>';
+    }
+    return Array.from(doc.body.childNodes).map(walk).join('');
+  }
+
   function render(opts) {
     opts = opts || {};
     const id = opts.id || ('bs-rt-' + Math.random().toString(36).slice(2, 10));
@@ -175,7 +203,7 @@
 
     const editor = connected
       ? ('<div class="bs-rt-editor is-bound" data-rt-editor data-rt-bound="1">' + sourcePill + '</div>')
-      : ('<div class="bs-rt-editor" contenteditable="true" data-rt-editor data-placeholder="' + esc(placeholder) + '">' + html + '</div>');
+      : ('<div class="bs-rt-editor i18n-skip" role="textbox" aria-label="' + esc(opts.label || placeholder) + '" aria-multiline="' + !inlineTitle + '" contenteditable="true" data-rt-editor data-placeholder="' + esc(placeholder) + '">' + html + '</div>');
 
     return '<div class="bs-richtext' + (connected ? ' is-bound' : '') + (autoHeight ? ' is-autoheight' : '') + (tall ? ' is-tall' : '') +
       (hasVars ? ' has-vars' : '') + '" data-rt-root data-rt-id="' + esc(id) + '" data-rt-source-label="' + esc(sourceLabel) + '"' +
@@ -189,10 +217,10 @@
         (inlineTitle ? '' : btn('insertUnorderedList', 'Bulleted list', I.bullet, disabled) +
         btn('insertOrderedList', 'Numbered list', I.number, disabled)) +
         btn('createLink', 'Insert link', I.link, disabled) +
-        (hasVars && !inlineTitle ? varBtnHtml(disabled) : '') +
+        (hasVars ? varBtnHtml(disabled) : '') +
         (inlineTitle ? '' : '<span class="bs-rt-more-wrap">' +
           btn('more', 'More formatting', I.more, disabled) +
-          morePanelHtml(disabled) +
+          morePanelHtml(disabled, opts.omitIcon) +
         '</span>') +
       '</div>' +
       editor +
@@ -330,12 +358,14 @@
     if (typeof sync === 'function') sync();
   }
 
-  function openVariablePicker(anchor, editor, variables, sync) {
+  function openVariablePicker(anchor, editor, variables, sync, savedRange) {
     closeAllPops();
     const list = Array.isArray(variables) ? variables : [];
     if (!list.length) return;
     const pop = document.createElement('div');
-    pop.className = 'bs-rt-var-pop i18n-skip';
+    const range = saveEditorSelection(editor) || savedRange || document.createRange();
+    if (!editor.contains(range.commonAncestorContainer)) { range.selectNodeContents(editor); range.collapse(false); }
+    pop.className = 'bs-rt-var-pop';
     pop.setAttribute('role', 'menu');
     pop.innerHTML = '<div class="bs-rt-icon-title">Insert variable</div>' +
       list.map((v) => {
@@ -349,8 +379,14 @@
     const rect = anchor.getBoundingClientRect();
     pop.style.left = Math.max(8, Math.min(rect.left, window.innerWidth - 280)) + 'px';
     pop.style.top = (rect.bottom + 6) + 'px';
+    if (pop.getBoundingClientRect().bottom > innerHeight) pop.style.top = Math.max(4, rect.top - pop.offsetHeight - 4) + 'px';
+    pop.addEventListener('keydown', e => {
+      if (e.key === 'Escape') { pop.remove(); restoreEditorSelection(editor, range); }
+    });
+    pop.querySelector('button').focus({ preventScroll: true });
     pop.querySelectorAll('[data-rt-var]').forEach((b) => {
       b.onclick = () => {
+        restoreEditorSelection(editor, range);
         insertPlainToken(editor, b.getAttribute('data-rt-var'), sync);
         pop.remove();
       };
@@ -603,6 +639,8 @@
     const inlineTitle = el.hasAttribute('data-rt-inline-title');
     const autoHeight = el.getAttribute('data-rt-autoheight') === '1' || !!opts.autoHeight;
     const variables = Array.isArray(opts.variables) ? opts.variables : [];
+    let lastTextRange = null;
+    editor.addEventListener('focusout', () => { lastTextRange = saveEditorSelection(editor) || lastTextRange; });
     if (autoHeight) el.classList.add('is-autoheight');
     const sync = () => {
       if (bound) return;
@@ -693,8 +731,8 @@
     const syncBlockUI = () => {
       const hit = BLOCK_OPTS.find((o) => o.value === currentBlock) || BLOCK_OPTS[0];
       if (blockToggle) {
-        blockToggle.title = hit.label;
-        blockToggle.setAttribute('aria-label', hit.label);
+        blockToggle.title = global.I18N?.t?.(hit.label) || hit.label;
+        blockToggle.setAttribute('aria-label', blockToggle.title);
       }
       if (blockMenu) {
         blockMenu.querySelectorAll('[data-rt-block]').forEach((item) => {
@@ -826,12 +864,12 @@
           return;
         }
         if (cmd === 'insertVariable') {
-          openVariablePicker(button, editor, variables, sync);
+          openVariablePicker(button, editor, variables, sync, lastTextRange);
           return;
         }
         if (cmd === 'createLink') {
-          const url = window.prompt('Link URL', 'https://');
-          if (url) exec(cmd, url);
+          const url = window.prompt(global.I18N?.t?.('Link URL') || 'Link URL', 'https://');
+          if (safeTitleUrl(url)) exec(cmd, url.trim());
         } else if (cmd === 'foreColor' || cmd === 'hiliteColor') {
           openColorPop(button, cmd);
           return;
@@ -965,6 +1003,7 @@
   }
 
   global.BSRichText = {
+    textMarkup, bodyMarkup,
     titleHtml: titleHtml,
     titleText: titleText,
     cleanTitle: cleanTitle,

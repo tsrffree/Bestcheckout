@@ -80,6 +80,35 @@
     return pad(p.minutes) + ':' + pad(p.seconds);
   }
 
+  /* Upsell/Downsell banner: `2 Days 03:04:05` / `1 Day 03:04:05`; under 1 day drop the day unit. */
+  const offerLabelDefaults = { days: 'Days', hours: 'Hours', minutes: 'Minutes', seconds: 'Seconds' };
+  function offerLabel(unit, value) {
+    return value == null || !String(value).trim() ? offerLabelDefaults[unit] : String(value);
+  }
+
+  const previewDeadlines = new WeakMap();
+  const offerLabelsVisible = (s, ctx) => !isOfferCtx(ctx) || !!s.offer_unit_labels;
+
+  function offerUnitGroups(s, remain) {
+    const parts = partsFromSec(remain);
+    return '<span class="ckcd-offer-time ckcd-offer-groups">' + ['days', 'hours', 'minutes', 'seconds'].map(unit =>
+      '<span class="ckcd-offer-group" data-offer-unit="' + unit + '"' + (unit === 'days' && !parts.days ? ' hidden' : '') + '>' +
+      '<b>' + pad(parts[unit]) + '</b><small>' + esc(offerLabel(unit, s['label_' + unit])) + '</small></span>'
+    ).join('') + '</span>';
+  }
+
+  function formatOfferBannerRemain(remain, total, dayLabel) {
+    const p = partsFromSec(remain);
+    const u = unitsFor(total);
+    const clock = (u.indexOf('days') >= 0 || u.indexOf('hours') >= 0)
+      ? pad(p.hours) + ':' + pad(p.minutes) + ':' + pad(p.seconds)
+      : pad(p.minutes) + ':' + pad(p.seconds);
+    if (u.indexOf('days') >= 0 && p.days > 0) {
+      return p.days + ' ' + (p.days === 1 && dayLabel === 'Days' ? 'Day' : dayLabel) + ' ' + clock;
+    }
+    return clock;
+  }
+
   function resolveHex(val, fallback) {
     if (val == null || val === '') return fallback;
     if (typeof val === 'string' && (val.charAt(0) === '#' || val === 'transparent')) return val;
@@ -194,10 +223,12 @@
       { key: 'timer_text', label: 'Timer text', control: 'text', default: 'Offer expires in:', align: 'new' },
 
       { sub: 'Timer labels', align: 'new' },
+      { info: 'Unit labels are optional. Leave a label blank to use its default. To change the timer length, edit Duration.', visibleWhen: (_s, ctx) => isOfferCtx(ctx) },
+      { key: 'offer_unit_labels', label: 'Show time unit labels', control: 'toggle', default: false, refreshPanel: true, visibleWhen: (_s, ctx) => isOfferCtx(ctx) },
       { key: 'label_days', label: 'Days label', control: 'text', default: 'Days', placeholder: 'Days', align: 'new', layout: 'grid2', grid: 'labels' },
-      { key: 'label_hours', label: 'Hours label', control: 'text', default: 'Hours', placeholder: 'Hours', align: 'new', layout: 'grid2', grid: 'labels' },
-      { key: 'label_minutes', label: 'Minutes label', control: 'text', default: 'Minutes', placeholder: 'Minutes', align: 'new', layout: 'grid2', grid: 'labels' },
-      { key: 'label_seconds', label: 'Seconds label', control: 'text', default: 'Seconds', placeholder: 'Seconds', align: 'new', layout: 'grid2', grid: 'labels' },
+      { key: 'label_hours', label: 'Hours label', control: 'text', default: 'Hours', placeholder: 'Hours', align: 'new', layout: 'grid2', grid: 'labels', visibleWhen: offerLabelsVisible },
+      { key: 'label_minutes', label: 'Minutes label', control: 'text', default: 'Minutes', placeholder: 'Minutes', align: 'new', layout: 'grid2', grid: 'labels', visibleWhen: offerLabelsVisible },
+      { key: 'label_seconds', label: 'Seconds label', control: 'text', default: 'Seconds', placeholder: 'Seconds', align: 'new', layout: 'grid2', grid: 'labels', visibleWhen: offerLabelsVisible },
 
       { sub: 'Design', align: 'update', visibleWhen: (_s, ctx) => isOfferCtx(ctx) },
       {
@@ -215,6 +246,8 @@
       {
         key: 'timer_layout', label: 'Layout', control: 'select', default: 'horizontal', align: 'update', refreshPanel: true,
         visibleWhen: (_s, ctx) => isOfferCtx(ctx),
+        syncWhen: (layout, s) => ['left', 'right', 'above', 'below'].includes(s.text_position)
+          ? { text_position: normalizeTextPos(layout, s.text_position) } : {},
         options: [
           { value: 'horizontal', label: 'Horizontal' },
           { value: 'vertical', label: 'Vertical' },
@@ -223,12 +256,9 @@
       {
         key: 'text_position', label: 'Text position', control: 'select', default: 'left', align: 'update',
         visibleWhen: (_s, ctx) => isOfferCtx(ctx),
-        options: (s) => {
-          const layout = s.timer_layout === 'vertical' ? 'vertical' : 'horizontal';
-          const next = normalizeTextPos(layout, s.text_position || 'left');
-          if (s.text_position !== next) s.text_position = next;
-          return textPosOptions(layout);
-        },
+        coerce: (value, s) => ['left', 'right', 'above', 'below'].includes(value)
+          ? normalizeTextPos(s.timer_layout, value) : value,
+        options: (s) => textPosOptions(s.timer_layout),
       },
       {
         key: 'text_alignment', label: 'Text alignment', control: 'select', default: 'center', align: 'update',
@@ -440,6 +470,14 @@
       const storageKey = 'ckcd-remain:' + ((ctx && ctx.checkoutPage) || 'page');
 
       const inEditor = !!(document.querySelector('.os-builder') || location.hash.indexOf('/online-store/edit/') >= 0);
+      let deadline;
+      if (isOffer && inEditor && settings) {
+        const now = Date.now();
+        const previous = previewDeadlines.get(settings);
+        deadline = previous && previous.total === total ? previous.end : now + remain * 1000;
+        previewDeadlines.set(settings, { total, end: deadline });
+        remain = Math.max(0, Math.ceil((deadline - now) / 1000));
+      }
       if (start === 'once_per_session' && !inEditor) {
         try {
           const saved = sessionStorage.getItem(storageKey);
@@ -482,7 +520,7 @@
       el._ckcdT = setInterval(() => {
         if (!document.body.contains(el)) { clearInterval(el._ckcdT); return; }
         if (remain <= 0) { clearInterval(el._ckcdT); onExpire(); return; }
-        remain--;
+        remain = deadline == null ? remain - 1 : Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
         tickUi();
         if (remain <= 0) { clearInterval(el._ckcdT); onExpire(); }
       }, 1000);
@@ -514,11 +552,13 @@
       ico = '<span class="ckcd-offer-ico">' + ICONS[icoKey] + '</span>';
     }
 
+    const dayLabel = offerLabel('days', s.label_days);
     let body;
     if (expired && showMsg) {
       body = '<div class="ckcd-offer-expired">' + ico + '<span>' + esc(expMsg) + '</span></div>';
     } else {
-      const time = '<span class="ckcd-offer-time" data-ckcd-simple>' + esc(formatSimpleRemain(remain, total)) + '</span>';
+      const time = s.offer_unit_labels ? offerUnitGroups(s, remain) :
+        '<span class="ckcd-offer-time" data-ckcd-simple>' + esc(formatOfferBannerRemain(remain, total, dayLabel)) + '</span>';
       const label = '<span class="ckcd-offer-label">' + esc(timerCopy) + '</span>';
       let pair;
       if (layout === 'vertical') {
@@ -539,6 +579,7 @@
         '" data-page="' + esc(page) + '" data-preview="' + (previewExpired ? '1' : '0') +
         '" data-show-exp="' + (showMsg ? '1' : '0') +
         '" data-exp-msg="' + esc(expMsg) +
+        '" data-ldays="' + esc(dayLabel) +
         '" data-live-bg="' + esc(live.bg) + '" data-live-fg="' + esc(live.fg) + '" data-live-bd="' + esc(live.border) +
         '" data-exp-bg="' + esc(exp.bg) + '" data-exp-fg="' + esc(exp.fg) + '" data-exp-bd="' + esc(exp.border) + '">' +
         body +
@@ -734,7 +775,16 @@
       return;
     }
     const simple = root.querySelector('[data-ckcd-simple]');
-    if (simple) simple.textContent = formatSimpleRemain(remain, total);
+    if (simple) {
+      simple.textContent = formatOfferBannerRemain(remain, total, root.getAttribute('data-ldays') || 'Days');
+    } else {
+      const parts = partsFromSec(remain);
+      root.querySelectorAll('[data-offer-unit]').forEach(group => {
+        const unit = group.dataset.offerUnit;
+        group.hidden = unit === 'days' && !parts.days;
+        group.firstElementChild.textContent = pad(parts[unit]);
+      });
+    }
   }
 
   OS.css('ckcd', `
@@ -769,6 +819,11 @@
   .ckcd-align-left .ckcd-offer-stack{align-items:flex-start;text-align:left}
   .ckcd-offer-label{font-weight:600}
   .ckcd-offer-time{font-variant-numeric:tabular-nums;font-weight:700;letter-spacing:.02em}
+  .ckcd-offer-groups{display:inline-flex;min-width:0;gap:.85em}
+  .ckcd-offer-group{position:relative;min-width:0;text-align:center;display:grid}
+  .ckcd-offer-group[hidden]{display:none}
+  .ckcd-offer-group:not(:last-child)::after{content:':';position:absolute;left:100%;width:.85em;top:0}
+  .ckcd-offer-group small{font-size:.8em;font-weight:400;overflow-wrap:anywhere}
   .ckcd-offer-expired{display:flex;align-items:center;justify-content:center;gap:8px;font-weight:600}
   `);
 })();

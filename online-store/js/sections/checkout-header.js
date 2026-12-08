@@ -26,7 +26,7 @@
       { key: 'secure_text', label: 'Text', control: 'text', default: 'SSL secure', placeholder: 'Please enter', visibleWhen: (v) => !!v.show_secure_badge },
       { sub: 'Contact' },
       { key: 'show_contact_info', label: 'Show contact', control: 'toggle', default: false },
-      { key: 'contact_title', label: 'Title', control: 'text', default: '', placeholder: 'Please enter', visibleWhen: (v) => !!v.show_contact_info },
+      { key: 'contact_title', label: 'Title', control: 'richtext', textFormat: 'inline', autoHeight: true, default: '', placeholder: 'Please enter', visibleWhen: (v) => !!v.show_contact_info },
       { key: 'contact_email', label: 'Email', control: 'text', default: '', placeholder: 'Please enter', visibleWhen: (v) => !!v.show_contact_info },
       { key: 'contact_phone', label: 'Phone', control: 'text', default: '', placeholder: 'Please enter', visibleWhen: (v) => !!v.show_contact_info },
       // Cart is meaningless on the Thank you page (order already placed), so the whole Cart
@@ -78,7 +78,7 @@
           '</div>' : '';
       const contact = (s.show_contact_info && (s.contact_title || s.contact_email || s.contact_phone) && !mob)
         ? '<div class="ck-h-contact" style="color:' + accent + '">' +
-            (s.contact_title ? '<span class="ck-h-ct" style="color:' + txt + '">' + esc(s.contact_title) + '</span>' : '') +
+            (s.contact_title ? '<span class="ck-h-ct" style="color:' + txt + '">' + BSRichText.textMarkup(s, 'contact_title') + '</span>' : '') +
             ccLinks +
           '</div>' : '';
 

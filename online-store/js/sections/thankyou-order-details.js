@@ -12,7 +12,7 @@
     name: 'Order details', icon: 'layers', pinned: true,
     schema: [
       { sub: 'Content' },
-      { key: 'heading', label: 'Heading', control: 'text', default: 'Order details' },
+      { key: 'heading', label: 'Heading', control: 'richtext', textFormat: 'inline', autoHeight: true, default: 'Order details' },
       { key: 'show_contact_information', label: 'Show contact information', control: 'toggle', default: true },
       { key: 'show_shipping_address', label: 'Show shipping address', control: 'toggle', default: true },
       { key: 'show_shipping_method', label: 'Show shipping method', control: 'toggle', default: true },
@@ -66,7 +66,7 @@
 
       return '<div class="cksec tyod">' +
         '<div class="tyod-card" style="' + cardStyle + '">' +
-          (s.heading ? '<h3 class="tyod-head">' + esc(s.heading) + '</h3>' : '') +
+          (s.heading ? '<h3 class="tyod-head">' + BSRichText.textMarkup(s, 'heading') + '</h3>' : '') +
           grid +
         '</div>' +
         (s.custom_css ? '<style>' + s.custom_css + '</style>' : '') +

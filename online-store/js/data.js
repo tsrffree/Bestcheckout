@@ -206,9 +206,10 @@
   // ---------- sample platform resources (drive product/collection/menu/blog/page pickers) ----------
   const SAMPLE = {
     products: [
-      { id: 'p1', title: 'Linen-feel wide pants', vendor: 'Aura Studio', price: 32.99, compareAt: 45.0, rating: 4.8, reviews: 214, image: IMG.p1, swatches: ['#2b2f36', '#c8b6a6', '#d9d2c5'] },
-      { id: 'p2', title: 'Soft rib tee', status: 'draft', vendor: 'Aura Studio', price: 18.99, compareAt: 26.0, rating: 4.6, reviews: 98, image: IMG.p2, swatches: ['#1b3a2b', '#eae3d6'] },
-      { id: 'p3', title: 'Editorial shell dress', vendor: 'Aura Studio', price: 41.5, compareAt: 58.0, rating: 4.9, reviews: 176, image: IMG.p3, swatches: ['#3a3f4a', '#9fb0a0', '#d8c3a5'],
+      // productType mirrors Shopify product.type; Offer Product type rule + type picker share this catalog.
+      { id: 'p1', title: 'Linen-feel wide pants', productType: 'Apparel', vendor: 'Aura Studio', price: 32.99, compareAt: 45.0, rating: 4.8, reviews: 214, image: IMG.p1, swatches: ['#2b2f36', '#c8b6a6', '#d9d2c5'] },
+      { id: 'p2', title: 'Soft rib tee', productType: 'Apparel', status: 'draft', vendor: 'Aura Studio', price: 18.99, compareAt: 26.0, rating: 4.6, reviews: 98, image: IMG.p2, swatches: ['#1b3a2b', '#eae3d6'] },
+      { id: 'p3', title: 'Editorial shell dress', productType: 'Apparel', vendor: 'Aura Studio', price: 41.5, compareAt: 58.0, rating: 4.9, reviews: 176, image: IMG.p3, swatches: ['#3a3f4a', '#9fb0a0', '#d8c3a5'], tags: ['tag__hot_Best seller', 'tag__new_Limited'],
         subscription: { status: 'active', interval: { every: 1, unit: 'month' }, discount: { type: 'percent', value: 5 } },
         variants: [
           { id: 'p3-blk-m', title: 'Black / M', price: 41.5, compareAt: 58.0 },
@@ -216,29 +217,29 @@
           { id: 'p3-snd-m', title: 'Sand / M', price: 44.0, compareAt: 60.0 },
           { id: 'p3-grn-l', title: 'Sage / L', price: 44.0, compareAt: 60.0 },
         ] },
-      { id: 'p4', title: 'Street denim jacket', status: 'draft', vendor: 'Aura Studio', price: 54.0, compareAt: 72.0, rating: 4.7, reviews: 132, image: IMG.p4, swatches: ['#33415c', '#1b1f24'],
+      { id: 'p4', title: 'Street denim jacket', productType: 'Apparel', status: 'draft', vendor: 'Aura Studio', price: 54.0, compareAt: 72.0, rating: 4.7, reviews: 132, image: IMG.p4, swatches: ['#33415c', '#1b1f24'],
         variants: [
           { id: 'p4-ind-m', title: 'Indigo / M', price: 54.0, compareAt: 72.0 },
           { id: 'p4-ind-l', title: 'Indigo / L', price: 56.0, compareAt: 74.0 },
           { id: 'p4-blk-m', title: 'Black / M', price: 58.0, compareAt: 76.0 },
         ] },
-      { id: 'p5', title: 'Crewneck sweater', vendor: 'Aura Studio', price: 44.0, compareAt: 0, rating: 4.5, reviews: 64, image: IMG.p5, swatches: ['#6b705c', '#cb997e'] },
-      { id: 'p6', title: 'Pleated midi skirt', vendor: 'Aura Studio', price: 38.0, compareAt: 49.0, rating: 4.4, reviews: 51, image: IMG.p6, swatches: ['#1b1f24', '#b08968'] },
-      { id: 'p7', title: 'Canvas weekender tote', vendor: 'Aura Studio', price: 29.0, compareAt: 39.0, rating: 4.7, reviews: 83, image: IMG.cat1, swatches: ['#b08968', '#2b2f36'] },
-      { id: 'p8', title: 'Everyday rib socks · 3 pack', vendor: 'Aura Studio', price: 16.0, compareAt: 24.0, rating: 4.6, reviews: 119, image: IMG.cat2, swatches: ['#eae3d6', '#1b1f24'] },
-      { id: 'p9', title: 'Mini canvas pouch', vendor: 'Aura Studio', price: 14.0, compareAt: 19.0, rating: 4.5, reviews: 72, image: IMG.p1, swatches: ['#c8b6a6', '#2b2f36'],
+      { id: 'p5', title: 'Crewneck sweater', productType: 'Apparel', vendor: 'Aura Studio', price: 44.0, compareAt: 0, rating: 4.5, reviews: 64, image: IMG.p5, swatches: ['#6b705c', '#cb997e'] },
+      { id: 'p6', title: 'Pleated midi skirt', productType: 'Apparel', vendor: 'Aura Studio', price: 38.0, compareAt: 49.0, rating: 4.4, reviews: 51, image: IMG.p6, swatches: ['#1b1f24', '#b08968'] },
+      { id: 'p7', title: 'Canvas weekender tote', productType: 'Accessories', vendor: 'Aura Studio', price: 29.0, compareAt: 39.0, rating: 4.7, reviews: 83, image: IMG.cat1, swatches: ['#b08968', '#2b2f36'] },
+      { id: 'p8', title: 'Everyday rib socks · 3 pack', productType: 'Accessories', vendor: 'Aura Studio', price: 16.0, compareAt: 24.0, rating: 4.6, reviews: 119, image: IMG.cat2, swatches: ['#eae3d6', '#1b1f24'] },
+      { id: 'p9', title: 'Mini canvas pouch', productType: 'Accessories', vendor: 'Aura Studio', price: 14.0, compareAt: 19.0, rating: 4.5, reviews: 72, image: IMG.p1, swatches: ['#c8b6a6', '#2b2f36'],
         subscription: { status: 'active', interval: { every: 2, unit: 'month' }, discount: { type: 'percent', value: 5 } } },
-      { id: 'p10', title: 'Travel care kit', vendor: 'Aura Studio', price: 12.0, compareAt: 18.0, rating: 4.6, reviews: 91, image: IMG.p2, swatches: ['#d9d2c5'] },
-      { id: 'p11', title: 'Essential hair scarf', vendor: 'Aura Studio', price: 18.0, compareAt: 25.0, rating: 4.4, reviews: 54, image: IMG.p3, swatches: ['#1b1f24', '#d8c3a5'] },
-      { id: 'p12', title: 'Cotton sleep mask', vendor: 'Aura Studio', price: 9.5, compareAt: 14.0, rating: 4.7, reviews: 108, image: IMG.p4, swatches: ['#33415c', '#eae3d6'] },
-      { id: 'p13', title: 'Everyday claw clip set', vendor: 'Aura Studio', price: 15.0, compareAt: 21.0, rating: 4.6, reviews: 137, image: IMG.p5, swatches: ['#6b705c', '#cb997e'] },
-      { id: 'p14', title: 'Compact jewelry case', vendor: 'Aura Studio', price: 20.0, compareAt: 28.0, rating: 4.8, reviews: 66, image: IMG.p6, swatches: ['#b08968', '#1b1f24'] },
-      { id: 'p15', title: 'Soft-touch headband', vendor: 'Aura Studio', price: 11.0, compareAt: 16.0, rating: 4.5, reviews: 84, image: IMG.cat1, swatches: ['#d8c3a5', '#1b1f24'] },
-      { id: 'p16', title: 'Linen scrunchie set', vendor: 'Aura Studio', price: 13.0, compareAt: 18.0, rating: 4.6, reviews: 102, image: IMG.cat2, swatches: ['#c8b6a6', '#9fb0a0'] },
-      { id: 'p17', title: 'Pocket mirror', vendor: 'Aura Studio', price: 8.0, compareAt: 12.0, rating: 4.4, reviews: 47, image: IMG.p1, swatches: ['#2b2f36'] },
-      { id: 'p18', title: 'Mini travel comb', vendor: 'Aura Studio', price: 7.5, compareAt: 11.0, rating: 4.5, reviews: 59, image: IMG.p2, swatches: ['#eae3d6'] },
-      { id: 'p19', title: 'Reusable garment bag', vendor: 'Aura Studio', price: 17.0, compareAt: 24.0, rating: 4.7, reviews: 73, image: IMG.p3, swatches: ['#3a3f4a'] },
-      { id: 'p20', title: 'Delicate wash bag set', vendor: 'Aura Studio', price: 10.0, compareAt: 15.0, rating: 4.6, reviews: 96, image: IMG.p4, swatches: ['#eae3d6', '#33415c'] },
+      { id: 'p10', title: 'Travel care kit', productType: 'Travel', vendor: 'Aura Studio', price: 12.0, compareAt: 18.0, rating: 4.6, reviews: 91, image: IMG.p2, swatches: ['#d9d2c5'] },
+      { id: 'p11', title: 'Essential hair scarf', productType: 'Accessories', vendor: 'Aura Studio', price: 18.0, compareAt: 25.0, rating: 4.4, reviews: 54, image: IMG.p3, swatches: ['#1b1f24', '#d8c3a5'] },
+      { id: 'p12', title: 'Cotton sleep mask', productType: 'Beauty', vendor: 'Aura Studio', price: 9.5, compareAt: 14.0, rating: 4.7, reviews: 108, image: IMG.p4, swatches: ['#33415c', '#eae3d6'] },
+      { id: 'p13', title: 'Everyday claw clip set', productType: 'Accessories', vendor: 'Aura Studio', price: 15.0, compareAt: 21.0, rating: 4.6, reviews: 137, image: IMG.p5, swatches: ['#6b705c', '#cb997e'] },
+      { id: 'p14', title: 'Compact jewelry case', productType: 'Travel', vendor: 'Aura Studio', price: 20.0, compareAt: 28.0, rating: 4.8, reviews: 66, image: IMG.p6, swatches: ['#b08968', '#1b1f24'] },
+      { id: 'p15', title: 'Soft-touch headband', productType: 'Accessories', vendor: 'Aura Studio', price: 11.0, compareAt: 16.0, rating: 4.5, reviews: 84, image: IMG.cat1, swatches: ['#d8c3a5', '#1b1f24'] },
+      { id: 'p16', title: 'Linen scrunchie set', productType: 'Accessories', vendor: 'Aura Studio', price: 13.0, compareAt: 18.0, rating: 4.6, reviews: 102, image: IMG.cat2, swatches: ['#c8b6a6', '#9fb0a0'] },
+      { id: 'p17', title: 'Pocket mirror', productType: 'Beauty', vendor: 'Aura Studio', price: 8.0, compareAt: 12.0, rating: 4.4, reviews: 47, image: IMG.p1, swatches: ['#2b2f36'] },
+      { id: 'p18', title: 'Mini travel comb', productType: 'Beauty', vendor: 'Aura Studio', price: 7.5, compareAt: 11.0, rating: 4.5, reviews: 59, image: IMG.p2, swatches: ['#eae3d6'] },
+      { id: 'p19', title: 'Reusable garment bag', productType: 'Travel', vendor: 'Aura Studio', price: 17.0, compareAt: 24.0, rating: 4.7, reviews: 73, image: IMG.p3, swatches: ['#3a3f4a'] },
+      { id: 'p20', title: 'Delicate wash bag set', productType: 'Travel', vendor: 'Aura Studio', price: 10.0, compareAt: 15.0, rating: 4.6, reviews: 96, image: IMG.p4, swatches: ['#eae3d6', '#33415c'] },
     ],
     // Service / membership products bound by the Shipping Insurance & VIP Club components.
     // They carry their own price and show up in the Order Summary like a normal line item.
@@ -504,14 +505,14 @@
     { kind: 'checkout-dynamic', name: 'Custom component', desc: 'Bind a published custom component from the store library' },
     // Storefront reuse on Upsell/Downsell only (OFFER_FLEX); not in CK_CONTENT_FLEX / Checkout catalog.
     { kind: 'media-with-text', name: 'Media with text', desc: 'Image beside copy; Image position Left/Right; rich text' },
-    { kind: 'checkout-offer-video', name: 'Offer video', desc: 'Page-level video above the offer card (Upsell / Downsell)', align: 'new' },
+    { kind: 'checkout-offer-video', name: 'Offer video', desc: 'Page video with cover, ratio, and optional muted autoplay', align: 'new' },
     { kind: 'checkout-offer-image', name: 'Image', desc: 'Single image with width, alignment, link, and padding', align: 'new' },
     { kind: 'checkout-offer-divider', name: 'Separator', desc: 'Full-width line with color, thickness, and vertical padding', align: 'new' },
     { kind: 'checkout-footer', name: 'Footer', desc: 'Checkout footer (bottom of page only)' },
   ];
   // The 7 content components that may live in any of the standard insertion zones
   // (Header / Contact / Shipping / Payment / CTA / Order Summary), per PRD §5.1.
-  const CK_CONTENT_FLEX = ['checkout-countdown', 'checkout-trust-badges', 'checkout-static-content',
+  const CK_CONTENT_FLEX = ['checkout-countdown', 'checkout-offer-video', 'checkout-trust-badges', 'checkout-static-content',
     'checkout-payment-icons', 'checkout-trustpilot', 'checkout-review-card', 'checkout-fb-comments'];
   const CK_FLEX = CK_COMMERCE_KINDS.concat(CK_CONTENT_FLEX);
 
@@ -688,6 +689,7 @@
     ] },
     { label: 'Content & structure', entries: [
       { kind: 'checkout-static-content', name: 'Static content', desc: 'Notice / plain / chip·capsule; padding & type' },
+      { kind: 'checkout-offer-video', name: 'Video', desc: 'Page video with cover, ratio, and optional muted autoplay', align: 'new', defaultZone: 'header' },
       { kind: 'checkout-footer', name: 'Footer', desc: 'Checkout footer (bottom of page only)' },
     ] },
   ];
@@ -715,6 +717,7 @@
       { kind: 'checkout-offer-progress', name: 'Progress', desc: 'Three-step order / offer / complete indicator' },
       { kind: 'checkout-offer-video', name: 'Offer video', desc: 'Video above the offer card', align: 'new', defaultZone: 'progress' },
       { kind: 'checkout-offer-product', name: 'Product', desc: 'Post-purchase single product card and accept/decline', align: 'update' },
+      { kind: 'checkout-multi-offer', name: 'Offer', desc: 'Recommend multiple products on this page.' },
       { kind:'checkout-offer-accept', name:'Accept offer button', desc:'Add the current Product to the order', defaultZone:'offer' },
       { kind:'checkout-offer-decline', name:'Decline offer link', desc:'Continue without the current Product', defaultZone:'offer' },
     ] },
@@ -746,6 +749,16 @@
       { kind: 'checkout-dynamic', name: 'Custom component', desc: 'Bind a published custom component from the store library', align: 'new', defaultZone: 'progress' },
     ] },
   ];
+  // Product-approved picker order, independent of placement and insertion zones.
+  // See docs/test-evidence/offer-picker-design-order.md. Never use this order to sort a page tree.
+  const OFFER_SECTION_ORDER = [
+    'checkout-dynamic', 'checkout-offer-header', 'checkout-offer-progress',
+    'checkout-static-content', 'checkout-offer-product', 'checkout-multi-offer',
+    'checkout-countdown', 'checkout-offer-image', 'checkout-offer-video', 'checkout-offer-divider',
+    'media-with-text', 'checkout-offer-accept', 'checkout-offer-decline',
+    'checkout-trust-badges', 'checkout-trustpilot', 'checkout-review-card',
+    'checkout-fb-comments', 'checkout-testimonials', 'checkout-payment-icons', 'checkout-policy-links',
+  ];
   const CHECKOUT_DYNAMIC_LIBRARY = [
     { id: 'summary-reviews', name: 'Summary reviews', published: true, pages: ['checkout', 'thankyou', 'upsell', 'downsell'],
       blurb: 'Star rating and short review quotes beside the order summary.' },
@@ -776,6 +789,8 @@
     });
     return {
       id: product.id, title: product.title, image: product.image, images, status: product.status, bestSellerRank: index + 1,
+      tags: Array.isArray(product.tags) ? product.tags.slice() : [],
+      productType: String(product.productType || product.product_type || product.type || '').trim(),
       published: product.published !== false, marketSupported: product.marketSupported !== false,
       available: product.available !== false, inventory: product.inventory == null ? 20 : product.inventory,
       subscription: product.subscription || null,
@@ -870,12 +885,12 @@
   // The six content & trust components that may live in the Order details / Contact us /
   // Order summary zones (PRD §9.2). Header / Order status only allow Static content;
   // Policy Links only Testimonials; Page bottom only Footer.
-  const TY_SIX = ['checkout-trust-badges', 'checkout-static-content', 'checkout-payment-icons',
+  const TY_SIX = ['checkout-trust-badges', 'checkout-static-content', 'checkout-offer-video', 'checkout-payment-icons',
     'checkout-trustpilot', 'checkout-review-card', 'checkout-fb-comments'];
   const THANKYOU_ZONES = [
     { id: 'announce', label: 'Above header', after: null, col: 'announce', allow: ['announcement-bar'] },
-    { id: 'header', label: 'Below header', after: 'checkout-header', col: 'main', allow: ['checkout-static-content'] },
-    { id: 'status', label: 'Below Order status', after: 'thankyou-order-status', col: 'main', allow: ['checkout-static-content'] },
+    { id: 'header', label: 'Below header', after: 'checkout-header', col: 'main', allow: ['checkout-static-content', 'checkout-offer-video'] },
+    { id: 'status', label: 'Below Order status', after: 'thankyou-order-status', col: 'main', allow: ['checkout-static-content', 'checkout-offer-video'] },
     { id: 'details', label: 'Below Order details', after: 'thankyou-order-details', col: 'main', allow: TY_SIX.slice() },
     { id: 'continue', label: 'Below Contact us', after: 'thankyou-contact-us', col: 'main', allow: TY_SIX.slice() },
     { id: 'summary', label: 'Below Order Summary', after: 'checkout-order-summary', col: 'summary', allow: TY_SIX.slice() },
@@ -938,6 +953,7 @@
     ] },
     { label: 'Content & structure', entries: [
       { kind: 'checkout-static-content', name: 'Static content', desc: 'Order-processing / shipping / support notice', defaultZone: 'summary' },
+      { kind: 'checkout-offer-video', name: 'Video', desc: 'Page video with cover, ratio, and optional muted autoplay', align: 'new', defaultZone: 'details' },
       { kind: 'checkout-footer', name: 'Footer', desc: 'Thank-you footer (bottom of page only)', defaultZone: 'bottom' },
     ] },
   ];
@@ -1068,7 +1084,7 @@
   window.OS_DATA = {
     THEMES, PAGE_OPTIONS, CATALOG, SETTINGS_GROUPS, SAMPLE, DEFAULT_THEME,
     CHECKOUT_PAGES, CHECKOUT_TEMPLATE_SETS, CHECKOUT_SETTINGS_GROUPS, CHECKOUT_TEMPLATE, CHECKOUT_MOCK, CHECKOUT_COMMERCE, CHECKOUT_CONTENT, CHECKOUT_DYNAMIC_LIBRARY, CHECKOUT_ZONES, CHECKOUT_CATALOG,
-    UPSELL_TEMPLATE, DOWNSELL_TEMPLATE, OFFER_ZONES, OFFER_CATALOG, OFFER_MOCKS,
+    UPSELL_TEMPLATE, DOWNSELL_TEMPLATE, OFFER_ZONES, OFFER_CATALOG, OFFER_SECTION_ORDER, OFFER_MOCKS,
     THANKYOU_TEMPLATE, THANKYOU_ZONES, THANKYOU_CATALOG, THANKYOU_SNAPSHOT,
     CHECKOUT_TEMPLATES,
     OFFER_LIBRARY: (typeof window !== 'undefined' && window.BC_OFFER_LIBRARY) || null,

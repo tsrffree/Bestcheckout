@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="480" viewBox="0 0 1440 480">
+  <title>AURA - The alpine edit</title>
+  <defs>
+    <linearGradient id="sky" x2="1" y2=".3" gradientUnits="objectBoundingBox">
+      <stop stop-color="#163a40"/><stop offset=".51" stop-color="#578886"/><stop offset="1" stop-color="#e9c692"/>
+    </linearGradient>
+    <linearGradient id="ridge" x2=".6" y2="1">
+      <stop stop-color="#477a74"/><stop offset="1" stop-color="#173c3d"/>
+    </linearGradient>
+  </defs>
+  <rect width="1440" height="480" fill="url(#sky)"/>
+  <circle cx="1130" cy="115" r="61" fill="#ffdfaa"/>
+  <path d="M480 365 670 252 738 280 850 181 903 205 995 123 1060 176 1130 138 1275 239 1384 172 1440 200V480H480Z" fill="#98b1a0"/>
+  <path d="m765 339 220-176 94 62 126-80 235 172v163H765Z" fill="#6b9287"/>
+  <path d="m732 480 163-132 75-37 128-126 47 45 50-23 81 67 164 76v130Z" fill="url(#ridge)"/>
+  <path d="m1062 222 36-37 47 45-37-18-14 11 5-20Z" fill="#d5d4b4"/>
+  <path d="M0 427Q220 400 414 434T802 425Q972 390 1081 327T1300 316Q1380 315 1440 287V480H0Z" fill="#214e4d"/>
+  <path d="M0 459Q240 428 463 457T867 456Q1005 431 1094 396T1290 381L1440 346V480H0Z" fill="#153535"/>
+  <g fill="#fff4de" font-family="Georgia,serif">
+    <text x="83" y="240" font-size="152" letter-spacing="4">AURA</text>
+    <text x="92" y="302" font-size="34" font-style="italic">The alpine edit</text>
+  </g>
+</svg>

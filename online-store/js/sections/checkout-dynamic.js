@@ -29,7 +29,9 @@
     name: 'Custom component', icon: 'layers',
     defaultZone: 'summary',
     schema: [
-      { key: 'componentId', label: 'Component', control: 'select', default: '', required: true,
+      { sub: 'Component source' },
+      { tip: 'Recommended: connect and use this component through MCP.' },
+      { key: 'componentId', label: 'Component', control: 'select', selectorPresentation: 'dropdown', default: '', required: true,
         options: (values, ctx) => optionsForPage(ctx),
         info: 'Choose a published custom component. Creating or editing component source is a separate flow.' },
       { sub: 'Preview' },
