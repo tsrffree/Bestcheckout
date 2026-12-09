@@ -709,6 +709,46 @@
   const ckCatalog = () => isThankyou() ? (D.THANKYOU_CATALOG || [])
     : isOfferPage() ? (D.OFFER_CATALOG || [])
     : (D.CHECKOUT_CATALOG || []);
+  const ADD_SECTION_GROUPS = [
+    { label: 'Custom components', kinds: ['checkout-dynamic'] },
+    { label: 'Global chrome', kinds: ['checkout-header', 'checkout-policy-links'] },
+    { label: 'Promotion & urgency', kinds: ['announcement-bar', 'checkout-countdown'] },
+    { label: 'Content & structure', kinds: [
+      'checkout-offer-header', 'checkout-offer-progress', 'checkout-static-content',
+      'checkout-offer-product', 'checkout-multi-offer',
+      'checkout-offer-image', 'checkout-offer-video', 'checkout-offer-divider', 'media-with-text',
+      'checkout-offer-accept', 'checkout-offer-decline',
+    ] },
+    { label: 'Trust & security', kinds: ['checkout-trust-badges', 'checkout-payment-icons'] },
+    { label: 'Reviews & social proof', kinds: [
+      'checkout-trustpilot', 'checkout-review-card', 'checkout-fb-comments', 'checkout-testimonials',
+    ] },
+  ];
+  function addSectionGroups(catalog) {
+    const byKind = new Map();
+    (catalog || []).forEach((group) => (group.entries || []).forEach((entry) => {
+      if (entry.kind && !byKind.has(entry.kind)) byKind.set(entry.kind, entry);
+    }));
+    const claimed = new Set(ADD_SECTION_GROUPS.flatMap((group) => group.kinds));
+    const groups = ADD_SECTION_GROUPS.map((group) => ({
+      label: group.label,
+      entries: group.kinds.map((kind) => byKind.get(kind)).filter(Boolean),
+    })).filter((group) => group.entries.length);
+    (catalog || []).forEach((group) => {
+      const rest = (group.entries || []).filter((entry) => entry.kind && !claimed.has(entry.kind));
+      if (!rest.length) return;
+      const same = groups.find((item) => item.label === group.label);
+      if (same) same.entries.push(...rest);
+      else groups.push({ label: group.label, entries: rest });
+    });
+    const content = groups.find((group) => group.label === 'Content & structure');
+    if (content) {
+      const last = ['checkout-offer-accept', 'checkout-offer-decline'];
+      content.entries = content.entries.filter((entry) => !last.includes(entry.kind))
+        .concat(last.map((kind) => content.entries.find((entry) => entry.kind === kind)).filter(Boolean));
+    }
+    return groups;
+  }
   function offerCatalogFlat() {
     const byKind = new Map();
     (D.OFFER_CATALOG || []).forEach((g) => (g.entries || []).forEach((e) => { if (e.kind) byKind.set(e.kind, e); }));
@@ -3750,37 +3790,21 @@
       q = (q || '').toLowerCase();
       let html = '';
       let listed = 0, availListed = 0;
-      if (isOfferPage()) {
-        const entries = offerCatalogFlat().filter((e) => {
-          if (ckComponentStatus(e.kind) === 'added') return false;
+      addSectionGroups(cat).forEach((g) => {
+        const ents = g.entries.filter((e) => {
           if (q && (e.name + ' ' + e.desc).toLowerCase().indexOf(q) < 0) return false;
-          return true;
+          return ckComponentStatus(e.kind) !== 'added';
         });
-        entries.forEach((e) => {
+        if (!ents.length) return;
+        html += '<div class="os-addgrp">' + esc(tAdd(g.label)) + '</div>';
+        ents.forEach((e) => {
           const row = renderAddRow(e);
           listed++; if (row.st === 'ok') availListed++;
           html += row.html;
         });
-        const list = pop.querySelector('#os-ckaddlist'); list.innerHTML = html || '<div class="os-info" style="padding:12px">' + esc(tAdd('No sections match.')) + '</div>';
-        pop.querySelector('#os-ckaddcount').textContent = availListed + ' ' + tAdd('available to add') + ' · ' + listed + ' ' + tAdd('sections');
-      } else {
-        cat.forEach((g) => {
-          const ents = g.entries.filter((e) => {
-            if (q && (e.name + ' ' + e.desc).toLowerCase().indexOf(q) < 0) return false;
-            return ckComponentStatus(e.kind) !== 'added';
-          });
-          if (!ents.length) return;
-          html += '<div class="os-addgrp">' + esc(g.label) + '</div>';
-          ents.forEach((e) => {
-            const row = renderAddRow(e);
-            listed++; if (row.st === 'ok') availListed++;
-            html += row.html;
-          });
-        });
-        const list = pop.querySelector('#os-ckaddlist'); list.innerHTML = html || '<div class="os-info" style="padding:12px">' + esc(tAdd('No sections match.')) + '</div>';
-        pop.querySelector('#os-ckaddcount').textContent = availListed + ' of ' + listed + ' ' + tAdd('section types available') + ' · ' + tAdd('more coming soon');
-      }
-      const list = pop.querySelector('#os-ckaddlist');
+      });
+      const list = pop.querySelector('#os-ckaddlist'); list.innerHTML = html || '<div class="os-info" style="padding:12px">' + esc(tAdd('No sections match.')) + '</div>';
+      pop.querySelector('#os-ckaddcount').textContent = availListed + ' ' + tAdd('available to add') + ' · ' + listed + ' ' + tAdd('sections');
       list.querySelectorAll('.os-addrow').forEach((rw) => {
         rw.onmouseenter = () => showPrev(rw);
         rw.onclick = () => { if (rw.classList.contains('soon')) return; addCheckoutComponent(rw.getAttribute('data-add-kind')); closePops(); };

@@ -87,6 +87,7 @@
     'Header Group': '页头组',
     'Footer group': '页脚组',
     'Custom components': '自定义组件',
+    'Global chrome': '全局页头与政策链接',
     'Custom component': '自定义组件',
     'Bind a published custom component from the store library': '绑定店铺里已发布的自定义组件。',
     'Component source': '组件来源',

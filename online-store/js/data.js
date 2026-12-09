@@ -752,12 +752,14 @@
   // Product-approved picker order, independent of placement and insertion zones.
   // See docs/test-evidence/offer-picker-design-order.md. Never use this order to sort a page tree.
   const OFFER_SECTION_ORDER = [
-    'checkout-dynamic', 'checkout-offer-header', 'checkout-offer-progress',
-    'checkout-static-content', 'checkout-offer-product', 'checkout-multi-offer',
-    'checkout-countdown', 'checkout-offer-image', 'checkout-offer-video', 'checkout-offer-divider',
-    'media-with-text', 'checkout-offer-accept', 'checkout-offer-decline',
-    'checkout-trust-badges', 'checkout-trustpilot', 'checkout-review-card',
-    'checkout-fb-comments', 'checkout-testimonials', 'checkout-payment-icons', 'checkout-policy-links',
+    'checkout-dynamic', 'checkout-header', 'checkout-policy-links',
+    'announcement-bar', 'checkout-countdown',
+    'checkout-offer-header', 'checkout-offer-progress', 'checkout-static-content',
+    'checkout-offer-product', 'checkout-multi-offer',
+    'checkout-offer-image', 'checkout-offer-video', 'checkout-offer-divider', 'media-with-text',
+    'checkout-offer-accept', 'checkout-offer-decline',
+    'checkout-trust-badges', 'checkout-payment-icons',
+    'checkout-trustpilot', 'checkout-review-card', 'checkout-fb-comments', 'checkout-testimonials',
   ];
   const CHECKOUT_DYNAMIC_LIBRARY = [
     { id: 'summary-reviews', name: 'Summary reviews', published: true, pages: ['checkout', 'thankyou', 'upsell', 'downsell'],
