@@ -31,6 +31,17 @@
 
   OS.register('checkout-static-content', {
     name: 'Static content', icon: 'layers',
+    switchBoxStyle(s, next) {
+      const key = v => v === 'plain' || v === 'plainText' ? 'plainText' : v === 'chip' ? 'chip' : 'notice';
+      const from = key(s.content_style), to = key(next);
+      if (from === to) return;
+      const chip = to === 'chip';
+      const defaults = {background_color:chip ? '#F3F4F6' : '#F0F9EB', border_color:chip ? '#E5E7EB' : '#CDEBC8',
+        border_radius:chip ? 40 : 8, padding_top:-1,padding_bottom:-1,padding_left:-1,padding_right:-1};
+      const saved = s.box_style_overrides ||= {};
+      saved[from] = Object.fromEntries(Object.keys(defaults).filter(k => s[k] != null).map(k => [k,s[k]]));
+      Object.assign(s,defaults,saved[to]);
+    },
     schema: [
       { key: 'content_style', label: 'Content style', control: 'select', default: 'notice',
         coerce: (v) => (v === 'plain' || v === 'card' ? (v === 'card' ? 'notice' : 'plainText') : v),

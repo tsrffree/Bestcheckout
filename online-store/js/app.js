@@ -3080,6 +3080,11 @@
     });
     const target = currentSettings(); if (!target) { wireRemove(form); return; }
     const onChange = (k, v, rerenderPanel, cascade = rerenderPanel) => {
+      if (k === 'content_style' && ED.selection.kind === 'section' &&
+          pageSections().some(s => s.kind === 'checkout-static-content' && s.settings === target)) {
+        SECTIONS['checkout-static-content'].switchBoxStyle(target,v);
+        rerenderPanel = true;
+      }
       if (k === 'product_chrome' && target[k] !== v && isOfferPage() && !ED.namedDraft) {
         const media = pageSections().find(s => s.settings === target)?.blocks?.find(b => b.kind === 'media');
         if (media && !editedMediaSizes.has(media.settings)) {
