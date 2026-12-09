@@ -862,7 +862,7 @@
       preview_expired: false,
     } },
     { id: prefix + '-product', kind: 'checkout-offer-product', settings: {
-      accept_text: downsell ? 'Add this offer · {amount}' : 'Add to my order · {amount}',
+      accept_text: downsell ? 'Add this offer · {total_amount}' : 'Add to my order · {total_amount}',
       decline_text: downsell ? 'No thanks, complete my order' : 'No thanks, continue',
     } },
     { id: prefix + '-policy', kind: 'checkout-policy-links', settings: offerPolicy() },

@@ -425,6 +425,10 @@
     'Discount type': '折扣类型',
     'Price display': '价格展示',
     'Reference price': '参考原价',
+    'Offer price': '单件优惠价',
+    'Total amount': '当次应付总额',
+    'Savings': '单件省下金额',
+    'Use {title}, {amount}, {compare_price}, {total_amount}, {discount}, or {savings} in product copy.': '商品文案可插入 {title}, {amount}, {compare_price}, {total_amount}, {discount} 或 {savings}.',
     'Use {title}, {amount}, or {compare_price} in product copy.': '商品文案可插入 {title}, {amount} 或 {compare_price}.',
     'Savings display': '节省标签',
     'Savings format': '节省标签格式',
@@ -522,14 +526,19 @@
     'When off, hides One-time / Subscribe even if the product has a subscription plan.':
       '关闭后即使商品有订阅计划，也不显示 One-time / Subscribe。',
     'Subscribe button text': '订阅按钮文案',
+    'Used when Subscribe is selected. {total_amount} is the amount due now, not later renewals. Every Accept on this page shares this text.':
+      '选中 Subscribe 时使用. {total_amount} 是本次应付, 不含之后的续费. 本页所有接受按钮共用这段文案.',
     'Used when Subscribe is selected. {amount} is the amount due now, not later renewals. Every Accept on this page shares this text.':
       '选中 Subscribe 时使用. {amount} 是本次应付, 不含之后的续费. 本页所有接受按钮共用这段文案.',
     'Show subscription consent checkbox': '展示续订同意框',
     'Off: visitors can subscribe without an extra checkbox. On: they must check it before any Accept on this page can subscribe.':
       '关闭: 访客无需额外勾选即可订阅. 开启: 本页任一接受按钮在订阅前都必须先勾选.',
     'Subscription consent text': '续订同意文案',
+    '{total_amount} is due now. {recurring} is the later charge. {interval} is the delivery cadence.':
+      '{total_amount} 是本次应付. {recurring} 是之后每期金额. {interval} 是配送周期.',
     '{amount} is due now. {recurring} is the later charge. {interval} is the delivery cadence.':
       '{amount} 是本次应付. {recurring} 是之后每期金额. {interval} 是配送周期.',
+    'Use {total_amount} for the amount due now.': '用 {total_amount} 表示本次应付.',
     'Use {amount} for the amount due now.': '用 {amount} 表示本次应付.',
     'Offer panel shell': '优惠面板壳',
     'Wraps pitch, product card, and Accept in one bordered panel (Tall-style). Decline stays below unless Include decline is on.':
@@ -574,6 +583,8 @@
     'Highlight': '高亮',
     'Insert icon': '插入图标',
     'Urgency / limit line': '紧迫感 / 限量文案',
+    'Shown under the pitch when set. Supports {title}, {amount}, {compare_price}, {total_amount}, {discount}, and {savings}.':
+      '有内容时显示在优惠卖点下方. 可插入 {title}, {amount}, {compare_price}, {total_amount}, {discount} 或 {savings}.',
     'Shown under the pitch when set. Supports {title}, {amount}, and {compare_price}.':
       '有内容时显示在优惠卖点下方. 可插入 {title}, {amount} 或 {compare_price}.',
     'Shown under the pitch when set, e.g. “Limited to 1 per customer”. Supports {title} and {amount}.':
@@ -803,6 +814,7 @@
       '控制卡片内图片与文案的排布。堆叠时图片在文案上方。',
     'Live Desktop layout is List / Grid. Slider is an upgrade when Maximum products is more than 1.':
       '线上桌面布局为列表 / 网格。当最多商品数大于 1 时，轮播为升级能力。',
+    'Use {total_amount} to insert the selected offer total.': '使用 {total_amount} 插入所选优惠合计。',
     'Use {amount} to insert the selected offer total.': '使用 {amount} 插入所选优惠合计。',
     'Product recommendation': '商品推荐',
 

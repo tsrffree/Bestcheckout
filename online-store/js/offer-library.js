@@ -225,7 +225,7 @@
     opts = opts || {};
     if (Array.isArray(opts.blocks) && opts.blocks.length) return opts.blocks;
     var x = opts.extra || {};
-    var acceptText = opts.accept_text || (downsell ? 'Yes! Add This Offer · {amount}' : 'Yes! Upgrade My Order!');
+    var acceptText = opts.accept_text || (downsell ? 'Yes! Add This Offer · {total_amount}' : 'Yes! Upgrade My Order!');
     var declineText = opts.decline_text || (downsell ? 'No thanks, complete my order' : 'No thanks, I\'ll pass');
     var showQty = opts.show_quantity !== false;
     var showVariant = opts.show_variant !== false;
@@ -364,7 +364,7 @@
     // Section settings = whole-card shell only (PDP-style). Display/CTA live on blocks.
     var chrome = opts.product_chrome || 'regular';
     var x = opts.extra || {};
-    var acceptText = opts.accept_text || (downsell ? 'Yes! Add This Offer · {amount}' : 'Yes! Upgrade My Order!');
+    var acceptText = opts.accept_text || (downsell ? 'Yes! Add This Offer · {total_amount}' : 'Yes! Upgrade My Order!');
     var declineText = opts.decline_text || (downsell ? 'No thanks, complete my order' : 'No thanks, I\'ll pass');
     var productBlocks = buildProductBlocks(prefix, downsell, opts);
     var settings = Object.assign({
@@ -511,7 +511,7 @@
         offer_limit: '(limited time only!)',
         trust_line: 'ONE TIME FEE - NO SUBSCRIPTION - FREE SHIPPING',
         trust_line_position: 'before_accept',
-        accept_text: downsell ? 'Yes! Add This Offer · {amount}' : 'Yes! Upgrade My Order!',
+        accept_text: downsell ? 'Yes! Add This Offer · {total_amount}' : 'Yes! Upgrade My Order!',
         decline_text: downsell ? 'No thanks, complete my order' : 'No thanks, I\'ll pass',
         extra: {
           show_payment_note: false,
@@ -1468,7 +1468,7 @@
         offer_pitch: '',
         offer_limit: '',
         trust_line: '',
-        accept_text: 'Add to my order · {amount}',
+        accept_text: 'Add to my order · {total_amount}',
         decline_text: downsell ? 'No thanks, complete my order' : 'No thanks, continue',
         button_background: '#282828',
         border_radius: 12,

@@ -467,8 +467,8 @@
         visibleWhen: (s) => s.show_quantity !== false },
       { key: 'show_shipping', label: 'Show shipping', control: 'toggle', default: true },
       { sub: 'Actions' },
-      { key: 'accept_text', label: 'Accept button text', control: 'text', default: 'Add to my order · {amount}',
-        info: 'Use {amount} to insert the selected offer total.' },
+      { key: 'accept_text', label: 'Accept button text', control: 'text', default: 'Add to my order · {total_amount}',
+        info: 'Use {total_amount} to insert the selected offer total.' },
       { key: 'decline_text', label: 'Decline button text', control: 'text', default: 'No thanks, continue' },
       { key: 'show_payment_note', label: 'Show payment reassurance', control: 'toggle', default: true },
       { key: 'payment_note', label: 'Payment reassurance', control: 'text',
@@ -527,7 +527,7 @@
       s = liveSettings(s);
       const o = ctx.offer || {};
       const cur = o.currency || 'USD';
-      const acceptTemplate = String(s.accept_text || 'Add to my order · {amount}');
+      const acceptTemplate = String(s.accept_text || 'Add to my order · {total_amount}');
       const ratio = { portrait: '3/4', landscape: '4/3', square: '1/1' }[s.image_ratio] || '1/1';
       const shield = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg>';
       const paymentNote = s.show_payment_note === false ? '' : '<p class="ckmo-payment-note">' +
@@ -599,7 +599,7 @@
         const quote = quotePrice(+shown.price || +product.price || 0, initialQty, s, cur, ctx);
         const amount = moneyLabel(quote.subtotal);
         const alreadyAdded = acceptedIds().indexOf(product.id) >= 0;
-        const accept = alreadyAdded ? 'Added to order' : acceptTemplate.replace(/\{amount\}/g, amount);
+        const accept = alreadyAdded ? 'Added to order' : acceptTemplate.replace(/\{(?:total_amount|amount)\}/g, amount);
         const compareValue = quote.discountAmount > 0 ? quote.basePrice
           : (+shown.compareAt > quote.basePrice ? +shown.compareAt : 0);
         // Live Display: Show compare-at price only (no Prices to display modes).
@@ -1094,7 +1094,7 @@
             accept.removeAttribute('data-offer-unavailable');
             accept.disabled = adding;
             const amount = formatMoney(quote.subtotal, currency) + ' ' + currency;
-            accept.textContent = String(accept.dataset.acceptTemplate || 'Add to my order · {amount}').replace(/\{amount\}/g, amount);
+            accept.textContent = String(accept.dataset.acceptTemplate || 'Add to my order · {total_amount}').replace(/\{total_amount\}/g, amount).replace(/\{amount\}/g, amount);
           }
         }
         const qtyDec = card.querySelector('[data-offer-qty-dec]');

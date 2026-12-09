@@ -140,7 +140,33 @@
   };
   const recurringCopy = (amount, currency, interval) =>
     'Then ' + formatMoney(amount, currency) + ' · ' + intervalLabel(interval);
-  const SUBSCRIBE_ACCEPT = 'Subscribe and pay {amount} now';
+  const SUBSCRIBE_ACCEPT = 'Subscribe and pay {total_amount} now';
+  const OFFER_COPY_VARIABLES = [
+    { value: '{title}', label: 'Product title' },
+    { value: '{amount}', label: 'Offer price' },
+    { value: '{compare_price}', label: 'Reference price' },
+    { value: '{total_amount}', label: 'Total amount' },
+    { value: '{discount}', label: 'Discount' },
+    { value: '{savings}', label: 'Savings' },
+  ];
+  const OFFER_TOKEN_RE = /(\{(?:title|amount|compare_price|total_amount|discount|savings)\})/g;
+  const OFFER_TOKEN_EXACT = /^\{(?:title|amount|compare_price|total_amount|discount|savings)\}$/;
+  function offerTokenValues(title, quote, compareAt, settings, cur) {
+    const money = (v) => formatMoney(v, cur) + ' ' + cur;
+    const refVal = quote.discountAmount > 0 ? quote.basePrice : (Number(compareAt) || quote.basePrice);
+    const saveVal = roundCurrency(refVal - quote.finalUnit, cur);
+    const discVal = discountValue(settings);
+    const discount = discountEnabled(settings) && quote.discountAmount > 0
+      ? (normalizeDiscountType(settings.discount_type) === 'fixed_unit' ? money(quote.discountAmount) : (Math.min(100, discVal) + '%')) : '';
+    return {
+      title: title || '',
+      amount: money(quote.finalUnit),
+      compare_price: money(refVal),
+      total_amount: money(roundCurrency(quote.subtotal + feeFor(settings, cur), cur)),
+      discount,
+      savings: saveVal > 0 ? money(saveVal) : '',
+    };
+  }
   const CONSENT_TEXT = 'I agree to the recurring charge of {recurring}. {interval}.';
   // This payment stays the offer quote unless the plan already carries an explicit first price.
   // Recurring price and cadence stay separate. Do not invent a gap between the two modes.
@@ -966,7 +992,7 @@
       pair('price_breakdown', Object.fromEntries(productBlockKinds().price_breakdown.fields
         .filter((field) => field.key).map((field) => [field.key, field.default]))),
       pair('accept', {
-        accept_text: 'Add to my order · {amount}',
+        accept_text: 'Add to my order · {total_amount}',
         accept_width: 100,
         accept_button_type: 'primary',
         show_quantity: true,
@@ -1100,12 +1126,12 @@
         info: 'When the panel is on (卡片2), place Decline under Accept inside the panel.',
         visibleWhen: () => false },
       { key: 'offer_pitch', label: 'Offer pitch', control: 'richtext', default: '', align: 'new', autoHeight: true,
-        variables:[{value:'{title}',label:'Product title'},{value:'{amount}',label:'Product amount'},{value:'{compare_price}',label:'Reference price'}],
+        variables: OFFER_COPY_VARIABLES,
         placeholder: 'Add offer pitch...',
-        info: 'Use {title}, {amount}, or {compare_price} in product copy.' },
+        info: 'Use {title}, {amount}, {compare_price}, {total_amount}, {discount}, or {savings} in product copy.' },
       { key: 'offer_limit', label: 'Urgency / limit line', control: 'richtext', default: '', align: 'new', autoHeight: true,
-        variables:[{value:'{title}',label:'Product title'},{value:'{amount}',label:'Product amount'},{value:'{compare_price}',label:'Reference price'}],
-        info: 'Shown under the pitch when set. Supports {title}, {amount}, and {compare_price}.' },
+        variables: OFFER_COPY_VARIABLES,
+        info: 'Shown under the pitch when set. Supports {title}, {amount}, {compare_price}, {total_amount}, {discount}, and {savings}.' },
       { key: 'trust_line', label: 'Trust line', control: 'text', default: '', align: 'new',
         info: 'Optional reassurance near Yes/No, e.g. “100% Money-Back Guarantee”.', visibleWhen: () => false },
       { key: 'trust_line_position', label: 'Trust line position', control: 'segmented', default: 'after_decline', align: 'new', options: [
@@ -1114,9 +1140,9 @@
         { value: 'after_decline', label: 'After No' },
       ], info: 'Before Yes sits under the price. Between places it between Accept and Decline. After No keeps it under Decline.', visibleWhen: () => false },
       { sub: 'Actions', visibleWhen: () => false },
-      { key: 'accept_text', label: 'Accept button text', control: 'text', default: 'Add to my order · {amount}',
-        info: 'Use {amount} for the amount due now.', visibleWhen: () => false },
-      { key: 'subscribe_accept_text', label: 'Subscribe button text', control: 'text', default: 'Subscribe and pay {amount} now', visibleWhen: () => false },
+      { key: 'accept_text', label: 'Accept button text', control: 'text', default: 'Add to my order · {total_amount}',
+        info: 'Use {total_amount} for the amount due now.', visibleWhen: () => false },
+      { key: 'subscribe_accept_text', label: 'Subscribe button text', control: 'text', default: 'Subscribe and pay {total_amount} now', visibleWhen: () => false },
       { key: 'show_subscription_consent', label: 'Show subscription consent checkbox', control: 'toggle', default: false, visibleWhen: () => false },
       { key: 'subscription_consent_text', label: 'Subscription consent text', control: 'text',
         default: 'I agree to the recurring charge of {recurring}. {interval}.', visibleWhen: () => false },
@@ -1229,7 +1255,7 @@
       applyBlocksToSettings(s, blocks);
       const o = ctx.offer || {};
       const cur = o.currency || 'USD';
-      const acceptTemplate = String(s.accept_text || 'Add to my order · {amount}');
+      const acceptTemplate = String(s.accept_text || 'Add to my order · {total_amount}');
       const ratio = { portrait: '3/4', landscape: '4/3', square: '1/1' }[s.image_ratio] || '1/1';
       // Preview selection: wrap each visible piece with the matching block id (PDP-style).
       const wrapBlk = (kind, html, blk = findProductBlock(blocks, kind, true)) => {
@@ -1352,10 +1378,10 @@
         if (index === 0 && ctx.onPrimaryQuote) ctx.onPrimaryQuote(secondaryQuote(quote, shown.compareAt, cur,
           quote.basePrice > 0 && !needsVariant && (!variants.length || !!selectedVariant.id || s.show_variant === false && variants.some(availableVariant))));
         const fee = feeFor(s, cur);
-        const amount = moneyLabel(roundCurrency(quote.subtotal + fee, cur));
-        if(index===0 && ctx.onPrimaryProduct)ctx.onPrimaryProduct({title:product.title,image:product.image,amount,compare_price:moneyLabel(quote.discountAmount>0?quote.basePrice:shown.compareAt||quote.basePrice)});
+        const tokens = offerTokenValues(product.title, quote, shown.compareAt, s, cur);
+        if (index === 0 && ctx.onPrimaryProduct) ctx.onPrimaryProduct(Object.assign({ image: product.image }, tokens));
         const alreadyAdded = acceptedIds().indexOf(product.id) >= 0;
-        const accept = alreadyAdded ? 'Added to order' : acceptTemplate.replace(/\{amount\}/g, amount);
+        const accept = alreadyAdded ? 'Added to order' : acceptTemplate.replace(/\{(?:total_amount|amount)\}/g, tokens.total_amount);
         let variant = '';
         if (s.show_variant !== false && variants.length) {
           variant = variantPickerMarkup(s, product, selectedVariant.id, alreadyAdded, cur);
@@ -1459,19 +1485,15 @@
           const nodes = [];
           while (walker.nextNode()) nodes.push(walker.currentNode);
           for (const n of nodes) {
-            const parts = n.data.split(/(\{(?:title|amount|compare_price)\})/g);
+            const parts = n.data.split(OFFER_TOKEN_RE);
             if (parts.length === 1) continue;
             n.replaceWith(...parts.map(part => {
-              if (!/^\{(?:title|amount|compare_price)\}$/.test(part)) return doc.createTextNode(part);
-              if (part === '{title}') return doc.createTextNode(titleText);
+              if (!OFFER_TOKEN_EXACT.test(part)) return doc.createTextNode(part);
+              const key = part.slice(1, -1);
+              if (key === 'title') return doc.createTextNode(titleText);
               const span = doc.createElement('span');
-              if (part === '{amount}') {
-                span.dataset.titleDescriptionAmount = '';
-                span.textContent = moneyLabel(quote.subtotal);
-              } else {
-                span.dataset.priceToken = 'compare';
-                span.textContent = moneyLabel(quote.discountAmount > 0 ? quote.basePrice : shown.compareAt || quote.basePrice);
-              }
+              span.dataset.priceToken = key;
+              span.textContent = tokens[key] || '';
               return span;
             }));
           }
@@ -1627,11 +1649,8 @@
       const primaryVariants = Array.isArray(primary.variants) ? primary.variants : [];
       const primaryShown = primaryVariants.find((v) => v.id === primary.selectedVariantId) || primaryVariants[0] || primary;
       const primaryQuote = quotePrice(+primaryShown.price || +primary.price || 0, qtyBounds(s).def, s, cur, ctx);
-      const pitchTokens = {
-        title: (s.alt_title_enabled && alternativeTitle.trim()) ? alternativeTitle : (primary.title || 'Preview offer product'),
-        amount: moneyLabel(primaryQuote.subtotal + (s.tsl_one_role==='product'?feeFor(s,cur):0)),
-        compare_price: moneyLabel(primaryQuote.discountAmount > 0 ? primaryQuote.basePrice : primaryShown.compareAt || primaryQuote.basePrice),
-      };
+      const primaryTitle = (s.alt_title_enabled && alternativeTitle.trim()) ? alternativeTitle : (primary.title || 'Preview offer product');
+      const pitchTokens = offerTokenValues(primaryTitle, primaryQuote, primaryShown.compareAt, s, cur);
       const pitchRaw = String(s.offer_pitch || '');
       const limitRaw = String(s.offer_limit || '').trim();
       const trustText = String(s.trust_line || '').trim();
@@ -1643,12 +1662,11 @@
         const doc = new DOMParser().parseFromString(raw, 'text/html');
         const walk = (node) => {
           if (node.nodeType === 3) {
-            return node.textContent.split(/(\{(?:title|amount|compare_price)\})/g).map(part => {
+            return node.textContent.split(OFFER_TOKEN_RE).map(part => {
+              if (!OFFER_TOKEN_EXACT.test(part)) return esc(part);
               const key = part.slice(1, -1);
-              if (!/^\{(?:title|amount|compare_price)\}$/.test(part)) return esc(part);
-              const text = esc(pitchTokens[key]);
-              return key === 'title' ? text : '<span data-price-token="' +
-                (key === 'amount' ? 'amount' : 'compare') + '">' + text + '</span>';
+              const text = esc(pitchTokens[key] || '');
+              return key === 'title' ? text : '<span data-price-token="' + key + '">' + text + '</span>';
             }).join('');
           }
           if (node.nodeType !== 1 || /^(SCRIPT|STYLE|IFRAME|OBJECT|EMBED|SVG|MATH|TEMPLATE)$/.test(node.tagName)) return '';
@@ -1919,7 +1937,7 @@
             adding && action === 'accept' ? 'Adding...' :
             confirmed === action ? b.dataset.confirmText || conf[action + '_confirm_text'] || (action === 'accept' ? 'Click again to confirm' : 'Click again to decline') :
             !state && action === 'accept' && !done ? (card?.querySelector('[data-offer-variant]')?.value === '' ? 'Select a variant' : 'Product unavailable') :
-            String(template || '').replace(/\{amount\}/g, amount);
+            String(template || '').replace(/\{total_amount\}/g, amount).replace(/\{amount\}/g, amount);
         });
       }
       const currency = ((ctx || {}).offer && ctx.offer.currency) || 'USD';
@@ -2015,13 +2033,15 @@
             slot.innerHTML = secondaryQuote(quote, option?.dataset.compare ?? card.dataset.primaryCompare, currency,
               validPrice && card.dataset.eligibleVariant !== '0' && usableVariant);
           });
-          const reference = quote.discountAmount > 0 ? base : Number(option?.dataset.compare ?? price?.dataset.catalogCompare) || base;
-          page?.querySelectorAll('[data-offer-copy-token]').forEach(n=>{
-            if(n.dataset.offerCopyToken==='title') return;
-            n.textContent=formatMoney(n.dataset.offerCopyToken==='amount'?roundCurrency(quote.subtotal+feeFor(settings,currency),currency):reference,currency)+' '+currency;
+          const liveTokens = offerTokenValues('', quote, option?.dataset.compare ?? price?.dataset.catalogCompare, settings, currency);
+          page?.querySelectorAll('[data-offer-copy-token]').forEach(n => {
+            const k = n.dataset.offerCopyToken;
+            if (k === 'title' || !(k in liveTokens)) return;
+            n.textContent = liveTokens[k];
           });
           el.querySelectorAll('[data-price-token]').forEach(token => {
-            token.textContent = formatMoney(token.dataset.priceToken === 'amount' ? quote.subtotal + (settings.tsl_one_role==='product'?feeFor(settings,currency):0) : reference,currency) + ' ' + currency;
+            const k = token.dataset.priceToken === 'compare' ? 'compare_price' : token.dataset.priceToken;
+            if (k in liveTokens) token.textContent = liveTokens[k];
           });
           const preview = document.querySelector('[data-discount-preview]');
           if (preview && preview.dataset.discountSection === ctx.sectionId) preview.outerHTML = discountPreviewHtml(settings,ctx,base);
@@ -2081,6 +2101,7 @@
         card.dataset.consentTerms = terms;
         const showConsent = purchase === 'subscribe' && card.dataset.consentRequired === '1';
         const consentLabel = String(card.dataset.consentTemplate || CONSENT_TEXT)
+          .replace(/\{total_amount\}/g, amountDue())
           .replace(/\{amount\}/g, amountDue())
           .replace(/\{recurring\}/g, formatMoney(recurringSubtotal, currency) + ' ' + currency)
           .replace(/\{interval\}/g, intervalLabel(plan.interval));

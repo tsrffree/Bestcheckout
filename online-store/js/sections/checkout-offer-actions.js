@@ -17,7 +17,7 @@
     OS.register('checkout-offer-' + action, {
       name: yes ? 'Accept offer button' : 'Decline offer link', icon: 'layers', defaultZone: 'offer',
       schema: [
-        {key:'label', label:yes ? 'Accept button text' : 'Decline button text', control:'text', default:label, info:'Use {amount} for the amount due now.'},
+        {key:'label', label:yes ? 'Accept button text' : 'Decline button text', control:'text', default:label, info:'Use {total_amount} for the amount due now.'},
         {...source.fields.find(f => f.key === widthKey)},
         ...shared,
         {key:'color', label:yes ? 'Text color' : 'Decline color', control:'color', default:yes ? '#FFFFFF' : '#000000', allowTransparent:true},

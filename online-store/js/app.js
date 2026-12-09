@@ -2049,7 +2049,7 @@
           const walk=document.createTreeWalker(root,NodeFilter.SHOW_TEXT), nodes=[];
           while(walk.nextNode())nodes.push(walk.currentNode);
           nodes.forEach(node=>{
-            const parts=node.data.split(/(\{(?:title|amount|compare_price)\})/g);
+            const parts=node.data.split(/(\{(?:title|amount|compare_price|total_amount|discount|savings)\})/g);
             if(parts.length<2)return;
             node.replaceWith(...parts.map((part,i)=>{
               if(i%2===0)return part;
@@ -2421,7 +2421,7 @@
     return Math.min(100, Math.max(0, ((n - lo) / span) * 100));
   }
   function richtextVariables(f) {
-    if(f?.control==='richtext' && ED && isOfferPage() && ['checkout-static-content','media-with-text'].includes(pageSections().find(s=>s.id===ED.selection.sectionId)?.kind)) return ['{title}','{amount}','{compare_price}'].map(value=>({value}));
+    if(f?.control==='richtext' && ED && isOfferPage() && ['checkout-static-content','media-with-text'].includes(pageSections().find(s=>s.id===ED.selection.sectionId)?.kind)) return [{value:'{title}',label:'Product title'},{value:'{amount}',label:'Offer price'},{value:'{compare_price}',label:'Reference price'},{value:'{total_amount}',label:'Total amount'},{value:'{discount}',label:'Discount'},{value:'{savings}',label:'Savings'}];
     if (!f || f.inlineTitle || !f.variables) return [];
     if (typeof f.variables === 'function') {
       try { return f.variables() || []; } catch (e) { return []; }
