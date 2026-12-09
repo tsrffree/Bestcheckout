@@ -41,8 +41,9 @@
       const align = s.logo_alignment || 'left';
       const logoH = Math.max(0, +s.logo_height || 0);
       const logoSizeStyle = logoH > 0 ? (' style="height:' + logoH + 'px;width:auto;max-height:' + logoH + 'px"') : '';
-      const logo = s.logo_image
-        ? '<img class="ckoh-logoimg" src="' + esc(s.logo_image) + '" alt="' + esc(store) + '" data-align="' + esc(align) + '"' + logoSizeStyle + '>'
+      const logoSrc = s.logo_image === '/online-store/assets/mock/store-leaf.svg' ? s.logo_image.slice(1) : s.logo_image;
+      const logo = logoSrc
+        ? '<img class="ckoh-logoimg" src="' + esc(logoSrc) + '" alt="' + esc(store) + '" data-align="' + esc(align) + '"' + logoSizeStyle + '>'
         : '<span class="ckoh-logotxt">' + esc(store) + '</span>';
       const showConfirm = s.show_confirmation_block !== false;
       const prefix = (s.confirmation_label || 'Confirmation #').trim();
