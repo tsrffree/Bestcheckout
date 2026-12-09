@@ -66,7 +66,7 @@ for(const t of templates)for(const k of ['upsell','downsell'])for(const w of [14
  const check=async(discount,shipping)=>{
  const vals=await p.locator('.cksc-head [data-offer-copy-token]').evaluateAll(ns=>Object.fromEntries(ns.map(n=>[n.dataset.offerCopyToken,n.textContent])));const ds=await card.evaluate(n=>({...n.dataset}));const unit=+ds.finalUnit,ref=+ds.basePrice,sub=+ds.subtotal;
  assert.ok(vals.title);assert.equal(vals.amount,money(unit));assert.equal(vals.compare_price,money(ref));assert.equal(vals.total_amount,money(sub+shipping));assert.equal(vals.discount,discount);assert.equal(vals.savings,money(ref-unit));
- const btn=await card.locator('[data-offer-accept]').innerText();assert.equal(btn,'Old '+vals.total_amount+' / New '+vals.total_amount);
+ const btn=await card.locator('[data-offer-accept]').innerText();assert.equal(btn,'Old '+vals.amount+' / New '+vals.total_amount);
  const groups=await p.locator('#os-frame [data-price-token]').evaluateAll(ns=>ns.map(n=>[n.dataset.priceToken,n.textContent]));assert.ok(groups.length>=5);for(const [key,text] of groups)assert.equal(text,vals[key]);
  const mw=await p.locator('.mwt-shead [data-offer-copy-token]').evaluateAll(ns=>Object.fromEntries(ns.map(n=>[n.dataset.offerCopyToken,n.textContent])));assert.deepEqual(mw,vals);
  const quote=await p.locator('[data-offer-breakdown]').first().innerText();assert.ok(quote.includes(vals.total_amount));assert.ok(quote.includes(money(shipping)));

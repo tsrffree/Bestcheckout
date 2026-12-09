@@ -1381,7 +1381,7 @@
         const tokens = offerTokenValues(product.title, quote, shown.compareAt, s, cur);
         if (index === 0 && ctx.onPrimaryProduct) ctx.onPrimaryProduct(Object.assign({ image: product.image }, tokens));
         const alreadyAdded = acceptedIds().indexOf(product.id) >= 0;
-        const accept = alreadyAdded ? 'Added to order' : acceptTemplate.replace(/\{(?:total_amount|amount)\}/g, tokens.total_amount);
+        const accept = alreadyAdded ? 'Added to order' : acceptTemplate.replace(/\{total_amount\}/g, tokens.total_amount).replace(/\{amount\}/g, tokens.amount);
         let variant = '';
         if (s.show_variant !== false && variants.length) {
           variant = variantPickerMarkup(s, product, selectedVariant.id, alreadyAdded, cur);
@@ -1827,6 +1827,27 @@
           observer.observe(button);observer.observe(group);
         }
       }
+      for (const bd of el.querySelectorAll('.cko-bd.full-width')) {
+        const card = bd.closest('.cko-card');
+        if (!card) continue;
+        const sync = () => {
+          bd.style.marginLeft = '0px';
+          bd.style.width = '100%';
+          const box = card.getBoundingClientRect();
+          const current = bd.getBoundingClientRect();
+          const pad = getComputedStyle(card);
+          const left = box.left + parseFloat(pad.paddingLeft);
+          const right = box.right - parseFloat(pad.paddingRight);
+          bd.style.width = Math.max(0, right - left) + 'px';
+          bd.style.marginLeft = (left - current.left) + 'px';
+        };
+        sync();
+        if (typeof ResizeObserver !== 'undefined') {
+          const observer = new ResizeObserver(() => { if (bd.isConnected) sync(); else observer.disconnect(); });
+          observer.observe(card);
+          observer.observe(bd);
+        }
+      }
       settings = applyBlocksToSettings(discountSettings(settings, blocks), blocks);
       el.addEventListener('click',event => {
         if (!event.target.closest('[data-price-policy]')) return;
@@ -1918,6 +1939,7 @@
         return {id, variantId, variantTitle: v?.title || '', qty, purchase, base};
       };
       const consentOn = () => !!page?.querySelector('[data-offer-consent-check]:checked');
+      const unitLabel = () => formatMoney(Number(card?.dataset.finalUnit || 0), currency) + ' ' + currency;
       const amountDue = () => formatMoney(roundCurrency(Number(card?.dataset.subtotal || 0) + feeFor(settings, currency), currency), currency) + ' ' + currency;
       function syncActions() {
         const state = currentSelection();
@@ -1937,7 +1959,7 @@
             adding && action === 'accept' ? 'Adding...' :
             confirmed === action ? b.dataset.confirmText || conf[action + '_confirm_text'] || (action === 'accept' ? 'Click again to confirm' : 'Click again to decline') :
             !state && action === 'accept' && !done ? (card?.querySelector('[data-offer-variant]')?.value === '' ? 'Select a variant' : 'Product unavailable') :
-            String(template || '').replace(/\{total_amount\}/g, amount).replace(/\{amount\}/g, amount);
+            String(template || '').replace(/\{total_amount\}/g, amount).replace(/\{amount\}/g, unitLabel());
         });
       }
       const currency = ((ctx || {}).offer && ctx.offer.currency) || 'USD';
@@ -2102,7 +2124,7 @@
         const showConsent = purchase === 'subscribe' && card.dataset.consentRequired === '1';
         const consentLabel = String(card.dataset.consentTemplate || CONSENT_TEXT)
           .replace(/\{total_amount\}/g, amountDue())
-          .replace(/\{amount\}/g, amountDue())
+          .replace(/\{amount\}/g, unitLabel())
           .replace(/\{recurring\}/g, formatMoney(recurringSubtotal, currency) + ' ' + currency)
           .replace(/\{interval\}/g, intervalLabel(plan.interval));
         page?.querySelectorAll('[data-offer-consent]').forEach((node) => {

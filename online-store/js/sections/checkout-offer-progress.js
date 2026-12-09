@@ -84,8 +84,8 @@
         info: '0 = style default height.' },
       { key: 'track_inset', label: 'Track inset', control: 'segmented', default: 'default', align: 'new', options: [
         { value: 'default', label: 'Default' },
-        { value: 'flush', label: 'Flush' },
-      ], info: 'Flush removes padding around the progress track.' },
+        { value: 'flush', label: 'Full' },
+      ], info: 'Full removes padding around the progress track.' },
       { sub: 'Advanced' },
       { key: 'custom_css', label: 'Custom CSS', control: 'custom_css', default: '' },
     ],

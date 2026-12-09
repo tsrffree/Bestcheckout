@@ -4327,6 +4327,9 @@
 
     const rootTypes = () => (env === 'ck') ? (D.CHECKOUT_PAGES || []) : D.PAGE_OPTIONS;
     const groupOf = (pt) => (env === 'ck') ? ckGroupOf(pt) : ED.theme.templates[pt];
+    const upsellMenu = pt => env === 'ck' && pt === 'upsell';
+    const menuTemplates = pt => (groupOf(pt)?.list || []).filter(t => !upsellMenu(pt) ||
+      (t.id !== 'one-click-upsell' && t.id !== 'subscription-upsell' && t.name !== 'Default Offer draft'));
     const rootLabel = (pt) => { const p = rootTypes().find((x) => x.value === pt); return p ? p.label : pt; };
     const isMultiType = (pt) => { const p = rootTypes().find((x) => x.value === pt); return !!(p && p.multi); };
     const curActiveId = (pt) => {
@@ -4362,8 +4365,7 @@
       rootTypes().forEach((p) => {
         const pt = p.value;
         const typeMatch = p.label.toLowerCase().indexOf(q) >= 0;
-        const g = p.multi ? groupOf(pt) : null;
-        const tplMatches = g ? g.list.filter((t) => t.name.toLowerCase().indexOf(q) >= 0) : [];
+        const tplMatches = p.multi ? menuTemplates(pt).filter((t) => t.name.toLowerCase().indexOf(q) >= 0) : [];
         if (!typeMatch && tplMatches.length === 0) return;
         groups += rowType(p);
         tplMatches.forEach((t) => { groups += rowTpl(pt, t, true); });
@@ -4393,9 +4395,9 @@
         return html;
       }
       // Template list for `level`. Shopify-style: no per-row edit menu — just switch/create.
-      const g = groupOf(level); let html = '<div class="os-pkpop-list">';
-      (g ? g.list : []).forEach((t) => { html += rowTpl(level, t, false); });
-      html += '<div class="os-pg-create" data-create="' + esc(level) + '">' + I.plus + ' Create template</div>';
+      let html = '<div class="os-pkpop-list">';
+      menuTemplates(level).forEach((t) => { html += rowTpl(level, t, false); });
+      if (!upsellMenu(level)) html += '<div class="os-pg-create" data-create="' + esc(level) + '">' + I.plus + ' Create template</div>';
       html += '</div>';
       return html;
     }

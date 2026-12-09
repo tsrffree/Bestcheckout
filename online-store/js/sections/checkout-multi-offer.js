@@ -599,7 +599,7 @@
         const quote = quotePrice(+shown.price || +product.price || 0, initialQty, s, cur, ctx);
         const amount = moneyLabel(quote.subtotal);
         const alreadyAdded = acceptedIds().indexOf(product.id) >= 0;
-        const accept = alreadyAdded ? 'Added to order' : acceptTemplate.replace(/\{(?:total_amount|amount)\}/g, amount);
+        const accept = alreadyAdded ? 'Added to order' : acceptTemplate.replace(/\{total_amount\}/g, amount).replace(/\{amount\}/g, moneyLabel(quote.finalUnit));
         const compareValue = quote.discountAmount > 0 ? quote.basePrice
           : (+shown.compareAt > quote.basePrice ? +shown.compareAt : 0);
         // Live Display: Show compare-at price only (no Prices to display modes).
@@ -1094,7 +1094,7 @@
             accept.removeAttribute('data-offer-unavailable');
             accept.disabled = adding;
             const amount = formatMoney(quote.subtotal, currency) + ' ' + currency;
-            accept.textContent = String(accept.dataset.acceptTemplate || 'Add to my order · {total_amount}').replace(/\{total_amount\}/g, amount).replace(/\{amount\}/g, amount);
+            accept.textContent = String(accept.dataset.acceptTemplate || 'Add to my order · {total_amount}').replace(/\{total_amount\}/g, amount).replace(/\{amount\}/g, formatMoney(quote.finalUnit, currency) + ' ' + currency);
           }
         }
         const qtyDec = card.querySelector('[data-offer-qty-dec]');

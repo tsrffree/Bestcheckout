@@ -506,7 +506,7 @@
     // Storefront reuse on Upsell/Downsell only (OFFER_FLEX); not in CK_CONTENT_FLEX / Checkout catalog.
     { kind: 'media-with-text', name: 'Media with text', desc: 'Image beside copy; Image position Left/Right; rich text' },
     { kind: 'checkout-offer-video', name: 'Offer video', desc: 'Page video with cover, ratio, and optional muted autoplay', align: 'new' },
-    { kind: 'checkout-offer-image', name: 'Image', desc: 'Single image with width, alignment, link, and padding', align: 'new' },
+    { kind: 'checkout-offer-image', name: 'Image', desc: 'Single image with width, alignment, and padding', align: 'new' },
     { kind: 'checkout-offer-divider', name: 'Separator', desc: 'Full-width line with color, thickness, and vertical padding', align: 'new' },
     { kind: 'checkout-footer', name: 'Footer', desc: 'Checkout footer (bottom of page only)' },
   ];
@@ -722,7 +722,7 @@
       { kind:'checkout-offer-decline', name:'Decline offer link', desc:'Continue without the current Product', defaultZone:'offer' },
     ] },
     { label: 'Content & media', entries: [
-      { kind: 'checkout-offer-image', name: 'Image', desc: 'Single image with width, alignment, link, and padding', align: 'new', defaultZone: 'progress' },
+      { kind: 'checkout-offer-image', name: 'Image', desc: 'Single image with width, alignment, and padding', align: 'new', defaultZone: 'progress' },
       { kind: 'media-with-text', name: 'Media with text', desc: 'Image/video beside copy; width, position, colors, CSS', align: 'update', defaultZone: 'progress' },
     ] },
     { label: 'Reviews & social proof', entries: [

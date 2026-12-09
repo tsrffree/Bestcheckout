@@ -15,17 +15,11 @@
     return [{key,label:device === 'desktop' ? 'Desktop width' : 'Mobile width',control:'segmented',options:modes,default:'fill',refreshPanel:true},
       range(key + '_percent','Custom width','%',100,s => s[key] === 'custom')];
   }
-  function safeLink(raw) {
-    const v = String(raw || '').trim();
-    if (!v) return '';
-    try { return /^https?:$/.test(new URL(v, location.href).protocol) ? v : ''; } catch (_) { return ''; }
-  }
   OS.register('checkout-offer-image', {
     name:'Image', icon:'layers', align:'new', defaultZone:'progress',
     schema:[
       {key:'image',label:'Image',control:'image',default:''},
       {key:'alt',label:'Alternate text',control:'text',default:''},
-      {key:'image_link',label:'Link',control:'text',default:'',placeholder:'Paste a link'},
       {sub:'Size'},
       {key:'image_ratio',label:'Aspect ratio',control:'select',selectorPresentation:'dropdown',default:'auto',refreshPanel:true,
         options:options([['auto','Auto'],['portrait','Portrait'],['square','Square'],['landscape','Landscape']])},
@@ -70,11 +64,10 @@
       const src = String(s.image || '').trim();
       const media = src ? '<img style="' + style + '" src="' + esc(src) + '" alt="' + esc(s.alt || '') + '">' :
         '<div class="ckimg-empty" style="' + style + (width === 'auto' ? ';width:240px' : '') + ';aspect-ratio:' + (ratio === 'auto' ? '16 / 9' : ratio) + '">Image</div>';
-      const link = safeLink(s.image_link);
       const align = s.align === 'justify' ? 'left' : (['right','left'].includes(s.align) ? s.align : 'center');
       const bg = /^#[\da-f]{3,8}$/i.test(s.background_color || '') ? s.background_color : 'transparent';
       return '<section class="cksec ckimg" style="padding:' + pad + ';text-align:' + align + ';background-color:' + bg + '">' +
-        (src && link ? '<a href="' + esc(link) + '">' + media + '</a>' : media) + '</section>';
+        media + '</section>';
     }
   });
   OS.css('ckimg', `
