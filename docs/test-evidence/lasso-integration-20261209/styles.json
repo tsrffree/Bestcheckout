@@ -1,0 +1,66 @@
+{
+  "rows": [
+    {
+      "k": "upsell",
+      "v": "notice",
+      "expected": [
+        "cksec cksc cksc-notice",
+        "rgb(240, 249, 235)",
+        "8px",
+        "14px 16px"
+      ]
+    },
+    {
+      "k": "upsell",
+      "v": "chip",
+      "expected": [
+        "cksec cksc cksc-chip",
+        "rgb(243, 244, 246)",
+        "40px",
+        "6px 14px"
+      ]
+    },
+    {
+      "k": "upsell",
+      "v": "plainText",
+      "expected": [
+        "cksec cksc cksc-plain",
+        "rgba(0, 0, 0, 0)",
+        "0px",
+        "24px 16px 12px"
+      ]
+    },
+    {
+      "k": "downsell",
+      "v": "notice",
+      "expected": [
+        "cksec cksc cksc-notice",
+        "rgb(240, 249, 235)",
+        "8px",
+        "14px 16px"
+      ]
+    },
+    {
+      "k": "downsell",
+      "v": "chip",
+      "expected": [
+        "cksec cksc cksc-chip",
+        "rgb(243, 244, 246)",
+        "40px",
+        "6px 14px"
+      ]
+    },
+    {
+      "k": "downsell",
+      "v": "plainText",
+      "expected": [
+        "cksec cksc cksc-plain",
+        "rgba(0, 0, 0, 0)",
+        "0px",
+        "24px 16px 12px"
+      ]
+    }
+  ],
+  "errors": [],
+  "missing": []
+}
