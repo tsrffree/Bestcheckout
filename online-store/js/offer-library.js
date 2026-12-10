@@ -295,7 +295,7 @@
         savings_color: x.savings_color || '#121927',
       }),
       productBlock(prefix, 'rating', !showRating, {}),
-      productBlock(prefix, 'inventory', !showInventory, {}),
+      ...(showInventory ? [productBlock(prefix, 'inventory', false, {})] : []),
       productBlock(prefix, 'variant', !showVariant, {
         variant_preselect: x.variant_preselect || 'default',
         show_variant_price: !!x.show_variant_price,
@@ -783,13 +783,15 @@
     const card = sections.find(s => s.kind === 'checkout-offer-product');
     const before = (kind, block) => card.blocks.splice(card.blocks.findIndex(b => b.kind === kind), 0, block);
     card.blocks.find(b => b.kind === 'price_breakdown').settings.show_breakdown = false;
-    before('price', productBlock(prefix + '-benefits', 'text', false, {
+    before('price', productBlock(prefix + '-benefits', 'trust', false, {
+      text_placement: 'inline',
       text: ['We confirm your product is authentic', 'Priority Setup (No Queue)', 'Dedicated VIP Support',
         '90 Day Guarantee'].map(t => '<p><span style="color:#12824A">&#10003;</span> ' + t + '</p>').join(''),
       text_format: 'html',
       text_style: 'body',
     }));
-    before('decline', productBlock(prefix + '-guarantee', 'text', false, {
+    before('decline', productBlock(prefix + '-guarantee', 'trust', false, {
+      text_placement: 'inline',
       text: '<p><span style="color:#287AFF">&#10003;</span> 90 Day Money Back Guarantee</p>',
       text_format: 'html',
       text_style: 'body',
@@ -896,7 +898,7 @@
           productBlock(prefix, 'media', true, {}),
           productBlock(prefix, 'title', true, {}),
           productBlock(prefix, 'price', true, { discount_type: 'percentage', discount_value: 15 }),
-          ...['price_breakdown','trust','rating','inventory','variant'].map(kind=>productBlock(prefix,kind,true,{})),
+          ...['price_breakdown','trust','rating','variant'].map(kind=>productBlock(prefix,kind,true,{})),
           productBlock(prefix, 'accept', true, {
             show_add: false, show_quantity: false, show_subscription_option: false, show_payment_note: false,
           }),

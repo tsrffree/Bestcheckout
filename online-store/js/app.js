@@ -1673,6 +1673,7 @@
   }
   function sectionLabel(s) {
     const def = SECTIONS[s.kind];
+    if (s.kind === 'checkout-static-content' || s.kind === 'checkout-offer-product') return def ? def.name : s.kind;
     // Top recap bar label. On Checkout the full itemized Order summary also shows on
     // mobile, so the bar keeps the "(Mobile)" qualifier to stay distinguishable. On
     // Thank you the bar is the ONLY mobile summary, so "(Mobile)" is redundant → plain
@@ -1684,8 +1685,9 @@
   }
   function blockLabel(s, bl) {
     const def = SECTIONS[s.kind]; const bd = blockDef(def, bl.kind);
-    const head = bl.settings && (bl.settings.heading || bl.settings.question || bl.settings.title || bl.settings.author || bl.settings.label);
     const base = bd ? bd.name : (bl.kind || 'Block');
+    if (s.kind === 'checkout-offer-product') return base;
+    const head = bl.settings && (bl.settings.heading || bl.settings.question || bl.settings.title || bl.settings.author || bl.settings.label);
     if (typeof head === 'string' && head.trim().toLowerCase() === String(base).toLowerCase()) return base;
     if (head && window.BSRichText.titleText(head).trim()) return base + ' · ' + window.BSRichText.titleText(head).trim().slice(0, 22);
     return base;
@@ -2341,6 +2343,9 @@
       let panel = s.kind === 'checkout-offer-product' && bl.kind === 'price_breakdown'
         ? {...blockDefaults(bd),...bl.settings,...s.settings.offer_shipping} : bl.settings;
       if (panel !== bl.settings && panel.shipping_mode === 'specific' && s.settings.offer_shipping?.shipping_amount == null) panel.shipping_amount=0;
+      if (s.kind === 'checkout-offer-product' && bl.kind === 'trust' && !panel.text_format && typeof panel.text === 'string') {
+        panel = {...panel, text: esc(panel.text || panel.trust_line || '').replace(/\r?\n/g, '<br>'), text_format: 'html'};
+      }
       if (s.kind === 'checkout-offer-product' && bl.kind === 'accept') {
         const a = bd.appearance(bl.settings,s.settings);
         panel = {...bl.settings,atc_shape:a.shape,atc_custom_radius:a.radius ?? bl.settings.atc_custom_radius,
@@ -2367,6 +2372,7 @@
       offer: isOfferPage() ? ((D.OFFER_MOCKS || {})[ED.checkoutPage] || null) : null,
       sample: D.SAMPLE,
       sectionId,
+      sectionKind: section?.kind,
       sectionSettings: section ? (section.settings || null) : null,
     };
   }
@@ -2483,6 +2489,9 @@
   function richTextControl(f, val, dk, ctx, values) {
     const variables = richtextVariables(f);
     const autoHeight = fieldUsesContentFit(f);
+    const source = ctx?.sectionKind === 'checkout-offer-product' && f.dynamicSource?.path === 'resource.text' ? f.dynamicSource : null;
+    const sourcePath = source && values[f.key + '_dynamic_source'] ? source.path : '';
+    const placeholder = f.placeholder ?? (f.inlineTitle || f.inlineHtml || f.textFormat === 'inline' ? 'Add heading' : 'Add description...');
     if (window.BSRichText && typeof window.BSRichText.render === 'function') {
       window.BSRichText.ensureStyles();
       return window.BSRichText.render({
@@ -2494,8 +2503,11 @@
         }) : val || '',
         inlineTitle: !!(f.inlineTitle || f.inlineHtml || f.textFormat === 'inline'),
         omitIcon: isCheckout(),
-        placeholder: window.I18N?.t?.(f.placeholder || (f.inlineTitle || f.inlineHtml || f.textFormat === 'inline' ? 'Add heading' : 'Add description...')) || f.placeholder || '',
-        connected: false,
+        placeholder: window.I18N?.t?.(placeholder) ?? placeholder,
+        connected: !!sourcePath,
+        showSource: !!source,
+        sourcePath,
+        sourceLabel: source && (window.I18N?.t?.(source.label) || source.label),
         autoHeight: autoHeight,
         variables: variables,
         attrs: dk,
@@ -2503,7 +2515,7 @@
     }
     return '<div class="bs-richtext' + (autoHeight ? ' is-autoheight' : '') + '" ' + dk + '>' +
       '<div class="bs-rt-editor" contenteditable="true" data-rt-editor data-placeholder="' +
-      esc(f.placeholder || 'Add description...') + '">' + (val || '') + '</div></div>' +
+      esc(f.placeholder ?? 'Add description...') + '">' + (val || '') + '</div></div>' +
       (f.maxlength ? '<div class="os-fhint">Max ' + f.maxlength + ' characters.</div>' : '');
   }
   function wireRichTextField(el, onChange, field) {
@@ -2513,6 +2525,9 @@
         toast: toast,
         autoHeight: fieldUsesContentFit(field) || el.getAttribute('data-rt-autoheight') === '1',
         variables: richtextVariables(field),
+        sourceOptions: el.querySelector('[data-rt-source]') && field.dynamicSource?.path === 'resource.text'
+          ? [{ value: field.dynamicSource.path, label: window.I18N?.t?.(field.dynamicSource.label) || field.dynamicSource.label }]
+          : [],
       });
       return;
     }
@@ -2607,7 +2622,7 @@
     const opts = typeof f.options === 'function' ? (f.options(values, ctx) || []) : (f.options || []);
     switch (f.control) {
       case 'text': case 'url':
-        return '<input class="os-input" ' + dk + (f.maxlength ? ' maxlength="' + f.maxlength + '"' : '') + ' type="text" value="' + esc(val) + '" placeholder="' + esc(f.placeholder || 'Please enter') + '">';
+        return '<input class="os-input" ' + dk + (f.maxlength ? ' maxlength="' + f.maxlength + '"' : '') + ' type="text" value="' + esc(val) + '" placeholder="' + esc((typeof f.hidePlaceholder === 'function' ? f.hidePlaceholder(values, ctx) : f.hidePlaceholder) ? '' : (f.placeholder || 'Please enter')) + '">';
       case 'textarea': case 'custom_css':
         return '<textarea class="os-input os-ta' + (f.control === 'custom_css' ? ' mono' : '') + '" ' + dk + (f.maxlength ? ' maxlength="' + f.maxlength + '"' : '') + ' rows="' + (f.control === 'custom_css' ? 4 : 3) + '" placeholder="' + esc(f.placeholder || '') + '">' + esc(val) + '</textarea>' + (f.maxlength ? '<div class="os-fhint">Max ' + f.maxlength + ' characters.</div>' : '');
       case 'richtext':
@@ -3649,6 +3664,7 @@
       const max = def.blocks.max || 99;
       if (s.blocks.length >= max) { toast('Max ' + max + ' blocks', 'err'); closePops(); return; }
       const nb = { id: uid('blk'), kind: bk, hidden: false, settings: blockDefaults(bd) };
+      if (s.kind === 'checkout-offer-product' && bk === 'trust') nb.settings.text_placement = 'inline';
       if (s.kind === 'checkout-offer-product' && bk === 'title') nb.settings.title_size = OS.themeHeadingSize(18);
       if (s.kind==='checkout-offer-product' && bk==='price_breakdown') stripOfferFees(nb.settings);
       if (s.kind === 'checkout-offer-product' && bk === 'media') {

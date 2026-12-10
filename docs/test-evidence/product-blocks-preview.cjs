@@ -6,7 +6,7 @@ const kinds = [
   ['description', '.cko-desc-block'],
   ['icon_text', '.cko-icon-text'],
   ['sku', '.cko-sku'],
-  ['text', '.cko-text-block'],
+  ['trust', '.cko-text-block'],
   ['collapsible', 'details.cko-collapse'],
 ];
 const EDIT_URL = `${base}/app/#/online-store/edit/aura/upsell?from=bestcheckout&return=%23%2Fpages&tpl=new-customer-upsell`;
@@ -27,14 +27,20 @@ async function addBlockKind(p, secId, kind) {
   const picker = p.locator('.os-addpop');
   await picker.waitFor({ timeout: 10000 });
   const entry = picker.locator(`.os-addrow[data-bk="${kind}"]`);
-  if (await entry.count() === 0) {
-    await p.keyboard.press('Escape');
-    return { skipped: true, why: 'already on page or retired' };
+  if (kind === 'trust') {
+    assert.equal(await picker.locator('[data-bk=text]').count(), 0, 'Retired text entry is present');
+    assert.equal((await entry.innerText()).trim(), 'Text');
   }
+  assert.equal(await entry.count(), 1, `Expected one ${kind} entry`);
+  const before = await p.locator(`#os-tree [data-sel-blk^="${secId}:"]`).count();
   await entry.click();
   await picker.waitFor({ state: 'hidden', timeout: 15000 });
   await p.locator('#os-frame [data-offer-card]').waitFor({ timeout: 15000 });
-  return { skipped: false };
+  assert.equal(await p.locator(`#os-tree [data-sel-blk^="${secId}:"]`).count(), before + 1);
+  if (kind === 'trust') {
+    await p.locator('.os-right [data-rt-editor]').fill('Product preview QA');
+    await p.locator('#os-frame .cko-text-block').getByText('Product preview QA', { exact: true }).waitFor();
+  }
 }
 
 (async () => {

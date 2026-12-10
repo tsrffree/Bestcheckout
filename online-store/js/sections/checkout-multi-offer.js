@@ -408,7 +408,6 @@
     name: 'Offer', icon: 'cart',
     schema: [
       { sub: 'Product recommendation' },
-      { info: 'Choose which products this template recommends. Live storefront eligibility and Session locking are validated by the Offer service.' },
       { key: 'recommendation_rule', label: 'Recommendation rule', control: 'select', default: 'best_sellers', options: [
         { value: 'best_sellers', label: 'Best sellers' },
         { value: 'specific', label: 'Specific products' },
@@ -429,8 +428,7 @@
         control: 'ordered_variants', default: [], max: 10, countMax: 10,
         visibleWhen: (s) => s.fill_default_products === true },
       { sub: 'Product filters' },
-      { key: 'maximum_products', label: 'Maximum products', control: 'number', default: 4, min: 1, max: 10, step: 1,
-        info: 'Enter a value from 1 to 10. The storefront displays no more than this number.' },
+      { key: 'maximum_products', label: 'Maximum products', control: 'number', default: 4, min: 1, max: 10, step: 1 },
       { sub: 'Discount' },
       { key: 'discount_type', label: 'Discount type', control: 'segmented', default: 'percentage',
         refreshPanel: true, options: [
@@ -441,14 +439,13 @@
         label: 'Discount value',
         control: 'number', default: 15, min: 0, max: 100, step: 0.01, refreshPanel: true,
         unit: '%',
-        info: 'Applied to each item\u2019s current selling price. Empty or 0 means no discount.',
         visibleWhen: (s) => normalizeDiscountType(s.discount_type) === 'percentage' },
       { key: 'discount_value',
         label: 'Discount amount',
         control: 'number', default: 15, min: 0, step: 0.01, refreshPanel: true,
         unit: (s, ctx) => String((((ctx || {}).offer || {}).currency) || 'USD'),
-        info: 'Applied to each item\u2019s current selling price. Empty or 0 means no discount.',
         visibleWhen: (s) => normalizeDiscountType(s.discount_type) !== 'percentage' },
+      { info: 'Applies to each item\'s current price. Empty or 0 means no discount.' },
       { control: 'discount_preview', render: discountPreviewHtml },
       { sub: 'Layout' },
       { key: 'layout', label: 'Desktop layout', control: 'segmented', default: 'list', refreshPanel: true, options: [
@@ -468,7 +465,7 @@
       { key: 'show_shipping', label: 'Show shipping', control: 'toggle', default: true },
       { sub: 'Actions' },
       { key: 'accept_text', label: 'Accept button text', control: 'text', default: 'Add to my order · {total_amount}',
-        info: 'Use {total_amount} to insert the selected offer total.' },
+        info: '{total_amount} is the selected items\' total.' },
       { key: 'decline_text', label: 'Decline button text', control: 'text', default: 'No thanks, continue' },
       { key: 'show_payment_note', label: 'Show payment reassurance', control: 'toggle', default: true },
       { key: 'payment_note', label: 'Payment reassurance', control: 'text',

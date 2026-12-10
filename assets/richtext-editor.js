@@ -180,7 +180,7 @@
     opts = opts || {};
     const id = opts.id || ('bs-rt-' + Math.random().toString(36).slice(2, 10));
     const html = opts.html || '';
-    const placeholder = opts.placeholder || 'Add description...';
+    const placeholder = opts.placeholder ?? 'Add description...';
     const connected = !!opts.connected;
     const sourceLabel = opts.sourceLabel || 'Value';
     const attrs = opts.attrs || '';
@@ -211,6 +211,7 @@
       (inlineTitle ? ' data-rt-inline-title="1"' : '') +
       (hasVars ? ' data-rt-has-vars="1"' : '') + ' ' + attrs + '>' +
       '<div class="bs-rt-toolbar">' +
+        (opts.showSource && !connected ? '<button type="button" class="bs-rt-btn" data-rt-source title="Dynamic source" aria-label="Dynamic source">' + I.database + '</button>' : '') +
         (inlineTitle ? '' : blockMenuHtml(disabled)) +
         btn('bold', 'Bold', '<b>B</b>', disabled) +
         btn('italic', 'Italic', '<i>I</i>', disabled) +

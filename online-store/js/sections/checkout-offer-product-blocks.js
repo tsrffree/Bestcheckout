@@ -57,7 +57,7 @@ function savingFields(defaults) {
   const BLOCKS = {
     media: { name: 'Media', icon: 'image', unique: true, preview: '<div class="os-blkprev-media" style="width:72px;height:72px;border-radius:8px;background:#eef0f3"></div>', fields: [
       { key: 'use_custom_image', label: 'Custom image', control: 'toggle', default: false, refreshPanel: true,
-        info: 'Empty uploads fall back to the product image. One image uses slot 1 only.' },
+        info: 'Uses the product image when empty.' },
       { key: 'custom_image', label: 'Custom image 1', control: 'image', default: '',
         visibleWhen: (v) => !!v.use_custom_image },
       { key: 'custom_image_2', label: 'Custom image 2', control: 'image', default: '',
@@ -98,7 +98,7 @@ function savingFields(defaults) {
         { value: 'cover', label: 'Cover' }, { value: 'contain', label: 'Contain' },
       ], info: 'Portrait with Contain fills the image width and keeps its original proportions.' },
       { key: 'image_size', label: 'Max size', control: 'range', default: 100, min: 20, max: 100, step: 1, unit: '%',
-        info: 'Percentage of the media column. It does not set the column width.' },
+        info: 'Sets the image size inside the media column.' },
       { key: 'image_style', label: 'Image style', control: 'segmented', default: 'default', options: [
         { value: 'default', label: 'Default' }, { value: 'soft_shadow', label: 'Soft shadow' },
       ] },
@@ -123,9 +123,9 @@ function savingFields(defaults) {
         { value: 'normal', label: 'Normal' }, { value: 'pill', label: 'Pill' }, { value: 'square', label: 'Square' }, { value: 'custom', label: 'Custom' },
       ] },
       { key: 'atc_custom_radius', control: 'range', label: 'Custom radius', min: 0, max: 40, step: 1, unit: 'px', default: 8, visibleWhen: (v) => (v.atc_shape || v.button_shape) === 'custom' },
-      { key: 'accept_text', control: 'text', label: 'Accept button text', default: 'Add to my order · {total_amount}', info: 'Use {total_amount} for the amount due now.' },
+      { key: 'accept_text', control: 'text', label: 'Accept button text', default: 'Add to my order · {total_amount}', info: '{total_amount} is the amount due now.' },
       { key: 'subscribe_accept_text', control: 'text', label: 'Subscribe button text', default: 'Subscribe and pay {total_amount} now',
-        info: 'Used when Subscribe is selected. {total_amount} is the amount due now, not later renewals. Every Accept on this page shares this text.',
+        info: '{total_amount} is the amount due now, not a later renewal.',
         visibleWhen: (v) => v.show_subscription_option !== false },
       { key: 'show_subscription_consent', control: 'toggle', label: 'Show subscription consent checkbox', default: false, refreshPanel: true,
         info: 'Off: visitors can subscribe without an extra checkbox. On: they must check it before any Accept on this page can subscribe.',
@@ -172,10 +172,7 @@ function savingFields(defaults) {
         info: 'When Product layout is 卡片2, place Decline under Accept inside the panel.' },
       { key: 'embedded', control: 'toggle', label: 'Show inside Product', default: true, info: 'Off hides this Decline block; use a bound standalone Decline section instead (next batch).' },
     ] },
-    trust: { name: 'Trust line', icon: 'shield', unique: true, preview: '<div style="font-size:12px;color:#6B7280">ONE TIME FEE · FREE SHIPPING</div>', fields: [
-      { key: 'text', control: 'textarea', label: 'Trust line', default: '',
-        info: 'Optional reassurance near Yes/No, e.g. “100% Money-Back Guarantee”. Drag this block above/below Accept or Decline to change placement.' },
-    ] },
+    trust: { name: 'Text', icon: 'text', preview: '<div class="os-blkprev-copy">Add supporting product information.</div>' },
     badges: { name: 'Badges and tags', icon: 'label', unique: true, preview:
       '<span class="pdp-tag" style="background:#103635">Best seller</span>' +
       '<span class="pdp-tag" style="background:#ffc439;color:#fff">Black Friday Sale</span>' +
@@ -204,9 +201,8 @@ function savingFields(defaults) {
       { key: 'alt_title_enabled', control: 'toggle', label: 'Display alternative product title', default: false, refreshPanel: true },
       { key: 'alt_title', control: 'richtext', inlineTitle: true, autoHeight: true, label: 'Alternative product title', default: '', visibleWhen: (v) => !!v.alt_title_enabled },
       { key: 'title_size', control: 'range', label: 'Title font size', min: 10, max: 50, step: 1, unit: 'px', default: 18,
-        info: 'Defaults to Theme › Typography › Heading font size. Templates may set an explicit size.' },
-      { key: 'title_color', control: 'color', label: 'Title color', default: '', allowTransparent: true,
-        info: 'Applies only to the title. Blank inherits the product text color.' },
+        info: 'Uses the theme heading size when unset.' },
+      { key: 'title_color', control: 'color', label: 'Title color', default: '', allowTransparent: true },
       // Title description is freeform or metafield-backed — never product.description.
       { key: 'description', control: 'richtext', label: 'Description', default: '', maxlength: 1000, placeholder: 'Add description...', autoHeight: true,
         variables: [
@@ -229,10 +225,10 @@ function savingFields(defaults) {
         coerce:value => ['fixed','fixed_unit','fixed_order'].includes(value) ? 'fixed_unit'
           : (value == null || value === '' || value === 'none' ? 'percentage' : value),
         options:[{value:'percentage',label:'% Off'}, {value:'fixed_unit',label:'Currency off'}],
-        info:'Applied to each item’s current selling price.' },
+        info:'Applies to the current item price.' },
       { key:'discount_value', label:'Discount value', control:'number', default:15, min:0, step:0.01, refreshPanel:true,
         unit:(v,ctx) => ['fixed','fixed_unit','fixed_order'].includes(v.discount_type) ? (ctx?.offer?.currency || 'USD') : '%',
-        info:'Applied to each item’s current selling price. Empty or 0 means no discount.' },
+        info:'Empty or 0 means no discount.' },
       { key:'discount_name', label:'Discount name', control:'text', default:'', placeholder:'Optional internal name' },
       { render:(v,ctx) => OS.productDiscountPreview(v,ctx) },
       { sub:'Price display' },
@@ -394,7 +390,7 @@ function savingFields(defaults) {
         { value: 'body', label: 'Body' }, { value: 'subtitle', label: 'Subtitle' }, { value: 'uppercase', label: 'Uppercase' },
       ] },
     ] },
-    text: { name: 'Text', icon: 'text', preview: '<div class="os-blkprev-copy">Add supporting product information.</div>', fields: [
+    text: { name: 'Text', icon: 'text', retired: true, preview: '<div class="os-blkprev-copy">Add supporting product information.</div>', fields: [
       { key: 'text', control: 'richtext', label: 'Text', default: 'Add supporting product information.', dynamicSource: { label: 'Text', path: 'resource.text' } },
       { key: 'text_style', control: 'select', label: 'Text style', default: 'body', options: [
         { value: 'body', label: 'Body' }, { value: 'subtitle', label: 'Subtitle' }, { value: 'uppercase', label: 'Uppercase' },
@@ -420,17 +416,17 @@ function savingFields(defaults) {
         visibleWhen: (v) => v.shipping_mode === 'specific' },
       { key: 'shipping_line_name', label: 'Shipping line name', control: 'text', default: 'Shipping' },
       { key: 'show_breakdown', control: 'toggle', label: 'Show shipping and tax breakdown', default: true, refreshPanel: true,
-        info: 'Turning this off, hiding the block, or removing it keeps the shipping charge. Re-add the block to edit the saved rate.' },
-      { info: 'Taxes are calculated at checkout based on your shipping address. A $0 tax line is hidden.',
+        info: 'Hiding this block keeps the saved shipping charge.' },
+      { info: 'A $0 tax line is hidden.',
         visibleWhen: (v) => !v || v.show_breakdown !== false },
       { key: 'show_extra', control: 'toggle', label: 'Show extra details in breakdown (subtotal, discount, etc.)', default: false, refreshPanel: true,
         visibleWhen: (v) => !v || v.show_breakdown !== false },
       { key: 'show_free_shipping', control: 'toggle', label: 'Show free shipping in breakdown', default: true, refreshPanel: true,
         visibleWhen: (v) => !v || (v.show_breakdown !== false && v.show_extra !== false),
-        info: 'Only applies when shipping is $0.' },
+        info: 'Shows only when shipping is $0.' },
       { key: 'alignment', control: 'select', label: 'Alignment', default: 'stack_right', refreshPanel: true,
         options: [{ value: 'stack_right', label: 'Match block width' }, { value: 'full_width', label: 'Full width' }],
-        info: 'Width does not change the block order.',
+        info: 'Changes the width only, not the block order.',
         visibleWhen: (v) => !v || v.show_breakdown !== false },
     ] },
     divider: { name: 'Separator', preview: '<div class="os-blkprev-line"></div>', fields: [
@@ -440,6 +436,10 @@ function savingFields(defaults) {
       { key: 'padding_bottom', control: 'range', label: 'Padding Bottom', min: 0, max: 100, step: 1, unit: 'px', default: 0 },
     ] }
   };
+
+  BLOCKS.trust.fields = BLOCKS.text.fields.map(field => field.key === 'text'
+    ? { ...field, default: '', textFormat: 'body' }
+    : field);
 
   // Old drafts eagerly materialized PDP defaults, even if nobody edited the
   // controls. Preserve their rendered preset until an ambiguous default is

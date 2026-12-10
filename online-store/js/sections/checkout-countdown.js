@@ -223,12 +223,12 @@
       { key: 'timer_text', label: 'Timer text', control: 'text', default: 'Offer expires in:', align: 'new' },
 
       { sub: 'Timer labels', align: 'new' },
-      { info: 'Unit labels are optional. Leave a label blank to use its default. To change the timer length, edit Duration.', visibleWhen: (_s, ctx) => isOfferCtx(ctx) },
+      { info: 'A blank label uses its preset text.', visibleWhen: (_s, ctx) => isOfferCtx(ctx) },
       { key: 'offer_unit_labels', label: 'Show time unit labels', control: 'toggle', default: false, refreshPanel: true, visibleWhen: (_s, ctx) => isOfferCtx(ctx) },
-      { key: 'label_days', label: 'Days label', control: 'text', default: 'Days', placeholder: 'Days', align: 'new', layout: 'grid2', grid: 'labels' },
-      { key: 'label_hours', label: 'Hours label', control: 'text', default: 'Hours', placeholder: 'Hours', align: 'new', layout: 'grid2', grid: 'labels', visibleWhen: offerLabelsVisible },
-      { key: 'label_minutes', label: 'Minutes label', control: 'text', default: 'Minutes', placeholder: 'Minutes', align: 'new', layout: 'grid2', grid: 'labels', visibleWhen: offerLabelsVisible },
-      { key: 'label_seconds', label: 'Seconds label', control: 'text', default: 'Seconds', placeholder: 'Seconds', align: 'new', layout: 'grid2', grid: 'labels', visibleWhen: offerLabelsVisible },
+      { key: 'label_days', label: 'Days label', control: 'text', default: 'Days', placeholder: 'Days', hidePlaceholder: (_s, ctx) => isOfferCtx(ctx), align: 'new', layout: 'grid2', grid: 'labels' },
+      { key: 'label_hours', label: 'Hours label', control: 'text', default: 'Hours', placeholder: 'Hours', hidePlaceholder: (_s, ctx) => isOfferCtx(ctx), align: 'new', layout: 'grid2', grid: 'labels', visibleWhen: offerLabelsVisible },
+      { key: 'label_minutes', label: 'Minutes label', control: 'text', default: 'Minutes', placeholder: 'Minutes', hidePlaceholder: (_s, ctx) => isOfferCtx(ctx), align: 'new', layout: 'grid2', grid: 'labels', visibleWhen: offerLabelsVisible },
+      { key: 'label_seconds', label: 'Seconds label', control: 'text', default: 'Seconds', placeholder: 'Seconds', hidePlaceholder: (_s, ctx) => isOfferCtx(ctx), align: 'new', layout: 'grid2', grid: 'labels', visibleWhen: offerLabelsVisible },
 
       { sub: 'Design', align: 'update', visibleWhen: (_s, ctx) => isOfferCtx(ctx) },
       {

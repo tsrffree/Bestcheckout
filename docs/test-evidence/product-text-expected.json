@@ -1,0 +1,78 @@
+{
+  "tall": [
+    {
+      "html": "<p class=\"cko-trust cko-trust-in-card\">ONE TIME FEE - NO SUBSCRIPTION - FREE SHIPPING</p>",
+      "parent": "cko-info",
+      "x": 244.84375,
+      "w": 310.296875,
+      "h": 16.1875,
+      "font": "12px",
+      "color": "rgb(119, 119, 119)"
+    }
+  ],
+  "small": [
+    {
+      "html": "<p class=\"cko-trust cko-trust-in-card cko-trust-bullets\">• Quality Perfectionist<br>• Premium Material<br>• Satisfaction Guaranteed</p>",
+      "parent": "cko-info",
+      "x": 416.625,
+      "w": 367.375,
+      "h": 65.0625,
+      "font": "14px",
+      "color": "rgb(51, 51, 51)"
+    }
+  ],
+  "vsl-one": [
+    {
+      "html": "<div class=\"cko-copy cko-text-block cko-text-body\"><p><span style=\"color: rgb(18, 130, 74);\">✓</span> We confirm your product is authentic</p><p><span style=\"color: rgb(18, 130, 74);\">✓</span> Priority Setup (No Queue)</p><p><span style=\"color: rgb(18, 130, 74);\">✓</span> Dedicated VIP Support</p><p><span style=\"color: rgb(18, 130, 74);\">✓</span> 90 Day Guarantee</p></div>",
+      "parent": "cko-info",
+      "x": 272.609375,
+      "w": 254.78125,
+      "h": 110.75,
+      "font": "14px",
+      "color": "rgb(31, 31, 31)"
+    },
+    {
+      "html": "<div class=\"cko-copy cko-text-block cko-text-body\"><p><span style=\"color: rgb(40, 122, 255);\">✓</span> 90 Day Money Back Guarantee</p></div>",
+      "parent": "cko-info",
+      "x": 292.25,
+      "w": 215.484375,
+      "h": 21.6875,
+      "font": "14px",
+      "color": "rgb(31, 31, 31)"
+    }
+  ],
+  "tsl-one": [],
+  "tsl-two": [
+    {
+      "html": "<ul class=\"cko-benefit-rows\"><li class=\"cko-benefit-row\"><span class=\"cko-benefit-check\" aria-hidden=\"true\">✓</span><span class=\"cko-benefit-label\">Discount</span><span class=\"cko-benefit-value\">0% OFF</span></li><li class=\"cko-benefit-row\"><span class=\"cko-benefit-check\" aria-hidden=\"true\">✓</span><span class=\"cko-benefit-label\">Shipping</span><span class=\"cko-benefit-value\">FREE</span></li><li class=\"cko-benefit-row\"><span class=\"cko-benefit-check\" aria-hidden=\"true\">✓</span><span class=\"cko-benefit-label\">60-Day Guarantee</span><span class=\"cko-benefit-value\">INCLUDED</span></li></ul>",
+      "parent": "cko-info",
+      "x": 391.640625,
+      "w": 232.578125,
+      "h": 118.5625,
+      "font": "14px",
+      "color": "rgb(31, 31, 31)"
+    }
+  ],
+  "bold-warning": [
+    {
+      "html": "<ul class=\"cko-benefit-rows\"><li class=\"cko-benefit-row\"><span class=\"cko-benefit-check\" aria-hidden=\"true\">✓</span><span class=\"cko-benefit-label\">Discount</span><span class=\"cko-benefit-value\">0% OFF</span></li><li class=\"cko-benefit-row\"><span class=\"cko-benefit-check\" aria-hidden=\"true\">✓</span><span class=\"cko-benefit-label\">Shipping</span><span class=\"cko-benefit-value\">FREE</span></li><li class=\"cko-benefit-row\"><span class=\"cko-benefit-check\" aria-hidden=\"true\">✓</span><span class=\"cko-benefit-label\">90-Day Guarantee</span><span class=\"cko-benefit-value\">INCLUDED</span></li></ul>",
+      "parent": "cko-info",
+      "x": 391.640625,
+      "w": 232.578125,
+      "h": 118.5625,
+      "font": "14px",
+      "color": "rgb(31, 31, 31)"
+    }
+  ],
+  "classic": [
+    {
+      "html": "<p class=\"cko-trust\">90 Day Money Back Guarantee</p>",
+      "parent": "cko-flow-actions",
+      "x": 306.234375,
+      "w": 187.53125,
+      "h": 18,
+      "font": "12px",
+      "color": "rgb(5, 150, 105)"
+    }
+  ]
+}

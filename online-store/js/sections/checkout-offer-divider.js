@@ -21,7 +21,7 @@
     schema: [
       { key: 'color', control: 'color', label: 'Color', default: '#E5E5E5', allowTransparent: true,
         blankValue: () => (window.OS && typeof OS.themeColor === 'function' ? OS.themeColor('border_color', '#E5E5E5') : '#E5E5E5'),
-        info: 'Blank inherits Theme › Colors › Border. T = transparent.' },
+        info: 'Uses the theme border color when blank.' },
       { key: 'thickness', control: 'range', label: 'Thickness', min: 1, max: 6, step: 1, unit: 'px', default: 1 },
       { key: 'padding_top', control: 'range', label: 'Padding Top', min: 0, max: 100, step: 1, unit: 'px', default: 0 },
       { key: 'padding_bottom', control: 'range', label: 'Padding Bottom', min: 0, max: 100, step: 1, unit: 'px', default: 0 },

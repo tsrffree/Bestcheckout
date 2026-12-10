@@ -687,6 +687,12 @@
     const list = Array.isArray(blocks) ? blocks : [];
     return list.find((b) => b && b.kind === kind && (includeHidden || !b.hidden)) || null;
   }
+  function isInlineProductText(block) {
+    return block.kind === 'text' || (block.kind === 'trust' && block.settings?.text_placement === 'inline');
+  }
+  function legacyTrustBlock(blocks, includeHidden) {
+    return (blocks || []).find(b => b && b.kind === 'trust' && !isInlineProductText(b) && (includeHidden || !b.hidden));
+  }
   function productRating(product, b) {
     const score = Number(product.rating);
     if (!Number.isFinite(score) || score <= 0) return '';
@@ -782,9 +788,11 @@
     const style = copyBlockStyles(bs);
     return '<div class="cko-copy cko-desc-block"' + (style ? ' style="' + style + '"' : '') + '>' + inner + '</div>';
   }
-  function productTextBlockHtml(b) {
+  function productTextBlockHtml(b, product) {
     const bs = b.settings || {};
-    const inner = richFieldMarkup(bs, 'text', '');
+    const source = bs.text_dynamic_source;
+    const inner = source === true || source === 'resource.text'
+      ? esc(product?.description || '') : richFieldMarkup(bs, 'text', '');
     if (!inner.replace(/<[^>]+>/g, '').trim()) return '';
     const styleClass = ' cko-text-' + esc(bs.text_style || 'body');
     return '<div class="cko-copy cko-text-block' + styleClass + '">' + inner + '</div>';
@@ -957,18 +965,19 @@
     }
 
     // Trust line is a draggable block: placement = order relative to Accept / Decline.
-    const visibleKinds = list.filter((b) => b && !b.hidden).map((b) => b.kind);
-    const trust = vis('trust');
+    const visible = list.filter(b => b && !b.hidden);
+    const trust = legacyTrustBlock(list, false);
     if (trust) {
-      const raw = String((trust.settings && (trust.settings.text != null ? trust.settings.text : trust.settings.trust_line)) || '').trim();
+      const values = trust.settings || {};
+      const raw = String((values.text_format === 'html' ? values.text : values.text || values.trust_line) || '').trim();
       s.trust_line = raw;
-      const ti = visibleKinds.indexOf('trust');
-      const ai = visibleKinds.indexOf('accept');
-      const di = visibleKinds.indexOf('decline');
+      const ti = visible.indexOf(trust);
+      const ai = visible.findIndex(b => b.kind === 'accept');
+      const di = visible.findIndex(b => b.kind === 'decline');
       if (ti >= 0 && ai >= 0 && ti < ai) s.trust_line_position = 'before_accept';
       else if (ti >= 0 && di >= 0 && ti < di) s.trust_line_position = 'between_accept_decline';
       else s.trust_line_position = 'after_decline';
-    } else if (list.some((b) => b && b.kind === 'trust')) {
+    } else if (list.some(b => b && b.kind === 'trust')) {
       s.trust_line = '';
     }
 
@@ -987,7 +996,6 @@
       pair('title', { alt_title_enabled: false, alt_title: '' }),
       pair('price', { show_compare_price: true, show_saving: true }),
       pair('rating', {}, true),
-      pair('inventory', {}, true),
       pair('variant', { variant_preselect: 'default' }),
       pair('price_breakdown', Object.fromEntries(productBlockKinds().price_breakdown.fields
         .filter((field) => field.key).map((field) => [field.key, field.default]))),
@@ -1015,7 +1023,7 @@
     schema: [
       // Live lidj fields + Upsell.com-verified decoration/config (align tags). Flow conditions / subscription out of scope.
       { sub: 'Product recommendation' },
-      { info: 'Choose which products this template recommends. Rules may return several candidates; Product always shows one. Live storefront eligibility and Session locking are validated by the Offer service.' },
+      { info: 'This page shows one product from the selected rule.' },
       { key: 'recommendation_rule', label: 'Recommendation rule', control: 'select', default: 'best_sellers', options: [
         { value: 'best_sellers', label: 'Best sellers' },
         { value: 'product_type', label: 'Product type' },
@@ -1026,7 +1034,7 @@
       ] },
       { key: 'recommended_product_type', label: 'Product type', control: 'select', default: '',
         options: productTypeOptions, refreshPanel: true, selectorPresentation: 'dropdown', searchPlaceholder: 'Search product types',
-        info: 'Candidates use products with this Shopify product type, in catalog order, then the same eligibility filters as Best sellers.',
+        info: 'Uses products of this type, in catalog order.',
         visibleWhen: (s) => s.recommendation_rule === 'product_type' },
       { key: 'specific_products',
         label: 'Specific product variants',
@@ -1036,7 +1044,7 @@
         visibleWhen: (s) => s.recommendation_rule === 'mapping' },
       { sub: 'Default products' },
       { key: 'fill_default_products', label: 'Fill with default products', control: 'toggle', default: false, refreshPanel: true,
-        info: 'Fallback pool when the main rule has no eligible product. Display still shows only one Product card. Off keeps Product type results in-type only; on may fill with defaults from other types.' },
+        info: 'Uses a default product when the rule has no match.' },
       { key: 'default_products',
         label: 'Default product variants',
         control: 'ordered_variants', default: [], max: 10, countMax: 10,
@@ -1044,12 +1052,11 @@
       // Hidden in Product first batch (multi entry removed). Kept for live/legacy payloads.
       { key: 'maximum_products', label: 'Maximum products', control: 'number', default: 1, min: 1, max: 10, step: 1, refreshPanel: true, visibleWhen: () => false },
       { sub: 'Layout' },
-      { info: 'Card shell only. Media, price, Accept/Decline and other display controls are edited on each block under Product.' },
       { key: 'product_chrome', label: 'Product layout', control: 'segmented', default: 'regular', align: 'new', refreshPanel: true, options: [
         { value: 'card1', label: '卡片1' },
         { value: 'card2', label: '卡片2' },
         { value: 'regular', label: '常规' },
-      ], info: '卡片1 = panel + side image/price + benefit rows. 卡片2 = stacked promo (Tall). 常规 = side-by-side (Small).' },
+      ], info: '卡片1 is a panel. 卡片2 is stacked. 常规 is side by side.' },
       // Legacy layout keys — kept for payloads; driven by product_chrome in render.
       { key: 'card_layout', label: 'Single product layout', control: 'segmented', default: 'side', align: 'new', refreshPanel: true, options: [
         { value: 'side', label: 'Side by side' },
@@ -1128,10 +1135,10 @@
       { key: 'offer_pitch', label: 'Offer pitch', control: 'richtext', default: '', align: 'new', autoHeight: true,
         variables: OFFER_COPY_VARIABLES,
         placeholder: 'Add offer pitch...',
-        info: 'Use {title}, {amount}, {compare_price}, {total_amount}, {discount}, or {savings} in product copy.' },
+        info: 'Inserted variables use the current product and price.' },
       { key: 'offer_limit', label: 'Urgency / limit line', control: 'richtext', default: '', align: 'new', autoHeight: true,
         variables: OFFER_COPY_VARIABLES,
-        info: 'Shown under the pitch when set. Supports {title}, {amount}, {compare_price}, {total_amount}, {discount}, and {savings}.' },
+      },
       { key: 'trust_line', label: 'Trust line', control: 'text', default: '', align: 'new',
         info: 'Optional reassurance near Yes/No, e.g. “100% Money-Back Guarantee”.', visibleWhen: () => false },
       { key: 'trust_line_position', label: 'Trust line position', control: 'segmented', default: 'after_decline', align: 'new', options: [
@@ -1185,14 +1192,14 @@
       { key: 'panel_background', label: 'Panel background', control: 'color', default: '#ECFDF5', allowTransparent: true, align: 'new',
         visibleWhen: (s) => resolveProductChrome(s) === 'card1' || resolveProductChrome(s) === 'card2' },
       { key: 'panel_border_color', label: 'Panel border', control: 'color', default: '#A7F3D0', allowTransparent: true, align: 'new',
-        info: '卡片1 also uses this color for the title bar.',
+        info: 'On 卡片1, this color also applies to the title bar.',
         visibleWhen: (s) => resolveProductChrome(s) === 'card1' || resolveProductChrome(s) === 'card2' },
       { key: 'panel_max_width', label: 'Panel max width', control: 'range', default: 420, min: 280, max: 720, step: 10, unit: 'px', align: 'new',
         visibleWhen: (s) => resolveProductChrome(s) === 'card1' || resolveProductChrome(s) === 'card2' },
       { key: 'panel_radius', label: 'Panel radius', control: 'range', default: 12, min: 0, max: 24, unit: 'px', align: 'new',
         visibleWhen: (s) => resolveProductChrome(s) === 'card1' || resolveProductChrome(s) === 'card2' },
       { key: 'panel_padding_x', label: 'Panel side padding', control: 'range', default: -1, min: -1, max: 48, step: 1, unit: 'px', align: 'new',
-        info: '−1 = style default. 0 = no side padding.',
+        info: '-1 uses the preset padding.',
         visibleWhen: (s) => resolveProductChrome(s) === 'card1' || resolveProductChrome(s) === 'card2' },
       { sub: 'Advanced' },
       { key: 'custom_css', label: 'Custom CSS', control: 'custom_css', default: '' },
@@ -1263,6 +1270,10 @@
         if (!blk || !blk.id) return html;
         return '<div class="cko-blk" data-block-id="' + esc(blk.id) + '">' + html + '</div>';
       };
+      const legacyTrust = legacyTrustBlock(blocks, false);
+      const trustSettings = legacyTrust?.settings;
+      const trustHasRichText = trustSettings?.text_format === 'html' || trustSettings?.text_dynamic_source || ['subtitle', 'uppercase'].includes(trustSettings?.text_style);
+      const legacyTrustMarkup = product => productTextBlockHtml(legacyTrust, product);
       const shield = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg>';
       const paymentNote = s.show_payment_note === false ? '' : '<p class="cko-payment-note">' +
         shield + '<span>' + esc(s.payment_note || 'Uses the payment method from your completed checkout') + '</span></p>';
@@ -1562,14 +1573,14 @@
           : (liteChrome ? '<input type="hidden" data-offer-qty value="' + initialQty + '">' : '');
         const purchaseBlock = purchase ? wrapBlk('accept', purchase) : '';
         const trustInRaw = String(s.trust_line || '').trim();
-        const trustInCard = trustInRaw && (s.trust_line_position || 'after_decline') === 'before_accept'
-          ? wrapBlk('trust', (chrome === 'card1'
+        const trustInCard = (trustInRaw || trustSettings?.text_dynamic_source) && (s.trust_line_position || 'after_decline') === 'before_accept'
+          ? wrapBlk('trust', (trustHasRichText ? legacyTrustMarkup(product) : chrome === 'card1'
             ? benefitRowsHtml(trustInRaw)
             : (() => {
                 const multi = /[\n•]/.test(trustInRaw);
                 return '<p class="cko-trust cko-trust-in-card' + (multi ? ' cko-trust-bullets' : '') + '">' +
                   esc(trustInRaw).replace(/\n/g, '<br>') + '</p>';
-              })()))
+              })()), legacyTrust)
           : '';
         // Anchor repeatable info blocks after their nearest rendered tree neighbor.
         // Preserve the existing placement of media, CTA and other card chrome.
@@ -1589,8 +1600,8 @@
               following[anchor] = (following[anchor] || '') + wrapBlk('badges', productBadgesHtml(product, shown, quote, b.settings || {}), b);
             } else if (b.kind === 'description' && !liteChrome) {
               following[anchor] = (following[anchor] || '') + wrapBlk('description', productDescriptionBlockHtml(b), b);
-            } else if (b.kind === 'text' && !liteChrome) {
-              following[anchor] = (following[anchor] || '') + wrapBlk('text', productTextBlockHtml(b), b);
+            } else if (isInlineProductText(b) && !liteChrome) {
+              following[anchor] = (following[anchor] || '') + wrapBlk(b.kind, productTextBlockHtml(b, product), b);
             } else if (b.kind === 'sku' && !liteChrome) {
               following[anchor] = (following[anchor] || '') + wrapBlk('sku', productSkuHtml(product, shown, b), b);
             } else if (b.kind === 'icon_text' && !liteChrome) {
@@ -1702,8 +1713,8 @@
             (hasLimit ? '<div class="cko-pitch-limit">' + limitHtml + '</div>' : '') +
           '</div>'
         : '';
-      const trustBlock = (trustText && trustPos !== 'before_accept')
-        ? wrapBlk('trust', '<p class="cko-trust">' + esc(trustText) + '</p>') : '';
+      const trustBlock = ((trustText || trustSettings?.text_dynamic_source) && trustPos !== 'before_accept')
+        ? wrapBlk('trust', trustHasRichText ? legacyTrustMarkup(products[0]) : '<p class="cko-trust">' + esc(trustText) + '</p>', legacyTrust) : '';
       const trustBetween = trustPos === 'between_accept_decline';
       const usePanel = !!s.show_offer_panel;
       const declineInPanel = usePanel && !!s.panel_include_decline && chrome !== 'card1';
