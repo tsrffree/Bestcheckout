@@ -1825,11 +1825,12 @@
       for (const group of el.querySelectorAll('.cko-accept-breakdown')) {
         const button=group.querySelector('[data-offer-accept]'), bd=group.querySelector('.cko-bd:not(.full-width)');
         if (!button || !bd) continue;
+        const box = bd.parentElement.matches('.cko-blk') ? bd.parentElement : bd;
         const sync=()=>{
           const b=button.getBoundingClientRect(), g=group.getBoundingClientRect();
           if(b.width && g.width) {
-            bd.style.width=b.width+'px';
-            bd.style.marginLeft=(b.left-g.left)+'px';
+            box.style.width=b.width+'px';
+            box.style.marginLeft=(b.left-g.left)+'px';
           }
         };
         sync();
@@ -1841,22 +1842,23 @@
       for (const bd of el.querySelectorAll('.cko-bd.full-width')) {
         const card = bd.closest('.cko-card');
         if (!card) continue;
+        const block = bd.parentElement.matches('.cko-blk') ? bd.parentElement : bd;
         const sync = () => {
-          bd.style.marginLeft = '0px';
-          bd.style.width = '100%';
+          block.style.marginLeft = '0px';
+          block.style.width = '100%';
           const box = card.getBoundingClientRect();
-          const current = bd.getBoundingClientRect();
+          const current = block.getBoundingClientRect();
           const pad = getComputedStyle(card);
           const left = box.left + parseFloat(pad.paddingLeft);
           const right = box.right - parseFloat(pad.paddingRight);
-          bd.style.width = Math.max(0, right - left) + 'px';
-          bd.style.marginLeft = (left - current.left) + 'px';
+          block.style.width = Math.max(0, right - left) + 'px';
+          block.style.marginLeft = (left - current.left) + 'px';
         };
         sync();
         if (typeof ResizeObserver !== 'undefined') {
           const observer = new ResizeObserver(() => { if (bd.isConnected) sync(); else observer.disconnect(); });
           observer.observe(card);
-          observer.observe(bd);
+          if (block.parentElement !== card) observer.observe(block.parentElement);
         }
       }
       settings = applyBlocksToSettings(discountSettings(settings, blocks), blocks);
