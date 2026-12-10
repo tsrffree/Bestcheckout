@@ -4462,7 +4462,7 @@
   // ===========================================================================
   // MODAL (shared) — mirrors the orders prototype modal
   // ===========================================================================
-  function modal({ title, body, width, okText, onOk, extraLeft, onExtra, danger, hideCancel, okStyle, hideFooter }) {
+  function modal({ title, body, width, okText, onOk, extraLeft, onExtra, danger, hideCancel, okStyle, hideFooter, beforeOk, onClose }) {
     const backdrop = h('<div class="modal-backdrop"></div>');
     const m = h('<div class="modal"></div>');
     if (width) m.style.width = width + 'px';
@@ -4476,9 +4476,10 @@
         : '<div class="modal-foot" style="justify-content:' + (extraLeft ? 'space-between' : 'flex-end') + '">' +
           (extraLeft || '') +
           '<div class="flex gap-2">' + (hideCancel ? '' : '<button class="btn btn-default" data-cancel>Cancel</button>') +
+          (beforeOk || '') +
           '<button class="btn ' + (danger || okStyle ? '' : 'btn-primary') + '" ' + (danger ? 'style="background:var(--err);color:#fff"' : (okStyle ? 'style="' + okStyle + '"' : '')) + ' data-ok>' + (okText || 'Save') + '</button></div></div>');
     backdrop.appendChild(m); document.body.appendChild(backdrop);
-    const close = () => backdrop.remove();
+    const close = () => { backdrop.remove(); if (onClose) onClose(); };
     m.querySelector('[data-x]').onclick = close;
     const cancelBtn = m.querySelector('[data-cancel]'); if (cancelBtn) cancelBtn.onclick = close;
     backdrop.onclick = (e) => { if (e.target === backdrop) close(); };
@@ -7579,12 +7580,13 @@
       '<style>' + styles + '</style>' +
       '<div class="aa-page">' +
         '<div class="aa-page-head"><div class="page-title" style="font-size:20px">' + esc(localize('Advertising & analytics')) + '</div><div class="aa-page-sub muted">' + esc(localize('BestCheckout automatically sends checkout events to tags detected on your Shopify storefront.')) + ' ' + esc(localize('If no tags are detected, go to')) + ' <a href="#/settings/base">' + esc(localize('Settings → Shopify connection')) + '</a> ' + esc(localize('and click Sync now to refresh detection.')) + '</div></div>' +
-        '<div class="aa-config-stack">' + toolCard('meta') + toolCard('ga4') + toolCard('gtm') + toolCard('trybe') + '</div>' +
+        '<div class="aa-config-stack">' + toolCard('meta') + toolCard('ga4') + toolCard('gtm') + toolCard('trybe') + '<section class="aa-tool-card" data-custom-code></section></div>' +
         '<section class="aa-event-coverage"><div class="aa-event-coverage-head"><strong>' + esc(localize('What BestCheckout sends')) + '</strong><small>' + esc(localize('Once a tag is detected, BestCheckout automatically sends the checkout events shown below. You never need to configure events one by one.')) + '</small></div><div class="aa-event-note">' + I.info + '<div class="aa-event-note-copy">' + eventNoteCopy + '</div></div><div class="tbl-wrap"><table class="aa-event-table"><thead><tr><th>' + esc(localize('BestCheckout event')) + '</th><th data-i18n-skip>Meta</th><th data-i18n-skip>GA4</th><th data-i18n-skip>GTM</th><th data-i18n-skip>Trybe</th></tr></thead><tbody>' + eventRows + '</tbody></table></div></section>' +
       '</div>',
       false
     );
 
+    mountTrackingCode(root.querySelector('[data-custom-code]'));
     const findItem = (channel, id) => (ensureChannel(channel).items || []).find((item) => String(item.id) === String(id));
     const findPrimary = (channel, credentialKey) => (ensureChannel(channel).items || []).find((item) => credentialKey && String(item[credentialKey] || '').trim());
     const spField = (label, attr, value, placeholder, opts) =>
@@ -7872,6 +7874,162 @@
         requestDeleteItem(channel, findItem(channel, id));
       };
     });
+  }
+
+  function mountTrackingCode(card) {
+    const t = (en, zh) => window.I18N?.lang === 'zh' ? zh : en;
+    const tableStyles = '<style>' +
+      '.aa-pixel-table.aa-custom-pixel-table{min-width:480px}' +
+      '.aa-custom-pixel-table th:nth-child(1),.aa-custom-pixel-table td:nth-child(1){width:auto;white-space:normal;overflow-wrap:anywhere}' +
+      '.aa-custom-pixel-table th:nth-child(2),.aa-custom-pixel-table td:nth-child(2){width:28%;white-space:normal}' +
+      '.aa-pixel-table.aa-custom-pixel-table th.aa-action-cell:nth-child(3),.aa-pixel-table.aa-custom-pixel-table td.aa-action-cell:nth-child(3){width:176px;max-width:none}' +
+      '.aa-custom-pixel-table .aa-action-cell button{flex:none}' +
+      '</style>';
+    const addLabel = () => t('Add custom pixel','添加自定义像素');
+    const key = 'bc.ad.custom.v1:' + (window.SITE?.store || 'default');
+    const same=(a,b)=>!!a&&!!b&&a.name===b.name&&a.code===b.code;
+    const btn = (action, label, primary = false) => `<button type="button" data-op="${action}" class="btn ${primary ? 'btn-primary' : 'btn-default'}">${label}</button>`;
+    const read = () => JSON.parse(localStorage.getItem(key) || '[]');
+    const put = row => {
+      const rows = read().filter(r => r.id !== row.id);
+      localStorage.setItem(key, JSON.stringify([...rows,row]));
+    };
+    const render = () => {
+      const iconButton = (op,label,icon) => `<button type="button" data-op="${op}" class="sp-icon-btn${op==='delete'?' danger':''}" title="${label}" aria-label="${label}">${icon}</button>`;
+      const rows = read().map(r => {
+        const state = r.live ? (same(r.live,r.draft) ? t('Enabled','已启用') : t('Enabled / unpublished edits','已启用 / 有草稿')) : r.disabled ? t('Disabled','已停用') : t('Draft','草稿');
+        return `<tr data-id="${esc(r.id)}"><td>${esc(r.draft.name)}</td><td>${state}</td><td class="aa-action-cell"><div class="flex items-center" style="gap:2px">${iconButton('edit',t('Edit','编辑'),I.pencil)}${btn(r.live?'disable':'enable',r.live?t('Disable','停用'):t('Enable','启用'))}${iconButton('delete',t('Delete','删除'),I.trash)}</div></td></tr>`;
+      }).join('');
+      card.innerHTML = `<header><span class="aa-tool-icon" style="background:#edf3f6">&lt;/&gt;</span><div><h2>${t('Customer events','客户事件')}</h2><p>${t('Subscribe to checkout and post-purchase events with JavaScript.','用 JavaScript 订阅结账和购后事件.')} <a href="docs/help-custom-tracking-code.html" target="_blank" rel="noopener">${t('Learn more about pixels','了解像素代码')}</a></p></div><div class="aa-tool-actions">${btn('add',addLabel())}</div></header>` +
+        (rows ? tableStyles + `<div class="tbl-wrap aa-pixel-table-wrap"><table class="tbl aa-pixel-table aa-custom-pixel-table"><thead><tr><th scope="col">${t('Name','名称')}</th><th scope="col">${t('Status','状态')}</th><th scope="col" class="aa-action-cell">${t('Action','操作')}</th></tr></thead><tbody>${rows}</tbody></table></div>` : '');
+    };
+    function storeLabel() {
+      return (window.SITE && window.SITE.store) || t('your store', '你的店铺');
+    }
+    function pixelConfirm(title, content, okText, onOk) {
+      const ref = modal({
+        title,
+        width: 480,
+        body: '<div class="muted" style="font-size:13.5px;line-height:1.6">' + esc(content) + '</div>',
+        okText,
+        onOk: (_, close) => { close(); onOk(); }
+      });
+      const cancel = ref.m.querySelector('[data-cancel]');
+      if (cancel) cancel.textContent = t('Cancel', '取消');
+    }
+    function confirmEnable(name, onOk) {
+      const store = storeLabel();
+      const pixel = name || t('this pixel', '此像素');
+      pixelConfirm(
+        t('Enable ' + pixel + ' on ' + store, '在 ' + store + ' 启用 ' + pixel),
+        t('Enabling this pixel loads it on checkout and the order confirmation page. You can disable it later.', '启用后, 这段像素会加载到结账页和订单确认页. 之后可以停用.'),
+        t('Enable', '启用'),
+        onOk
+      );
+    }
+    function confirmDisable(name, onOk) {
+      const store = storeLabel();
+      const pixel = name || t('this pixel', '此像素');
+      pixelConfirm(
+        t('Disable ' + pixel + ' on ' + store, '在 ' + store + ' 停用 ' + pixel),
+        t('This pixel will stop being loaded onto your store. You can enable it again later.', '这段像素将停止加载到店铺. 之后可以重新启用.'),
+        t('Disable', '停用'),
+        onOk
+      );
+    }
+    function edit(row) {
+      const draft = row.draft, saved=read().some(r=>r.id===row.id);
+      const body=`<form style="display:grid;gap:14px">
+        <div><label>${t('Name','名称')}<input class="input" name="name" required maxlength="100" style="width:100%"></label>
+        <p class="muted" style="margin:6px 0 0;font-size:13px;line-height:1.5">${t('This is an advanced feature that requires JavaScript knowledge.','这是一项高级功能, 需要具备 JavaScript 知识.')}</p></div>
+        <div><label for="aa-code-editor">${t('Tracking code','追踪代码')}</label>
+        <p data-subscription-note role="status" style="background:#fff6d6;color:#6e5718;padding:8px 12px;border-radius:6px;font-size:13px">${t('No event subscription detected.','未检测到事件订阅.')}</p>
+        <div style="position:relative;margin-top:6px"><pre aria-hidden="true" data-code-display style="pointer-events:none;position:absolute;inset:1px;overflow:hidden;margin:0;padding:12px;white-space:pre-wrap;overflow-wrap:break-word;font:13px/1.6 monospace;color:var(--ink);tab-size:4"></pre><textarea id="aa-code-editor" name="code" required spellcheck="false" style="position:relative;display:block;box-sizing:border-box;width:100%;height:min(440px,56vh);overflow-y:auto;resize:vertical;background:transparent;color:transparent;caret-color:var(--ink);border:1px solid var(--hair,#cbd5df);border-radius:8px;padding:12px;font:13px/1.6 monospace;tab-size:4"></textarea></div></div>
+        <output aria-live="polite" style="white-space:pre-wrap;overflow-wrap:anywhere"></output></form>`;
+      const trigger=document.activeElement;
+      const {m,close}=modal({
+        title:addLabel(),
+        width:660,
+        body,
+        okText:t('Enable','启用'),
+        beforeOk:btn('save',t('Save','保存')),
+        onOk:(_,dismiss)=>commit(true,dismiss),
+        onClose:()=>{sizeObserver.disconnect();if(trigger?.isConnected)trigger.focus();}
+      });
+      m.querySelector('[data-cancel]').textContent=t('Cancel','取消');
+      const f=m.querySelector('form'), {name,code}=f.elements, out=m.querySelector('output');
+      f.onsubmit=e=>{e.preventDefault();commit(false,close);};
+      m.addEventListener('keydown',e=>{
+        if(e.key==='Enter'&&!e.shiftKey&&e.target===name){
+          e.preventDefault();
+          e.stopPropagation();
+          commit(false,close);
+        }
+      },true);
+      name.value=draft.name; code.value=draft.code;
+      const display=f.querySelector('[data-code-display]');
+      const syncScroll=()=>{display.style.width=code.clientWidth+'px';display.style.boxSizing='border-box';display.scrollTop=code.scrollTop;};
+      code.addEventListener('scroll',syncScroll);
+      const sizeObserver=new ResizeObserver(syncScroll);
+      sizeObserver.observe(code);
+      const updateHint=()=>{
+        display.innerHTML=code.value.split('\n').map(line=>/^\s*\/\//.test(line)?'<span style="color:#66758a">'+esc(line)+'</span>':esc(line)).join('\n')+'\n';
+        syncScroll();
+        const source=code.value.replace(/"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`|\/\/[^\n]*|\/\*[\s\S]*?\*\//g,' ');
+        f.querySelector('[data-subscription-note]').hidden=/\banalytics\s*\.\s*subscribe\s*\(/.test(source);
+      };
+      code.addEventListener('input',updateHint);
+      updateHint();
+      m.querySelector('[data-op="save"]').onclick=()=>commit(false,close);
+      name.focus();
+      function commit(activate,dismiss){
+        name.value=name.value.trim(); if(!f.reportValidity())return;
+        if(!code.value.trim()){out.textContent=t('Enter tracking code first.','请先输入追踪代码.');code.focus();return;}
+        if(activate){try{new Function('analytics',code.value);}catch(err){out.textContent=String(err);return;}}
+        const next={...draft,name:name.value,code:code.value};
+        const save = () => {
+          try {
+            const latest=read().find(r=>r.id===row.id);
+            if(saved&&(!latest||!same(latest.draft,draft))){out.textContent=t('Saved code changed. Reopen the editor to use the latest version.','已保存内容有变化, 请重新打开编辑器以使用最新版本.');return;}
+            put({...(latest||row),draft:next,...(activate?{live:next,disabled:false}:{})});
+            render();
+            dismiss();
+            (Array.from(card.querySelectorAll('tr[data-id]')).find(el=>el.dataset.id===row.id)?.querySelector('[data-op="edit"]')||card.querySelector('[data-op="add"]'))?.focus();
+          } catch(err){out.textContent=t('Could not save. Your input is still here. ','未能保存, 已保留输入. ')+err.message;}
+        };
+        if(activate){confirmEnable(next.name,save);return;}
+        save();
+      }
+    }
+    card.onclick=e=>{
+      if(e.target.closest('dialog'))return;
+      const b=e.target.closest('[data-op]');if(!b)return;
+      const row=read().find(r=>r.id===b.closest('[data-id]')?.dataset.id);
+      switch(b.dataset.op){
+        case 'add':edit({id:crypto.randomUUID(),draft:{name:'',code:[
+          t('// Step 1: Paste JavaScript only, without <script> tags.','// 步骤 1: 在此粘贴 JavaScript, 不包含 <script> 标签.'),
+          t('// Initialize your tracking tool or add standalone code here.','// 在这里初始化追踪工具, 或直接编写独立运行的代码.'),
+          '',
+          t('// Step 2 (optional): Uncomment the example to subscribe to an event.','// 步骤 2 (可选): 去掉下方示例的注释, 即可订阅事件.'),
+          t('// Replace page_view with another event ID, such as purchase.','// 将 page_view 换成其他事件 ID, 如 purchase, 即可追踪相应事件.'),
+          '// analytics.subscribe("page_view", (event) => {',
+          '//   console.log(event.name, event.data);',
+          '// });'
+        ].join('\n')}});break;
+        case 'edit':if(row)edit(row);break;
+        case 'enable':{
+          if(!row)break;
+          const code=String(row.draft?.code||'').trim();
+          if(!code){toast(t('Enter tracking code first.','请先输入追踪代码.'),'warning');break;}
+          try{new Function('analytics',code);}catch(err){toast(String(err),'warning');break;}
+          confirmEnable(row.draft.name,()=>{put({...row,live:row.draft,disabled:false});render();});
+          break;
+        }
+        case 'disable':if(row)confirmDisable(row.draft.name,()=>{put({...row,live:null,disabled:true});render();});break;
+        case 'delete':confirm({title:t('Delete code?','删除代码?'),content:esc(row.draft.name),okText:t('Delete','删除'),danger:true,onOk:()=>{localStorage.setItem(key,JSON.stringify(read().filter(r=>r.id!==row.id)));render();}});break;
+      }
+    };
+    render();
   }
 
   // ===================== AI AND MCP =====================
