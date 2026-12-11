@@ -684,7 +684,7 @@
       'BestCheckout sends checkout events only to the destinations configured below. Detection helps you match the saved IDs with your Shopify storefront.': 'BestCheckout 只会向下方已配置的目标发送结账事件；前台检测帮助你核对已保存的 ID 是否与 Shopify 店铺一致。',
       'Detected and matched IDs are used for browser events. CAPI and GA4 server events start only after the corresponding credential is saved.': '前台检测且匹配的 ID 用于浏览器事件；CAPI 和 GA4 服务端事件仅在保存对应凭证后启用。',
       'Detected IDs are used automatically for browser events. CAPI and GA4 server events start only after the corresponding credential is saved.': '前台检测到的 ID 会自动用于浏览器事件；CAPI 和 GA4 服务端事件仅在保存对应凭证后启用。',
-      'BestCheckout automatically sends checkout events to tags detected on your Shopify storefront.': 'BestCheckout 会自动向 Shopify 店铺前台检测到的标签发送结账事件。',
+      'BestCheckout sends checkout events to tags detected on your Shopify storefront, either automatically or after you manually enable reporting.': 'BestCheckout 会自动或手动启用后向 Shopify 店铺前台检测到的标签发送结账事件。',
       'If no tags are detected, go to': '当前未检测到标签时, 请到',
       'Settings → Shopify connection': '设置 → Shopify 连接',
       'and click Sync now to refresh detection.': '点击立即同步手动更新.',
@@ -7579,14 +7579,179 @@
     paint(
       '<style>' + styles + '</style>' +
       '<div class="aa-page">' +
-        '<div class="aa-page-head"><div class="page-title" style="font-size:20px">' + esc(localize('Advertising & analytics')) + '</div><div class="aa-page-sub muted">' + esc(localize('BestCheckout automatically sends checkout events to tags detected on your Shopify storefront.')) + ' ' + esc(localize('If no tags are detected, go to')) + ' <a href="#/settings/base">' + esc(localize('Settings → Shopify connection')) + '</a> ' + esc(localize('and click Sync now to refresh detection.')) + '</div></div>' +
-        '<div class="aa-config-stack">' + toolCard('meta') + toolCard('ga4') + toolCard('gtm') + toolCard('trybe') + '<section class="aa-tool-card" data-custom-code></section></div>' +
+        '<div class="aa-page-head"><div class="page-title" style="font-size:20px">' + esc(localize('Advertising & analytics')) + '</div><div class="aa-page-sub muted">' + esc(localize('BestCheckout sends checkout events to tags detected on your Shopify storefront, either automatically or after you manually enable reporting.')) + ' ' + esc(localize('If no tags are detected, go to')) + ' <a href="#/settings/base">' + esc(localize('Settings → Shopify connection')) + '</a> ' + esc(localize('and click Sync now to refresh detection.')) + '</div></div>' +
+        '<div class="aa-config-stack">' + toolCard('meta') + toolCard('ga4') + toolCard('gtm') + '<section class="aa-tool-card" id="ads-review"></section>' + toolCard('trybe') + '<section class="aa-tool-card" data-custom-code></section></div>' +
         '<section class="aa-event-coverage"><div class="aa-event-coverage-head"><strong>' + esc(localize('What BestCheckout sends')) + '</strong><small>' + esc(localize('Once a tag is detected, BestCheckout automatically sends the checkout events shown below. You never need to configure events one by one.')) + '</small></div><div class="aa-event-note">' + I.info + '<div class="aa-event-note-copy">' + eventNoteCopy + '</div></div><div class="tbl-wrap"><table class="aa-event-table"><thead><tr><th>' + esc(localize('BestCheckout event')) + '</th><th data-i18n-skip>Meta</th><th data-i18n-skip>GA4</th><th data-i18n-skip>GTM</th><th data-i18n-skip>Trybe</th></tr></thead><tbody>' + eventRows + '</tbody></table></div></section>' +
       '</div>',
       false
     );
 
     mountTrackingCode(root.querySelector('[data-custom-code]'));
+    const adsRoot = document.getElementById('ads-review');
+    const adsKey = 'bc-ads-review-v2:' + ((window.SITE || {}).store || 'default');
+    const detectedId = 'AW-123456789';
+    const detectedLabels = {};
+    const isZh = Boolean(window.I18N && window.I18N.lang === 'zh');
+    const adsTx = (en, zh) => (isZh ? zh : en);
+    const catalog = [
+      { id: 'begin_checkout', en: 'Begin checkout', zh: '进入结账' },
+      { id: 'purchase', en: 'Purchase', zh: '支付成功' },
+      { id: 'add_payment_info', en: 'Add payment info', zh: '选择支付方式' },
+      { id: 'page_view', en: 'Page view', zh: '访问页面' },
+      { id: 'checkout_contact_info', en: 'Contact information', zh: '保存联系信息' },
+      { id: 'add_shipping_info', en: 'Add shipping info', zh: '选择配送方式' },
+      { id: 'post_purchase_offer_view', en: 'Post-purchase offer viewed', zh: '展示购后优惠' },
+      { id: 'post_purchase_offer_accept', en: 'Post-purchase offer accepted', zh: '接受购后优惠' },
+      { id: 'post_purchase_offer_decline', en: 'Post-purchase offer declined', zh: '拒绝购后优惠' },
+    ];
+    const lockedEvents = ['begin_checkout', 'purchase'];
+    const defaultVisible = ['begin_checkout', 'purchase', 'add_payment_info'];
+    const eventName = (id) => {
+      const item = catalog.find((entry) => entry.id === id);
+      return item ? (isZh ? item.zh : item.en) : id;
+    };
+    let config = { id: detectedId, visible: defaultVisible.slice(), on: {}, labels: {} };
+    try {
+      const saved = JSON.parse(localStorage.getItem(adsKey));
+      if (saved && typeof saved.id === 'string' && Array.isArray(saved.visible)) config = saved;
+    } catch (_) {}
+    function drawAds() {
+      const enabled = config.visible.filter((id) => config.on && config.on[id] && config.labels && config.labels[id]);
+      const sourceLabel = config.id === detectedId ? adsTx('Shopify store', 'Shopify 店铺') : adsTx('Manual setup', '手动设置');
+      const eventSummary = enabled.length
+        ? enabled.map((id) => esc(eventName(id)) + ' (' + esc(config.labels[id]) + ')').join(isZh ? '、' : ', ')
+        : '—';
+      adsRoot.innerHTML = '<header><span class="aa-tool-icon gtm">' + I.google + '</span><div><h2>Google Ads</h2><p>' + esc(adsTx('If a Conversion ID is detected, it’s filled in automatically. Otherwise, you can enter it manually. Select the events you want to report, enter the corresponding Conversion Label for each, and save. The browser then reports each selected event when it occurs.', '检测到 Conversion ID 后会自动填入；未检测到时可手动输入。勾选要上报的事件，填写事件对应的 Label 并保存后，浏览器会在事件触发时上报。')) + '</p></div><div class="aa-tool-actions">' + status('Detected', 'detected') + '<button type="button" class="btn btn-default" data-ads-edit>' + esc(adsTx('Configure events', '配置事件')) + '</button></div></header>' +
+        '<div class="tbl-wrap aa-pixel-table-wrap"><table class="tbl aa-pixel-table"><thead><tr>' +
+          '<th>Conversion ID</th>' +
+          '<th>' + esc(adsTx('Source', '来源')) + '</th>' +
+          '<th>' + esc(adsTx('Enabled events', '已启用事件')) + '</th>' +
+          '<th class="aa-action-cell">' + esc(adsTx('Action', '操作')) + '</th>' +
+        '</tr></thead><tbody><tr>' +
+          '<td>' + esc(config.id || detectedId) + '</td>' +
+          '<td><span data-i18n-skip>' + esc(sourceLabel) + '</span></td>' +
+          '<td style="font-weight:500;color:var(--ink);white-space:normal">' + eventSummary + '</td>' +
+          '<td class="aa-action-cell"><div class="flex" style="gap:2px"><button class="sp-icon-btn" type="button" data-ads-edit title="' + esc(adsTx('Edit', '编辑')) + '">' + I.pencil + '</button></div></td>' +
+        '</tr></tbody></table></div>';
+      adsRoot.querySelectorAll('[data-ads-edit]').forEach((btn) => { btn.onclick = editAds; });
+    }
+    function editAds() {
+      const draft = {
+        id: config.id || detectedId,
+        visible: (config.visible || defaultVisible).slice(),
+        on: Object.assign({}, config.on),
+        labels: Object.assign({}, config.labels),
+      };
+      lockedEvents.forEach((id) => { if (!draft.visible.includes(id)) draft.visible.unshift(id); });
+      const dlg = document.createElement('dialog');
+      dlg.style.cssText = 'width:min(540px,94vw);max-height:84vh;border:1px solid var(--hair);border-radius:12px;padding:22px;overflow:auto';
+      const paintDialog = () => {
+        const available = () => catalog.filter(({id}) => !lockedEvents.includes(id) && !(draft.visible.includes(id) && String(draft.labels[id] || '').trim()));
+        dlg.innerHTML = '<form><h2 style="margin:0 0 4px">' + esc(adsTx('Google Ads direct integration', 'Google Ads 直连')) + '</h2>' +
+          '<label class="aa-token-field">Conversion ID<input class="input" name="aw" value="' + esc(draft.id) + '" placeholder="AW-123456789"></label>' +
+          '<p class="muted" data-id-hint style="margin:6px 0 0;font-size:12px;font-weight:400' + (draft.id === detectedId ? '' : ';display:none') + '">' + esc(adsTx('We detected and filled in the ID from your connected store. To use a different ID, clear this field and enter the new one.', '已检测到连接店铺的 ID 并自动填入，若需更换，请清除后再输入')) + '</p>' +
+          '<p class="muted" style="margin:14px 0 0;font-size:12px;font-weight:400">' + esc(adsTx('Unchecked events are not sent.', '未勾选的事件不会发送。')) + '</p><div data-rows></div>' +
+          '<div style="margin-top:12px"><button type="button" class="btn btn-default" data-add aria-controls="ads-event-picker" aria-expanded="false">' + esc(adsTx('Add conversion event', '添加转化事件')) + '</button><div class="row-menu" id="ads-event-picker" data-menu hidden role="group" aria-label="' + esc(adsTx('Available events', '可添加事件')) + '" style="position:fixed;z-index:1000;min-width:220px;overflow:auto"></div></div>' +
+          '<p role="alert" style="color:var(--err)"></p><div style="display:flex;justify-content:flex-end;gap:8px"><button type="button" class="btn btn-default" data-cancel>' + esc(adsTx('Cancel', '取消')) + '</button><button class="btn btn-primary">' + esc(adsTx('Save', '保存')) + '</button></div></form>';
+        const form = dlg.querySelector('form');
+        const rows = dlg.querySelector('[data-rows]');
+        const drawRows = () => {
+          rows.replaceChildren();
+          draft.visible.forEach((id) => {
+          const detected = detectedLabels[id] || '';
+          const value = draft.labels[id] || detected;
+          const row = document.createElement('div');
+          row.style.marginTop = '12px';
+          row.innerHTML = '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px"><label style="display:inline-flex;align-items:center;gap:8px;min-width:0"><input type="checkbox" style="margin:0;flex:none" data-event="' + id + '"' + (draft.on[id] ? ' checked' : '') + '><span>' + esc(eventName(id)) + ' <small class="muted" style="font-size:12px;overflow-wrap:anywhere">' + id + '</small></span></label>' +
+            (lockedEvents.includes(id) ? '' : '<button type="button" class="set-icon-btn danger" data-remove="' + id + '" title="' + esc(adsTx('Remove ' + eventName(id), '移除' + eventName(id))) + '" aria-label="' + esc(adsTx('Remove ' + eventName(id), '移除' + eventName(id))) + '">' + I.trash + '</button>') +
+            '</div><input class="input" style="width:100%;margin-top:4px" aria-label="' + id + ' Label" placeholder="Conversion Label" data-label="' + id + '" value="' + esc(value) + '">' +
+            (value && value === detected ? '<p class="muted" style="margin:6px 0 0;font-size:12px">' + esc(adsTx('Detected from your connected store. Clear to enter a different Label.', '已检测到连接店铺的 Label，若需更换，请清除后再输入')) + '</p>' : '');
+          rows.appendChild(row);
+          const check = row.querySelector('[data-event]');
+          const input = row.querySelector('[data-label]');
+          input.disabled = !check.checked;
+          check.onchange = () => { draft.on[id] = check.checked; input.disabled = !check.checked; if (check.checked) input.focus(); };
+          input.oninput = () => { draft.labels[id] = input.value; };
+        });
+        };
+        drawRows();
+        form.elements.aw.oninput = () => {
+          draft.id = form.elements.aw.value;
+          dlg.querySelector('[data-id-hint]').style.display = draft.id.trim() === detectedId ? '' : 'none';
+        };
+        const add = dlg.querySelector('[data-add]');
+        const menu = dlg.querySelector('[data-menu]');
+        const closeMenu = () => { menu.hidden = true; add.setAttribute('aria-expanded', 'false'); };
+        const placeMenu = () => {
+          const rect = add.getBoundingClientRect();
+          const below = window.innerHeight - rect.bottom - 8, above = rect.top - 8;
+          const up = below < menu.scrollHeight + 4 && above > below;
+          menu.style.maxHeight = Math.max(40, up ? above : below) + 'px';
+          menu.style.left = Math.max(4, Math.min(rect.left, window.innerWidth-menu.offsetWidth-4)) + 'px';
+          menu.style.top = (up ? rect.top - menu.offsetHeight - 4 : rect.bottom + 4) + 'px';
+        };
+        add.onclick = () => {
+          const remain = available();
+          const open = menu.hidden;
+          menu.hidden = !open;
+          add.setAttribute('aria-expanded', open ? 'true' : 'false');
+          if (open) {
+            menu.innerHTML = remain.map(({id}) => '<label class="row-menu-item"><input type="checkbox" data-pick="' + id + '"' + (draft.visible.includes(id) ? ' checked' : '') + '> ' + esc(eventName(id)) + '</label>').join('') || '<small class="muted">' + esc(adsTx('No more events', '无可添加事件')) + '</small>';
+            placeMenu(); menu.querySelector('input')?.focus({preventScroll:true});
+          }
+        };
+        menu.onchange = ({target}) => {
+          const id = target.dataset.pick;
+          if (!id) return;
+          if (target.checked && !draft.visible.includes(id)) draft.visible.push(id);
+          if (!target.checked) draft.visible = draft.visible.filter(item => item !== id);
+          draft.on[id] = false;
+          drawRows(); add.scrollIntoView({block:'nearest'}); placeMenu();
+        };
+        rows.onclick = (event) => {
+          const button = event.target.closest('[data-remove]');
+          if (button) {
+            const id = button.dataset.remove;
+            draft.visible = draft.visible.filter((item) => item !== id);
+            draft.on[id] = false;
+            delete draft.labels[id];
+            drawRows(); add.focus();
+          }
+        };
+        dlg.onkeydown = (event) => { if (event.key === 'Escape' && !menu.hidden) { event.preventDefault(); closeMenu(); add.focus(); } };
+        dlg.onclick = (event) => { if (!menu.hidden && !menu.contains(event.target) && event.target !== add) closeMenu(); };
+        dlg.querySelector('[data-cancel]').onclick = () => dlg.close();
+        form.onsubmit = (event) => {
+          event.preventDefault();
+          const err = dlg.querySelector('[role=alert]');
+          const id = draft.id.trim();
+          if (!/^AW-\d+$/.test(id)) { err.textContent = adsTx('Enter a valid AW- numeric Conversion ID.', '请输入 AW- 开头的数字 ID.'); form.elements.aw.focus(); return; }
+          const labels = {};
+          const on = {};
+          for (const eventId of draft.visible) {
+            const label = String(draft.labels[eventId] || '').trim();
+            if (!draft.on[eventId]) { if (label) labels[eventId] = label; continue; }
+            if (!/^[A-Za-z0-9_-]+$/.test(label)) { err.textContent = adsTx('Check the Conversion Label for ' + eventName(eventId) + '.', '请检查 ' + eventName(eventId) + ' 的 Conversion Label.'); return; }
+            labels[eventId] = label;
+            on[eventId] = true;
+          }
+          const next = { id: id, visible: draft.visible.slice(), on: on, labels: labels };
+          try { localStorage.setItem(adsKey, JSON.stringify(next)); } catch (_) { err.textContent = adsTx('Failed to save locally. Please try again.', '本地保存失败, 请重试.'); return; }
+          config = next;
+          dlg.close();
+          drawAds();
+        };
+      };
+      document.body.append(dlg);
+      dlg.onclose = () => dlg.remove();
+      dlg.addEventListener('cancel', (event) => {
+        const menu = dlg.querySelector('[data-menu]');
+        if (menu && !menu.hidden) { event.preventDefault(); menu.hidden = true; }
+      });
+      paintDialog();
+      dlg.showModal();
+    }
+    drawAds();
     const findItem = (channel, id) => (ensureChannel(channel).items || []).find((item) => String(item.id) === String(id));
     const findPrimary = (channel, credentialKey) => (ensureChannel(channel).items || []).find((item) => credentialKey && String(item[credentialKey] || '').trim());
     const spField = (label, attr, value, placeholder, opts) =>
