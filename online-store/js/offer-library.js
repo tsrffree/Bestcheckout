@@ -851,7 +851,7 @@
           : '<p>Don\'t miss this exclusive one-time offer to add <strong>{title}</strong> to your order at <mark>a special checkout price</mark>.</p>',
       }),
       mediaText(prefix, 'mid-copy', {
-        image_width: 30, content_position: 'center-center',
+        image_width: 30, content_position: 'middle-center',
         image_position: 'left',
         heading: downsell ? 'Why this smaller upgrade' : '',
         content: downsell ? '<p>Pair it with your order for <mark>premium quality and lasting results</mark>.</p>' :
