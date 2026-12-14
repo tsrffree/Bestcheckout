@@ -23,6 +23,7 @@
     if (!BC_HOST) return '';
     const q = new URLSearchParams((location.hash.split('?')[1] || ''));
     const keep = [];
+    if (q.get('editObject') === 'template') keep.push('editObject=template');
     if (q.get('from') === 'bestcheckout' || (ED && ED.exitTo)) keep.push('from=bestcheckout');
     const ret = q.get('return') || ((ED && ED.exitTo && ED.exitTo !== '#/pages') ? ED.exitTo : '');
     if (ret) keep.push('return=' + encodeURIComponent(ret));
@@ -2366,6 +2367,8 @@
   function schemaCtx(sectionId) {
     const section = sectionId ? (pageSections().find((x) => x.id === sectionId) || null) : null;
     return {
+      // Prototype presentation context only. Production must use the authenticated editor object.
+      editingTemplate: new URLSearchParams(location.hash.split('?')[1] || '').get('editObject') === 'template',
       surface: ED.surface, checkoutPage: ED.checkoutPage, isThankyou: isThankyou(), isOffer: isOfferPage(),
       checkoutTemplateId: isCheckout() ? curCkTplId() : '',
       precedingUpsellTemplateId: isCheckout() ? ckTplIdOf('upsell') : '',

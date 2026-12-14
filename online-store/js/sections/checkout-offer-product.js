@@ -1080,12 +1080,13 @@
         visibleWhen: (s) => s.fill_default_products === true },
       // Hidden in Product first batch (multi entry removed). Kept for live/legacy payloads.
       { key: 'maximum_products', label: 'Maximum products', control: 'number', default: 1, min: 1, max: 10, step: 1, refreshPanel: true, visibleWhen: () => false },
-      { sub: 'Layout' },
-      { key: 'product_chrome', label: 'Product layout', control: 'segmented', default: 'regular', align: 'new', refreshPanel: true, options: [
-        { value: 'card1', label: '卡片1' },
-        { value: 'card2', label: '卡片2' },
-        { value: 'regular', label: '常规' },
-      ], info: '卡片1 is a panel. 卡片2 is stacked. 常规 is side by side.' },
+      { sub: 'Layout', visibleWhen: (_, ctx) => !!ctx?.editingTemplate },
+      { key: 'product_chrome', label: 'Product layout', control: 'segmented', default: 'regular', align: 'new', refreshPanel: true,
+        visibleWhen: (_, ctx) => !!ctx?.editingTemplate, options: [
+        { value: 'card1', label: 'Side panel' },
+        { value: 'card2', label: 'Stacked card' },
+        { value: 'regular', label: 'Standard' },
+      ], info: 'Choose the product structure for this template.' },
       // Legacy layout keys — kept for payloads; driven by product_chrome in render.
       { key: 'card_layout', label: 'Single product layout', control: 'segmented', default: 'side', align: 'new', refreshPanel: true, options: [
         { value: 'side', label: 'Side by side' },
@@ -1221,7 +1222,7 @@
       { key: 'panel_background', label: 'Panel background', control: 'color', default: '#ECFDF5', allowTransparent: true, align: 'new',
         visibleWhen: (s) => resolveProductChrome(s) === 'card1' || resolveProductChrome(s) === 'card2' },
       { key: 'panel_border_color', label: 'Panel border', control: 'color', default: '#A7F3D0', allowTransparent: true, align: 'new',
-        info: 'On 卡片1, this color also applies to the title bar.',
+        info: 'For side panels, this color also applies to the title bar.',
         visibleWhen: (s) => resolveProductChrome(s) === 'card1' || resolveProductChrome(s) === 'card2' },
       { key: 'panel_max_width', label: 'Panel max width', control: 'range', default: 420, min: 280, max: 720, step: 10, unit: 'px', align: 'new',
         visibleWhen: (s) => resolveProductChrome(s) === 'card1' || resolveProductChrome(s) === 'card2' },

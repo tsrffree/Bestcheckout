@@ -1,10 +1,10 @@
 // Run: PW_TEST_SCREENSHOT_NO_FONTS_READY=1 node docs/test-evidence/m2-product-1214.cjs baseline  (or after)
-const {chromium} = require('/Users/lidongjie/Desktop/trustpilot-reviews/node_modules/playwright-core');
+const {chromium} = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
 const fs = require('node:fs');
 const dir = '/tmp/bc-m2-results/' + (process.argv[2] || 'run');
 fs.mkdirSync(dir,{recursive:true});
 const results = [];
-const url = 'http://127.0.0.1:18875/app/#/online-store/edit/aura/upsell?from=bestcheckout&tpl=live-default-offer';
+const url = 'http://127.0.0.1:18875/app/#/online-store/edit/aura/upsell?from=bestcheckout&editObject=template&tpl=live-default-offer';
 const long = 'Confirm my exclusive offer ' + 'LimitedEdition'.repeat(8) + ' · {total_amount}';
 function inspect(root) {
   const frame = root.closest('#os-frame');
