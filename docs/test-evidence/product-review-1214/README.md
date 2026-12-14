@@ -8,6 +8,9 @@
 - D（历史数据路径）：`legacyTrustBlock` 与 `benefitRowsHtml` 依赖非 inline 的旧 trust 块；新增 Text 会被设为 inline。TSL Two/Bold Warning 的勾选权益行不应承诺由普通 Text 自动生成。可先用普通文本，以真实交易规则复核静态优惠承诺。
 - Tall/VSL One：图片、封面和播放未证明等价，不以测试素材认定缺少上传能力。Small 的采集字段无差异不代表全页通过。Classic 仍有换行、位置及圆角差异，需手调后复验。未证实 E 类必须新增能力，不要求研发写模板专属分支。
 
+### 侧图面板实测差异（目标 → 从 Default Offer 试搭）
+Upsell 和 Downsell 均执行。TSL Two 每页 76 次字段修改，Bold Warning 每页 133 次，均已将 Text 拖到 Accept 前。四页实测内容宽度 760 → 800px；TSL Two 商品卡高 436 → 353px，Bold Warning 325 → 289px。Bold Warning 主图高 Upsell 1103 → 1163px、Downsell 495 → 522px。先对齐版心，再复查富文本强调、段落间距和权益行，不将高度差直接转为固定高度要求。
+
 ## M2 / M4 / M5
 `baseline.json` 与 `integrated.json`：Upsell 常规、卡片1、卡片2的正常/移动及两种面板 280px 情况，6 组各 8 行。基线 6 行出现溢出，含 1 行短规格重复对照。修复后 0 行溢出；8 行不能代表三轴长规格。普通、精简、长按钮、订阅及全部可新增块覆盖，不代表长描述、遮挡或全部交互通过。
 
