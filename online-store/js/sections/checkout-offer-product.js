@@ -239,7 +239,8 @@
     const priceLabel = v => s.show_variant_price ? ' · ' + formatMoney(+v.price || +product.price || 0, cur) : '';
     const options = variants.filter(v => !s.hide_sold_out || availableVariant(v)).map(v =>
       '<option value="' + esc(v.id) + '" data-base-price="' + (+v.price || +product.price || 0) +
-      '" data-compare="' + (+v.compareAt || 0) + '" data-inventory="' + stockCount(product, v) +
+      '" data-compare="' + (+v.compareAt || 0) + '" data-inventory="' + (stockCount(product, v) ?? '') +
+      '" data-sku="' + esc(skuFor(product, v)) +
       '" data-image="' + esc(v.image || product.image || '') + '"' +
       (!availableVariant(v) ? ' disabled' : '') + (v.id === selectedId ? ' selected' : '') +
       '>' + esc(v.title) + priceLabel(v) + '</option>').join('');
@@ -291,7 +292,7 @@
   const stockCount = (product, variant) => {
     if (variant && variant.inventory != null && variant.inventory !== '') return Math.max(0, +variant.inventory || 0);
     if (product && product.inventory != null && product.inventory !== '') return Math.max(0, +product.inventory || 0);
-    return 20;
+    return null;
   };
   const stockView = (settings, count, available) => {
     const st = settings || {};
@@ -325,7 +326,7 @@
     const mark = view.style === 'text-only' ? ''
       : '<i class="cko-stock-mark' + (view.style === 'badge' ? ' is-badge' : '') + '" style="background:' + esc(view.color) + '"></i>';
     return '<p class="cko-stock' + (view.style === 'badge' ? ' is-badge' : '') + '" data-offer-stock' +
-      ' data-fallback="' + count + '"' +
+      (count == null ? ' hidden' : '') + ' data-fallback="' + (count ?? '') + '"' +
       ' data-show-count="' + (st.show_count === false ? '0' : '1') + '"' +
       ' data-custom="' + esc(st.custom_text || '') + '"' +
       ' data-threshold="' + esc(String(st.low_stock_threshold == null || st.low_stock_threshold === '' ? 5 : st.low_stock_threshold)) + '"' +
@@ -379,9 +380,11 @@
       if (!source) return null;
       const product = Object.assign({}, source);
       if (!group.allVariants && group.variantIds.length) {
-        product.variants = (source.variants || []).filter((variant) => group.variantIds.indexOf(variant.id) >= 0);
-        if (!product.variants.length) return null;
-        product.selectedVariantId = product.variants[0].id;
+        const byId = new Map((source.variants || []).map(v => [String(v.id), v]));
+        product.variants = group.variantIds.map(id => byId.get(id)).filter(Boolean);
+        const firstAvailable = product.variants.find(availableVariant);
+        if (!firstAvailable) return null;
+        product.selectedVariantId = firstAvailable.id;
       }
       return product;
     }).filter(Boolean);
@@ -782,9 +785,10 @@
     if (RT && typeof RT.bodyMarkup === 'function') return RT.bodyMarkup(String(raw));
     return esc(String(raw));
   }
-  function productDescriptionBlockHtml(b) {
+  function productDescriptionBlockHtml(b, product) {
     const bs = b.settings || {};
-    const inner = richFieldMarkup(bs, 'text', 'Soft knit bottle cover with festive trim. Perfect for holiday gifting.');
+    const connected = bs.text_dynamic_source ?? !bs.text;
+    const inner = connected ? esc(product.description || '') : richFieldMarkup(bs, 'text', '');
     if (!inner.replace(/<[^>]+>/g, '').trim()) return '';
     const style = copyBlockStyles(bs);
     return '<div class="cko-copy cko-desc-block"' + (style ? ' style="' + style + '"' : '') + '>' + inner + '</div>';
@@ -798,11 +802,15 @@
     const styleClass = ' cko-text-' + esc(bs.text_style || 'body');
     return '<div class="cko-copy cko-text-block' + styleClass + '">' + inner + '</div>';
   }
+  function skuFor(product, shown) {
+    return String(shown.sku ?? product.sku ?? '').replace(/^SKU:\s*/i, '').trim();
+  }
   function productSkuHtml(product, shown, b) {
     const bs = b.settings || {};
-    const raw = shown.sku || product.sku || String(shown.id || product.id || 'SKU-01').toUpperCase().replace(/-/g, '_');
+    const raw = skuFor(product, shown);
     const styleClass = ' cko-sku-' + esc(bs.text_style || 'body');
-    return '<p class="cko-sku' + styleClass + '">SKU: ' + esc(String(raw).replace(/^SKU:\s*/i, '')) + '</p>';
+    return '<p class="cko-sku' + styleClass + '" data-offer-sku' + (raw ? '' : ' hidden') + '>' +
+      (raw ? 'SKU: ' + esc(raw) : '') + '</p>';
   }
   function productIconTextHtml(b) {
     const bs = b.settings || {};
@@ -1600,7 +1608,7 @@
             } else if (b.kind === 'badges' && !liteChrome) {
               following[anchor] = (following[anchor] || '') + wrapBlk('badges', productBadgesHtml(product, shown, quote, b.settings || {}), b);
             } else if (b.kind === 'description' && !liteChrome) {
-              following[anchor] = (following[anchor] || '') + wrapBlk('description', productDescriptionBlockHtml(b), b);
+              following[anchor] = (following[anchor] || '') + wrapBlk('description', productDescriptionBlockHtml(b, product), b);
             } else if (isInlineProductText(b) && !liteChrome) {
               following[anchor] = (following[anchor] || '') + wrapBlk(b.kind, productTextBlockHtml(b, product), b);
             } else if (b.kind === 'sku' && !liteChrome) {
@@ -2089,11 +2097,18 @@
         const totalEl = card.querySelector('[data-offer-total]');
         if (subtotalEl) subtotalEl.textContent = formatMoney(quote.subtotal, currency) + ' ' + currency;
         if (totalEl) totalEl.textContent = formatMoney(roundCurrency(quote.subtotal + feeFor(settings,currency),currency), currency) + ' ' + currency;
+        if (variant) {
+          const sku = usableVariant ? option.dataset.sku : '';
+          card.querySelectorAll('[data-offer-sku]').forEach(node => {
+            node.hidden = !sku;
+            node.textContent = sku ? 'SKU: ' + sku : '';
+          });
+        }
         const stockEl = card.querySelector('[data-offer-stock]');
         if (stockEl) {
-          const counted = option && option.dataset.inventory != null && option.dataset.inventory !== ''
-            ? Math.max(0, +option.dataset.inventory || 0)
-            : Math.max(0, +stockEl.dataset.fallback || 0);
+          const inventory = variant ? option?.dataset.inventory : stockEl.dataset.fallback;
+          stockEl.hidden = inventory == null || inventory === '';
+          const counted = Math.max(0, Number(inventory) || 0);
           const view = stockView({
             show_count: stockEl.dataset.showCount !== '0',
             custom_text: stockEl.dataset.custom || '',
@@ -2658,6 +2673,7 @@
   .cko-qty-choice{width:175px;margin-top:12px}
   .cko-choice span{font-size:10px;color:var(--ck-muted)}
   .cko-choice select{width:100%;border:0;outline:0;background:transparent;font:inherit;color:var(--ck-text);padding:1px 0}
+  .cko-stock[hidden],.cko-sku[hidden]{display:none}
   .cko-stock{display:flex;align-items:center;gap:6px;margin:0;font-weight:500;line-height:1.4}
   .cko-stock-mark{width:8px;height:8px;border-radius:50%;flex:0 0 8px}
   .cko-stock.is-badge{display:inline-flex;padding:2px 8px;border-radius:999px;background:color-mix(in srgb, currentColor 14%, transparent)}

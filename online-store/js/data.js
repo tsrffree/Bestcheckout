@@ -773,7 +773,22 @@
   // The recommendation preview resolves product + variant references from this catalog. It intentionally
   // carries product availability alongside Offer quote fields so the editor can demonstrate
   // filtering without pretending to own the production inventory/Market checks.
+  // Offer editor fixtures only. Never derive a merchant SKU or stock count from a product ID.
+  const offerSamples = {
+    p1: { sku: 'LINEN-PANTS', inventory: 20 },
+    p5: { sku: 'CREW-KNIT', inventory: 12 },
+    p6: { sku: 'MIDI-PLEAT', inventory: 15 },
+    p7: { sku: 'CANVAS-TOTE', inventory: 9 },
+    p8: { sku: 'RIB-SOCKS-3', inventory: 24 },
+  };
+  const offerVariantSamples = {
+    'p3-blk-m': { sku: 'DRESS-BLK-M', inventory: 20 },
+    'p3-blk-s': { sku: 'DRESS-BLK-S', inventory: 3 },
+    'p3-snd-m': { sku: 'DRESS-SND-M', inventory: 8 },
+    'p3-grn-l': { sku: 'DRESS-SAGE-L', inventory: 14 },
+  };
   const offerCatalog = () => SAMPLE.products.map((product, index) => {
+    const sample = offerSamples[product.id] || {};
     const price = +product.price;
     const compareAt = +(product.compareAt || product.price).toFixed(2);
     const images = [product.image].concat(['side', 'top', 'detail', 'set']
@@ -786,7 +801,8 @@
         image: variant.image || images[variantIndex % images.length],
         total: variantPrice, savings: 'Save ' + Math.max(0, Math.round((1 - variantPrice / variantCompare) * 100)) + '%',
         available: variant.available !== false,
-        inventory: variant.inventory == null ? (product.inventory == null ? 20 : product.inventory) : variant.inventory,
+        sku: variant.sku ?? offerVariantSamples[variant.id]?.sku,
+        inventory: variant.inventory ?? offerVariantSamples[variant.id]?.inventory ?? product.inventory,
       };
     });
     return {
@@ -794,7 +810,8 @@
       tags: Array.isArray(product.tags) ? product.tags.slice() : [],
       productType: String(product.productType || product.product_type || product.type || '').trim(),
       published: product.published !== false, marketSupported: product.marketSupported !== false,
-      available: product.available !== false, inventory: product.inventory == null ? 20 : product.inventory,
+      available: product.available !== false, inventory: product.inventory ?? sample.inventory,
+      sku: product.sku ?? sample.sku,
       subscription: product.subscription || null,
       price, compareAt, total: price,
       savings: 'Save ' + Math.max(0, Math.round((1 - price / compareAt) * 100)) + '%',

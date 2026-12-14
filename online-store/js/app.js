@@ -2489,8 +2489,11 @@
   function richTextControl(f, val, dk, ctx, values) {
     const variables = richtextVariables(f);
     const autoHeight = fieldUsesContentFit(f);
-    const source = ctx?.sectionKind === 'checkout-offer-product' && f.dynamicSource?.path === 'resource.text' ? f.dynamicSource : null;
-    const sourcePath = source && values[f.key + '_dynamic_source'] ? source.path : '';
+    const source = ctx?.sectionKind === 'checkout-offer-product' &&
+      ['resource.text', 'resource.description'].includes(f.dynamicSource?.path) ? f.dynamicSource : null;
+    // Existing manual descriptions take precedence over the new-block default.
+    const connected = values[f.key + '_dynamic_source'] ?? (source?.defaultConnected && !val);
+    const sourcePath = source && connected ? source.path : '';
     const placeholder = f.placeholder ?? (f.inlineTitle || f.inlineHtml || f.textFormat === 'inline' ? 'Add heading' : 'Add description...');
     if (window.BSRichText && typeof window.BSRichText.render === 'function') {
       window.BSRichText.ensureStyles();
@@ -2525,7 +2528,7 @@
         toast: toast,
         autoHeight: fieldUsesContentFit(field) || el.getAttribute('data-rt-autoheight') === '1',
         variables: richtextVariables(field),
-        sourceOptions: el.querySelector('[data-rt-source]') && field.dynamicSource?.path === 'resource.text'
+        sourceOptions: el.querySelector('[data-rt-source]') && field.dynamicSource?.path
           ? [{ value: field.dynamicSource.path, label: window.I18N?.t?.(field.dynamicSource.label) || field.dynamicSource.label }]
           : [],
       });
