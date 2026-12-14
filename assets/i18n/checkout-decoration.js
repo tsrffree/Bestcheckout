@@ -492,6 +492,8 @@
     'Fixed amount per unit': '每件固定金额',
     'Discount value': '折扣值',
     'Discount name': '折扣名称',
+    'e.g. New customer offer': '例如：新客专享优惠',
+    'For internal use only.': '仅供内部识别。',
     'Optional internal name': '可选内部名称',
     'Single product layout': '单商品布局',
     'Side by side': '左右并排',
