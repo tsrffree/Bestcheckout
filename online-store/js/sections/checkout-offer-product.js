@@ -590,6 +590,7 @@
     const issues = discountIssues(settings);
     const saved = quote.discountAmount;
     const payLabel = formatMoney(quote.finalUnit, currency);
+    const note = 'Calculated from the current selling price.\nShopify discounts and compare-at price are not applied.';
     const body = issues.length
       ? '<div class="cko-disc-error">' + esc(issues[0]) + '</div>'
       : '<p>If your product is ' + formatMoney(base, currency) + ', customer pays <strong>' +
@@ -597,7 +598,7 @@
     return '<div class="cko-disc-preview" data-discount-preview data-discount-section="' + esc(ctx?.sectionId || '') + '">' +
       '<div class="cko-disc-preview-head"><strong>Price preview</strong><span>' + esc(currency) + '</span></div>' +
       body +
-      '<p class="cko-disc-note">Shopify discounts and compare-at price are not applied.</p>' +
+      '<p class="cko-disc-note">' + esc(window.I18N?.t?.(note) || note) + '</p>' +
     '</div>';
   }
   function updateDiscountPreview(settings, ctx) {

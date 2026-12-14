@@ -856,6 +856,8 @@
     'Liquid code': 'Liquid 代码',
     'Legacy Liquid is preserved as read-only data and is not rendered.': '旧 Liquid 仅保留为只读数据, 不在预览中渲染.',
     'Shopify discounts and compare-at price are not applied.': '不叠加 Shopify 折扣与对比价。',
+    'Calculated from the current selling price.\nShopify discounts and compare-at price are not applied.':
+      '按当前售价计算，不应用 Shopify 折扣及比较价。',
     'How image and offer copy sit inside each card. Stacked places the image above the copy.':
       '控制卡片内图片与文案的排布。堆叠时图片在文案上方。',
     'Live Desktop layout is List / Grid. Slider is an upgrade when Maximum products is more than 1.':
