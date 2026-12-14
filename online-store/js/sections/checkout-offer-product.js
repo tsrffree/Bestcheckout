@@ -1382,6 +1382,10 @@
         ? window.BSRichText.titleHtml(s.alt_title) : esc(s.alt_title_enabled && alternativeTitle.trim() ? alternativeTitle : fallback);
       const titleStyle = titleFont + (formattedTitle && alternativeTitle.trim() ? ';font-style:normal;font-weight:400' : '') +
         (titleDescSettings.title_color ? ';color:' + esc(titleDescSettings.title_color) : '');
+      // Legacy panel presets store the default white even when the panel shows through.
+      const cardBackground = s.show_offer_panel && (!s.card_background || s.card_background === '#FFFFFF')
+        ? 'transparent' : (s.card_background || '#fff');
+      let card1Description = '';
       let breakdownMarkup = '';
       const cardHtml = products.map((product, index) => {
         const variants = Array.isArray(product.variants) ? product.variants : [];
@@ -1531,6 +1535,7 @@
           }
           return '<div class="cko-desc"' + (styles.length ? ' style="' + styles.join(';') + '"' : '') + '>' + html + '</div>';
         })();
+        if (chrome === 'card1' && index === 0) card1Description = titleDescHtml;
         const a = s._acceptAppearance || window.OS_OFFER_PRODUCT_BLOCKS.accept.appearance({},s);
         const paths = {'bag-plus':'M5 8h14l1 13H4L5 8z M9 8V6a3 3 0 0 1 6 0v2 M9 14h6 M12 11v6',
           gift:'M3 8h18v4H3z M5 12v9h14v-9 M12 8v13 M12 8C2 9 5 0 9 4z M12 8c10 1 7-8 3-4z',
@@ -1635,7 +1640,7 @@
             : ('grid-template-columns:minmax(0,' + mediaColPct + '%) minmax(0,1fr)'));
         return '<article class="cko-card' + (cardStacked ? ' card-stacked' : '') + (liteChrome ? ' cta-lite' : '') +
           (chrome === 'card1' ? ' chrome-card1' : '') + reversed + '" data-offer-card style="background:' +
-          (s.card_background || '#fff') + ';border-radius:' + (s.border_radius == null ? 12 : s.border_radius) +
+          cardBackground + ';border-radius:' + (s.border_radius == null ? 12 : s.border_radius) +
           'px' + (colStyle ? ';' + colStyle : '') + '" data-offer-id="' + esc(product.id || String(index + 1)) +
           '" data-offer-title="' + esc(titleText) +
           '" data-offer-image="' + esc(product.image || '') +
@@ -1762,9 +1767,9 @@
       const panelDecline = declineInPanel
         ? '<div class="cko-panel-decline">' + (trustBetween ? trustBlock : '') + declineHtml + '</div>'
         : '';
-      const card1Head = chrome === 'card1'
+      const card1Head = chrome === 'card1' && titleBlk
         ? wrapBlk('title', '<div class="cko-card1-head" style="background:' + panelBorder + ';' + titleStyle + '">' +
-            titleMarkup(pitchTokens.title) + '</div>')
+            titleMarkup(pitchTokens.title) + '</div>' + card1Description, titleBlk)
         : '';
       const panelInner = chrome === 'card1'
         ? (card1Head + '<div class="cko-card1-body"' +
@@ -2456,7 +2461,7 @@
   .cko-panel{width:100%;margin:0 auto;padding:16px 16px 20px;box-sizing:border-box}
   .cko-offers.has-panel{display:flex;flex-direction:column;align-items:center}
   .cko-offers.has-panel .cko-panel .cko-card,
-  .cko-offers.has-panel .cko-panel .cko-card.card-stacked{max-width:100%;background:transparent!important;box-shadow:none;padding:8px 0 0}
+  .cko-offers.has-panel .cko-panel .cko-card.card-stacked{max-width:100%;box-shadow:none;padding:8px 0 0}
   .cko-offers.has-panel .cko-pitch{padding-top:4px}
   .cko-offers.has-panel .cko-info{align-items:center;text-align:center;gap:14px}
   .cko-offers.has-panel .cko-titleline{justify-content:center}
@@ -2508,7 +2513,7 @@
   .cko-offers.img-soft-shadow .cko-media{background:transparent;border:0;box-shadow:0 6px 18px rgba(17,24,39,.12);overflow:visible;border-radius:8px}
   .cko-offers.img-soft-shadow .cko-media-slide{background:transparent;border-radius:8px;overflow:hidden}
   .cko-offers.btn-size-large .cko-accept{min-height:52px;font-size:16px}
-  /* Mobile stacked_promo: keep image_size %, cap ≤150px centered; soft shadow not clipped. */
+  /* Mobile stacked_promo: size relative to the media block; soft shadow not clipped. */
   .ckpage.mob .cko-offers.scale-stacked-promo{max-width:100%;box-sizing:border-box;overflow:visible}
   .ckpage.mob .cko-offers.scale-stacked-promo .cko-panel{max-width:100%;width:100%;box-sizing:border-box;overflow:visible}
   .ckpage.mob .cko-offers.scale-stacked-promo .cko-price strong{font-size:26px}
@@ -2581,6 +2586,7 @@
   .cko-carousel-dot{width:8px;height:8px;border:0;border-radius:999px;background:#d1d5db;cursor:pointer;padding:0}
   .cko-carousel-dot.on{background:#121927}
   .cko-info{display:flex;flex-direction:column;gap:24px;min-width:0;padding:0}
+  .cko-titleline,.cko-card1-head,.cko-desc,.cko-pitch{overflow-wrap:anywhere}
   .cko-titleline{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
   .cko-titleline h2{margin:0;font-family:var(--ck-heading-font);font-size:calc(var(--ck-heading-fs) + 3px);font-weight:var(--ck-fw-h);line-height:1.25}
   .cko-price{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap;margin:0}
@@ -2718,10 +2724,6 @@
   .ckpage.mob .cko-card.reverse > .cko-blk,.ckpage.mob .cko-card.reverse > .cko-media-wrap,.ckpage.mob .cko-card.reverse > .cko-info{order:initial}
   .ckpage.mob .cko-media,.ckpage.mob .cko-info{width:100%;max-width:100%}
   .ckpage.mob .cko-media-wrap{max-width:100%}
-  /* stacked_promo must win over the generic mob 100% media rule (else wrap collapses to 0×0). */
-  .ckpage.mob .cko-offers.scale-stacked-promo .cko-media-wrap{
-    max-width:150px;margin-left:auto;margin-right:auto
-  }
   .ckpage.mob .cko-offers.scale-stacked-promo .cko-media{
     width:100%;margin:0 auto;overflow:visible
   }
@@ -2757,7 +2759,7 @@
   .cko-offers.chrome-card1 .cko-flow-actions{max-width:var(--cko-panel-max,420px);width:100%}
 
   .ckpage.mob .cko-offers.chrome-card1 .cko-card{flex-direction:column}
-  .ckpage.mob .cko-offers.chrome-card1 .cko-media-wrap{max-width:220px;margin:0 auto}
+  .ckpage.mob .cko-offers.chrome-card1 .cko-card > .cko-blk:has(> .cko-media-wrap){max-width:220px;margin:0 auto}
   .ckpage.mob .cko-benefit-row{grid-template-columns:18px 1fr;gap:6px 8px}
   .ckpage.mob .cko-benefit-value{grid-column:2;justify-self:start}
   `);
