@@ -73,11 +73,11 @@
           <li>打开设置 &gt; 广告数据 &gt; 客户事件, 点击添加自定义像素.</li>
           <li>填写容易辨认的名称, 例如 "Affiliate purchase tracking".</li>
           <li>在代码框中粘贴 JavaScript. 不要粘贴 <code>&lt;script&gt;</code> 或 <code>&lt;noscript&gt;</code> 标签. 如果服务商只给了脚本地址, 用 JavaScript 创建 script 元素来加载.</li>
-          <li>名称和追踪代码都必填. 点击「查看事件参考」可在新标签页查看订阅示例. 「连接像素」默认勾选, 保存后直接启用. 如果只想保存草稿, 先取消勾选.</li>
+          <li>名称和追踪代码都必填. 点击「查看事件参考」可在新标签页查看订阅示例. 新建时默认勾选「连接像素」. 保存即发布, 如果暂时不想运行代码, 请先取消勾选.</li>
         </ol>
         <figure>
-          <img src="help-assets/custom-code-card.png?v=20261210" alt="广告数据页的客户事件列表, 含名称、状态和操作列" />
-          <figcaption>客户事件卡片. 状态为草稿、已启用、已停用, 或已启用 / 有草稿. 草稿和已停用不会在结账中运行.</figcaption>
+          <img src="help-assets/custom-code-card.png?v=20261214-published" alt="客户事件列表, 分别展示生效和不生效的像素" />
+          <figcaption>绿色表示生效 (Enabled), 灰色表示不生效 (Disabled). 只有生效的像素会运行.</figcaption>
         </figure>
         <figure>
           <img src="help-assets/custom-code-dialog.png?v=20261214" alt="添加自定义像素弹窗, 含名称、追踪代码、连接像素、取消和保存" />
@@ -93,7 +93,15 @@ document.head.appendChild(script);</code></pre>
 
       <section id="events">
         <h2>可订阅的事件</h2>
-        <p><a href="event-reference.html?lang=zh#overview" target="_blank" rel="noopener">查看事件参考：8 个事件的字段、订阅代码和返回数据示例 ↗</a></p>
+        <p><a id="event-reference-link" href="event-reference.html?lang=zh#overview" target="_blank" rel="noopener">查看事件参考：8 个事件的字段、订阅代码和返回数据示例 ↗</a></p>
+        <script>
+          {
+            const lang = new URLSearchParams(location.search).get('lang');
+            if (['en', 'nl', 'fr', 'vi', 'zh'].includes(lang)) {
+              document.getElementById('event-reference-link').search = '?lang=' + lang;
+            }
+          }
+        </script>
         <p><strong>所有事件的订阅写法相同:</strong> <code>analytics.subscribe("事件 ID", 回调函数)</code>. 第一个参数使用下表的 BestCheckout 事件 ID, 不是第三方平台的事件名. 换事件时, 订阅方法不变, 但触发时机和回调能读取的业务字段不同. 例如配送事件读 <code>shipping_tier</code>, 成交事件读 <code>event_id</code>. 不要假定每个事件都有订单号.</p>
         <p>自定义像素只能订阅 BestCheckout 结账和购后事件. 店铺前台的商品浏览、加购仍由店铺主题或其他应用负责, 这里订阅不到.</p>
         <p>每个事件对象包含 <code>event.name</code> (事件 ID)、<code>event.timestamp</code> (触发时间) 和 <code>event.data</code> (业务数据).</p>
@@ -159,12 +167,12 @@ document.head.appendChild(script);</code></pre>
       </section>
 
       <section id="enable">
-        <h2>保存与启用</h2>
+        <h2>保存即发布</h2>
         <ol>
-          <li>新建或编辑时, 「连接像素」默认勾选. 点击保存后, 代码通过语法检查即保存并启用, 不再弹出确认框.</li>
-          <li>取消勾选再保存, 只保存草稿, 不会停用已连接的像素. 新建时状态为草稿, 已停用的仍为已停用. 已启用的内容若有改动, 状态变为已启用 / 有草稿, 买家仍用上一份已启用代码.</li>
-          <li>草稿或已停用时, 点击列表中的启用, 通过校验后立即启用已保存草稿. 要让新草稿替换当前版本, 可在编辑器勾选「连接像素」后保存, 或在列表先停用再启用.</li>
-          <li>点击列表中的停用会立即停用像素, 不删除代码. 新的结账不再加载这段代码. 已经开始的结账会继续使用打开时的版本.</li>
+          <li>新建时默认勾选「连接像素」. 编辑时沿用当前连接状态.</li>
+          <li>勾选后保存, 代码通过语法检查即发布并生效, 替换上一版本.</li>
+          <li>未勾选时保存, 新版本也会发布, 但状态为不生效. 上一版本随即停止运行.</li>
+          <li>在列表点击「启用」会检查代码语法, 通过后立即生效. 点击「停用」会立即停止运行并保留代码. 删除前需要确认.</li>
         </ol>
         <p>在名称框按回车等同点击保存, 同样遵循「连接像素」的勾选状态. 如果字段为空, 请按输入框下方的红色提示补填.</p>
         <p>未订阅事件时的橙色提醒不阻止保存或启用. 如果只写了初始化代码, 不会收到事件回调.</p>
@@ -174,8 +182,8 @@ document.head.appendChild(script);</code></pre>
         <h2>测试: 用控制台和网络面板查看上报</h2>
         <p>BestCheckout 不提供单独的测试插件. 启用像素后, 用浏览器开发者工具检查: 控制台确认代码有没有执行, 网络面板确认请求有没有发出.</p>
         <p>请使用 Chrome 或 Edge, 并完成一次真实可支付的测试结账 (测试支付, 不要用真实买家订单做试验).</p>
-        <h3>1. 先确认像素已启用</h3>
-        <p>打开设置 &gt; 广告数据 &gt; 客户事件, 确认这一条状态为已启用. 草稿和已停用不会在结账中运行.</p>
+        <h3>1. 先确认像素已生效</h3>
+        <p>打开设置 &gt; 广告数据 &gt; 客户事件, 确认这一条状态为「生效」.</p>
         <h3>2. 打开控制台</h3>
         <ol>
           <li>进入店铺, 按买家路径打开 BestCheckout 结账页.</li>
@@ -227,7 +235,7 @@ document.head.appendChild(script);</code></pre>
           <li>自定义像素运行在结账和购后页面, 不能读取店铺其他页面的 DOM, 也不能改结账表单.</li>
           <li>加载第三方 SDK 前, 确认对方允许在结账页运行, 并遵守隐私与同意要求.</li>
           <li>同一购买不要同时用广告数据渠道和自定义像素发给同一个 Pixel / 容器.</li>
-          <li>启用后的修改不会自动生效, 需要再次启用.</li>
+          <li>保存会替换当前版本. 如果不想发布修改, 请点击「取消」.</li>
           <li>BestCheckout 不提供测试插件. 请用控制台、网络面板, 以及对方平台的实时事件报告做验收.</li>
         </ul>
       </section>
@@ -238,11 +246,11 @@ document.head.appendChild(script);</code></pre>
       <a href="#events">可订阅的事件</a>
       <a href="#one">订阅一个事件</a>
       <a href="#many">同一目的地用一段代码</a>
-      <a href="#enable">保存与启用</a>
+      <a href="#enable">保存即发布</a>
       <a href="#test">测试</a>
       <a href="#limits">常见限制</a>
     </nav>
   </div>
-  <footer>BestCheckout 帮助中心草稿. 截图来自当前本地原型 (Customer events / Add custom pixel).</footer>
+  <footer>BestCheckout 帮助中心. 截图来自当前本地原型 (Customer events / Add custom pixel).</footer>
 </body>
 </html>

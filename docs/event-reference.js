@@ -1,8 +1,10 @@
 (() => {
   const $ = selector => document.querySelector(selector);
-  const lang = new URLSearchParams(location.search).get('lang');
-  let en = (lang || localStorage.getItem('bsio_lang')) === 'en';
-  const t = (zh, english) => en ? english : zh;
+  const languages={en:['EN','English'],nl:['NL','Nederlands'],fr:['FR','Français'],vi:['VI','Tiếng Việt'],zh:['中','中文']};
+  const requested=new URLSearchParams(location.search).get('lang');
+  let lang=Object.hasOwn(languages,requested)?requested:'en';
+  const t = (zh, english) => lang==='zh'?zh:eventTranslations[lang]?.[zh]??english;
+  const collapsed=new Set();
   const events = [
     ['begin_checkout',0,'开始结账','Checkout started','买家成功进入结账流程。','A buyer enters checkout successfully.','每个结账会话一次。进入失败不触发。','Once per checkout session. Failed navigation does not count.'],
     ['checkout_contact_info',0,'联系信息','Contact information','买家的联系信息通过校验并保存。','Contact information is validated and saved.','输入过程中或校验失败时不触发。has_email 仅表示是否有邮箱。','Typing or failing validation does not count. has_email indicates presence only.'],
@@ -15,22 +17,21 @@
   ].map(([id,group,zh,english,desc,description,tip,note])=>({id,group,zh,english,desc,description,tip,note}));
   const refs = {common:['公共参数','Common properties'],items:['商品对象','Item object'],enums:['枚举值','Enumerations'],dedup:['去重规则','Deduplication']};
   const stages = {all:['全部成交','All purchases'],checkout:['普通结账成交','Checkout purchase'],upsell:['Upsell 成交','Upsell purchase'],downsell:['Downsell 成交','Downsell purchase']};
-  const guide = 'help-custom-tracking-code.html';
-  const link = (href,title) => `<a href="${href}" target="_blank" rel="noopener">${title} ↗</a>`;
+  const guideLink = (title,anchor='') => `<a href="help-custom-tracking-code.html?lang=${lang}${anchor}" target="_blank" rel="noopener">${title} ↗</a>`;
   const navLink = (id,title) => `<a href="#${id}" ${id===route?'aria-current="page"':''}>${title}</a>`;
   const title = e => t(e.zh,e.english);
   const describe = e => t(e.desc,e.description);
   let route, current, code='', timer;
   function navigation(){
     const term = $('#search').value.trim().toLowerCase();
-    const group = (heading,body) => body ? `<details open><summary>${heading}</summary><div class="tree-children">${body}</div></details>`:'';
-    const results = events.filter(e=>[e.id,e.zh,e.english].some(s=>s.toLowerCase().includes(term)));
-    $('nav').innerHTML = (term?'':group(t('快速开始','Getting started'),
-      link(guide,t('使用自定义像素','Using custom pixels'))+link(guide+'#add',t('添加与启用','Add and enable'))+link(guide+'#test',t('测试与排查','Test and troubleshoot'))))+
-      group(t('标准事件','Standard events'),navLink('overview',t('事件总览','Overview'))+
+    const group = (id,heading,body) => body ? `<details data-group="${id}" ${term||!collapsed.has(id)?'open':''}><summary><svg viewBox="0 0 12 12" aria-hidden="true"><path d="m2 4 4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>${heading}</summary><div class="tree-children">${body}</div></details>`:'';
+    const results = events.filter(e=>[e.id,e.zh,e.english,title(e)].some(s=>s.toLowerCase().includes(term)));
+    $('nav').innerHTML = (term?'':group('guides',t('快速开始','Getting started'),
+      guideLink(t('使用自定义像素','Using custom pixels'))+guideLink(t('添加与启用','Add and enable'),'#add')+guideLink(t('测试与排查','Test and troubleshoot'),'#test')))+
+      group('events',t('标准事件','Standard events'),navLink('overview',t('事件总览','Overview'))+
         results.map(e=>navLink(e.id,title(e))).join(''))+
       (!results.length?`<p>${t('未找到事件，请尝试其他名称或 ID。','No matches. Try a different name or ID.')}</p>`:'')+
-      (term?'':group(t('参数参考','Reference'),Object.entries(refs).map(([id,v])=>navLink(id,t(...v))).join('')));
+      (term?'':group('reference',t('参数参考','Reference'),Object.entries(refs).map(([id,v])=>navLink(id,t(...v))).join('')));
   }
   function overview(){
     return `<h1>${t('标准事件','Standard events')}</h1>
@@ -104,7 +105,7 @@
       <div id="data" class="children"></div></details></article>
       <section id="examples"><h2>${t('代码示例','Examples')}</h2>
       ${e.group===2?`<select aria-label="${t('成交场景','Purchase scenario')}">${Object.entries(stages).map(([key,v])=>`<option value="${key}">${t(...v)}</option>`).join('')}</select>`:''}
-      <div class="editor"><div class="tabs"><button data-tab="js">JavaScript</button><button data-tab="json">Event data</button><button data-copy="code" id="copy">${t('复制','Copy')}</button></div>
+      <div class="editor"><div class="tabs"><button data-tab="js">JavaScript</button><button data-tab="json">${t('事件数据','Event data')}</button><button data-copy="code" id="copy">${t('复制','Copy')}</button></div>
       <pre tabindex="0"></pre></div><small id="hint"></small></section></div>`;
   }
   function updateExample(){
@@ -144,14 +145,15 @@ ${Object.keys(data).map(k=>`    ${k}: data.${k}`).join(',\n')}
     route=current||Object.hasOwn(refs,key)?key:'overview';
     const heading=current?title(current):route==='overview'?t('事件总览','Overview'):t(...refs[route]);
     document.title=heading+' · BestCheckout';
-    document.documentElement.lang=en?'en':'zh-CN';
-    $('#product').textContent=t('事件参考','Event reference');
-    $('#lang').textContent=t('English','中文');
+    document.documentElement.lang=lang==='zh'?'zh-CN':lang;
+    $('#lang').innerHTML=Object.entries(languages).map(([id,[label,name]])=>`<button type="button" data-lang="${id}" title="${name}" aria-label="${name}" aria-pressed="${id===lang}">${label}</button>`).join('');
+    $('.sidebar-title span').textContent=t('帮助中心','Help center');
+    $('#menu span').textContent=t('浏览指南','Browse guides');
     $('#menu').setAttribute('aria-label',t('事件目录','Event navigation'));
     $('#search').placeholder=t('搜索事件名称或 ID','Filter events by ID or name');
     $('#search').setAttribute('aria-label',$('#search').placeholder);
     navigation();
-    $('main').innerHTML=`<div class="crumb">${link(guide,t('使用自定义像素','Custom pixel guide'))}　/　${route==='overview'?t('事件参考','Reference'):navLink('overview',t('事件总览','Overview'))}</div>`+
+    $('main').innerHTML=`<div class="crumb">${guideLink(t('使用自定义像素','Custom pixel guide'))}　/　${route==='overview'?t('事件参考','Reference'):navLink('overview',t('事件总览','Overview'))}</div>`+
       (current?detail(current):route==='overview'?overview():reference());
     if(current){
       if($('select')&&Object.hasOwn(stages,params.get('stage')))$('select').value=params.get('stage');
@@ -162,15 +164,23 @@ ${Object.keys(data).map(k=>`    ${k}: data.${k}`).join(',\n')}
   }
   $('#menu').onclick=()=>menu(!$('#nav').classList.contains('open'));
   $('#search').oninput=navigation;
-  $('#lang').onclick=()=>{
-    en=!en;
+  $('nav').addEventListener('toggle',e=>{
+    if(!e.target.isConnected||$('#search').value.trim())return;
+    const id=e.target.dataset.group;
+    if(e.target.open)collapsed.delete(id);else collapsed.add(id);
+  },true);
+  $('#lang').onclick=e=>{
+    const next=e.target.dataset.lang;
+    if(!next||next===lang)return;
+    lang=next;
     const url=new URL(location.href);
-    url.searchParams.set('lang',en?'en':'zh');
+    url.searchParams.set('lang',lang);
     history.replaceState(null,'',url);
     render();
   };
   document.addEventListener('keydown',e=>{if(e.key==='Escape')menu(false)});
   document.addEventListener('click',async e=>{
+    if(e.composedPath().includes($('#lang')))return;
     if(e.target.closest('a')||!e.target.closest('aside, #menu'))menu(false);
     const b=e.target.closest('button');
     if(!b)return;
@@ -190,7 +200,7 @@ ${Object.keys(data).map(k=>`    ${k}: data.${k}`).join(',\n')}
   $('main').onchange=e=>{
     if(e.target.matches('select')){
       $('#data').innerHTML=fields(example(current,e.target.value));
-      changeExample(e.target.value,$('[aria-pressed=true]').dataset.tab);
+      changeExample(e.target.value,$('[data-tab][aria-pressed=true]').dataset.tab);
     }
   };
   window.addEventListener('hashchange',render);

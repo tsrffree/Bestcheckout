@@ -5,18 +5,20 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>事件参考 · BestCheckout</title>
 <link rel="icon" href="../assets/brand-mark.svg">
+<link rel="stylesheet" href="https://rsms.me/inter/inter.css">
 <link rel="stylesheet" href="event-reference.css">
+<script defer src="event-reference-i18n.js"></script>
 <script defer src="event-reference.js"></script>
 </head>
 <body>
 <header>
-  <button id="menu" aria-controls="nav" aria-expanded="false">☰</button>
-  <a class="brand" href="#overview"><img src="../assets/brand-mark.svg" width="26" height="26" alt="">BestCheckout</a>
-  <span id="product"></span>
-  <button id="lang"></button>
+  <a class="brand" href="https://www.bestcheckout.com/" aria-label="Back to BestCheckout home"><img src="../assets/brand-mark.svg" width="32" height="32" alt=""><span>BestCheckout</span></a>
+  <fieldset id="lang" aria-label="Language"></fieldset>
 </header>
 <div id="layout">
+  <button id="menu" aria-controls="nav" aria-expanded="false"><span></span><span aria-hidden="true">⌄</span></button>
   <aside id="nav">
+    <div class="sidebar-title"><span></span><span aria-hidden="true">?</span></div>
     <input id="search" type="search" autocomplete="off">
     <nav></nav>
   </aside>

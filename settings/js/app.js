@@ -8047,29 +8047,47 @@
       '.aa-pixel-table.aa-custom-pixel-table{min-width:480px}' +
       '.aa-custom-pixel-table th:nth-child(1),.aa-custom-pixel-table td:nth-child(1){width:auto;white-space:normal;overflow-wrap:anywhere}' +
       '.aa-custom-pixel-table th:nth-child(2),.aa-custom-pixel-table td:nth-child(2){width:28%;white-space:normal}' +
+      '.aa-custom-pixel-table .aa-detect-status{max-width:100%;white-space:normal;overflow-wrap:anywhere}' +
+      '.aa-custom-pixel-table .aa-detect-dot{flex-shrink:0}' +
       '.aa-pixel-table.aa-custom-pixel-table th.aa-action-cell:nth-child(3),.aa-pixel-table.aa-custom-pixel-table td.aa-action-cell:nth-child(3){width:176px;max-width:none}' +
       '.aa-custom-pixel-table .aa-action-cell button{flex:none}' +
       '</style>';
     const addLabel = () => t('Add custom pixel','添加自定义像素');
     const key = 'bc.ad.custom.v1:' + (window.SITE?.store || 'default');
-    const same=(a,b)=>!!a&&!!b&&a.name===b.name&&a.code===b.code;
+    // Read legacy records in place. Only an explicit editor save replaces their editable copy.
+    const published = row => row.published || row.live || row.draft;
+    const editable = row => row.legacyInput || row.draft || published(row);
+    const enabled = row => row.published ? row.enabled : !!row.live;
     const btn = (action, label, primary = false) => `<button type="button" data-op="${action}" class="btn ${primary ? 'btn-primary' : 'btn-default'}">${label}</button>`;
     const read = () => JSON.parse(localStorage.getItem(key) || '[]');
     const put = row => {
-      const rows = read().filter(r => r.id !== row.id);
-      localStorage.setItem(key, JSON.stringify([...rows,row]));
+      const rows = read();
+      const index = rows.findIndex(r => r.id === row.id);
+      if (index < 0) rows.push(row);
+      else rows[index] = row;
+      localStorage.setItem(key, JSON.stringify(rows));
+    };
+    const toggle = (row, active) => {
+      const current = published(row), input = editable(row);
+      const next = {id:row.id, published:current, enabled:active};
+      // Toggling a legacy pixel must neither run nor discard its separate edits.
+      if(input.name!==current.name || input.code!==current.code) next.legacyInput = input;
+      put(next);
+      render();
     };
     const render = () => {
       const iconButton = (op,label,icon) => `<button type="button" data-op="${op}" class="sp-icon-btn${op==='delete'?' danger':''}" title="${label}" aria-label="${label}">${icon}</button>`;
       const rows = read().map(r => {
-        const state = r.live ? (same(r.live,r.draft) ? t('Enabled','已启用') : t('Enabled / unpublished edits','已启用 / 有草稿')) : r.disabled ? t('Disabled','已停用') : t('Draft','草稿');
-        return `<tr data-id="${esc(r.id)}"><td>${esc(r.draft.name)}</td><td>${state}</td><td class="aa-action-cell"><div class="flex items-center" style="gap:2px">${iconButton('edit',t('Edit','编辑'),I.pencil)}${btn(r.live?'disable':'enable',r.live?t('Disable','停用'):t('Enable','启用'))}${iconButton('delete',t('Delete','删除'),I.trash)}</div></td></tr>`;
+        const active = enabled(r);
+        const state = active ? t('Enabled','生效') : t('Disabled','不生效');
+        const pill = `<span class="aa-detect-status${active ? ' ok' : ''}"><i class="aa-detect-dot"></i>${esc(state)}</span>`;
+        return `<tr data-id="${esc(r.id)}"><td>${esc(published(r).name)}</td><td>${pill}</td><td class="aa-action-cell"><div class="flex items-center" style="gap:2px">${iconButton('edit',t('Edit','编辑'),I.pencil)}${btn(active?'disable':'enable',active?t('Disable','停用'):t('Enable','启用'))}${iconButton('delete',t('Delete','删除'),I.trash)}</div></td></tr>`;
       }).join('');
       card.innerHTML = `<header><span class="aa-tool-icon" style="background:#edf3f6">&lt;/&gt;</span><div><h2>${t('Customer events','客户事件')}</h2><p>${t('Subscribe to checkout and post-purchase events with JavaScript.','用 JavaScript 订阅结账和购后事件.')} <a href="docs/help-custom-tracking-code.html" target="_blank" rel="noopener">${t('Learn more about pixels','了解像素代码')}</a></p></div><div class="aa-tool-actions">${btn('add',addLabel())}</div></header>` +
         (rows ? tableStyles + `<div class="tbl-wrap aa-pixel-table-wrap"><table class="tbl aa-pixel-table aa-custom-pixel-table"><thead><tr><th scope="col">${t('Name','名称')}</th><th scope="col">${t('Status','状态')}</th><th scope="col" class="aa-action-cell">${t('Action','操作')}</th></tr></thead><tbody>${rows}</tbody></table></div>` : '');
     };
     function edit(row) {
-      const draft = row.draft, saved=read().some(r=>r.id===row.id);
+      const content = editable(row), saved=read().some(r=>r.id===row.id);
       const requiredMark='<span aria-hidden="true" style="margin-left:2px;color:#ff4d4f;font:14px SimSun,sans-serif">*</span>';
       const body=`<form novalidate class="aa-pixel-form" style="display:grid;gap:14px">
         <div><label for="aa-pixel-name">${t('Name','名称')}${requiredMark}</label>
@@ -8094,11 +8112,11 @@
         <output data-pixel-error aria-live="polite" style="white-space:pre-wrap;overflow-wrap:anywhere"></output></form>`;
       const trigger=document.activeElement;
       const {m,close}=modal({
-        title:addLabel(),
+        title:saved?t('Edit custom pixel','编辑自定义像素'):addLabel(),
         width:660,
         body,
         extraLeft:`<label style="display:inline-flex;align-items:center;gap:8px;font-size:13px;cursor:pointer">
-          <input type="checkbox" data-connect-pixel checked style="width:16px;height:16px;margin:0;accent-color:var(--brand,#0066e6);cursor:pointer">
+          <input type="checkbox" data-connect-pixel ${!saved||enabled(row)?'checked':''} style="width:16px;height:16px;margin:0;accent-color:var(--brand,#0066e6);cursor:pointer">
           ${t('Connect pixel','连接像素')}
         </label>`,
         okText:t('Save','保存'),
@@ -8126,7 +8144,7 @@
           commit();
         }
       },true);
-      name.value=draft.name; code.value=draft.code;
+      name.value=content.name; code.value=content.code;
       const display=f.querySelector('[data-code-display]');
       const syncScroll=()=>{display.style.width=code.clientWidth+'px';display.style.boxSizing='border-box';display.scrollTop=code.scrollTop;};
       code.addEventListener('scroll',syncScroll);
@@ -8155,11 +8173,11 @@
           f.querySelector('#'+invalid.getAttribute('aria-describedby')).scrollIntoView({block:'nearest'});
           return;
         }
-        const next={...draft,name:name.value,code:code.value};
+        const next={...content,name:name.value,code:code.value};
         try {
           const latest=read().find(r=>r.id===row.id);
-          if(saved&&(!latest||!same(latest.draft,draft))){out.textContent=t('Saved code changed. Reopen the editor to use the latest version.','已保存内容有变化, 请重新打开编辑器以使用最新版本.');return;}
-          put({...(latest||row),draft:next,...(activate?{live:next,disabled:false}:{})});
+          if(saved&&JSON.stringify(latest)!==JSON.stringify(row)){out.textContent=t('Saved code changed. Reopen the editor to use the latest version.','已保存内容有变化, 请重新打开编辑器以使用最新版本.');return;}
+          put({id:row.id,published:next,enabled:activate});
           render();
           close();
           (Array.from(card.querySelectorAll('tr[data-id]')).find(el=>el.dataset.id===row.id)?.querySelector('[data-op="edit"]')||card.querySelector('[data-op="add"]'))?.focus();
@@ -8171,7 +8189,7 @@
       const b=e.target.closest('[data-op]');if(!b)return;
       const row=read().find(r=>r.id===b.closest('[data-id]')?.dataset.id);
       switch(b.dataset.op){
-        case 'add':edit({id:crypto.randomUUID(),draft:{name:'',code:[
+        case 'add':edit({id:crypto.randomUUID(),published:{name:'',code:[
           t('// Step 1: Paste JavaScript only, without <script> tags.','// 步骤 1: 在此粘贴 JavaScript, 不包含 <script> 标签.'),
           t('// Initialize your tracking tool or add standalone code here.','// 在这里初始化追踪工具, 或直接编写独立运行的代码.'),
           '',
@@ -8184,15 +8202,14 @@
         case 'edit':if(row)edit(row);break;
         case 'enable':{
           if(!row)break;
-          const code=String(row.draft?.code||'').trim();
+          const code=String(published(row).code||'').trim();
           if(!code){toast(t('Enter tracking code first.','请先输入追踪代码.'),'warning');break;}
           try{new Function('analytics',code);}catch(err){toast(String(err),'warning');break;}
-          put({...row,live:row.draft,disabled:false});
-          render();
+          toggle(row,true);
           break;
         }
-        case 'disable':if(row){put({...row,live:null,disabled:true});render();}break;
-        case 'delete':confirm({title:t('Delete code?','删除代码?'),content:esc(row.draft.name),okText:t('Delete','删除'),danger:true,onOk:()=>{localStorage.setItem(key,JSON.stringify(read().filter(r=>r.id!==row.id)));render();}});break;
+        case 'disable':if(row)toggle(row,false);break;
+        case 'delete':if(row)confirm({title:t('Delete code?','删除代码?'),content:esc(published(row).name),okText:t('Delete','删除'),danger:true,onOk:()=>{localStorage.setItem(key,JSON.stringify(read().filter(r=>r.id!==row.id)));render();}});break;
       }
     };
     render();
