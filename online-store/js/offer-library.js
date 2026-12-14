@@ -391,7 +391,8 @@
       // Legacy payload mirrors (renderer still reads via block shim).
       accept_text: acceptText,
       decline_text: declineText,
-      card_background: x.card_background || opts.card_background || '#FFFFFF',
+      card_background: x.card_background || opts.card_background ||
+        (chrome === 'card1' || chrome === 'card2' ? 'transparent' : '#FFFFFF'),
       text_color: x.text_color || '',
       border_radius: opts.border_radius != null ? opts.border_radius : (x.border_radius != null ? x.border_radius : 12),
       panel_background: opts.panel_background || x.panel_background || (chrome === 'card1' ? '#EFF6FF' : '#ECFDF5'),

@@ -848,6 +848,7 @@
     'Applied to each item’s current selling price. Empty or 0 means no discount.':
       '按每件商品当前售价计算。留空或 0 表示无折扣。',
     'Price preview': '价格预览',
+    'No eligible offer products': '没有符合条件的优惠商品',
     '% Off': '百分比折扣',
     'Currency off': '金额折扣',
     'Liquid code': 'Liquid 代码',

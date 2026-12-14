@@ -574,14 +574,14 @@
     try {
       const rec = resolveRecommendation(settings || {}, ctx || {});
       const product = rec.products && rec.products[0];
-      if (!product) return 44;
+      if (!product) return null;
       const variants = Array.isArray(product.variants) ? product.variants : [];
       const selected = variants.find((v) => v.id === product.selectedVariantId && availableVariant(v))
         || variants.find(availableVariant);
       const value = +(selected ? selected.price : product.price);
-      return Number.isFinite(value) && value > 0 ? value : 44;
+      return Number.isFinite(value) && value > 0 ? value : null;
     } catch (_) {
-      return 44;
+      return null;
     }
   }
   function discountPreviewHtml(settings, ctx, variantBase) {
@@ -589,13 +589,14 @@
     const currency = String((((ctx || {}).offer || {}).currency) || 'USD').toUpperCase();
     const qty = Math.max(1, +(settings && settings.default_quantity) || 1);
     const base = variantBase == null ? previewBasePrice(settings, ctx) : variantBase;
-    const quote = quotePrice(base, qty, settings, currency, ctx);
+    const quote = quotePrice(base ?? 0, qty, settings, currency, ctx);
     const issues = discountIssues(settings);
     const saved = quote.discountAmount;
     const payLabel = formatMoney(quote.finalUnit, currency);
     const note = 'Calculated from the current selling price.\nShopify discounts and compare-at price are not applied.';
     const body = issues.length
       ? '<div class="cko-disc-error">' + esc(issues[0]) + '</div>'
+      : base == null ? '<p>No eligible offer products</p>'
       : '<p>If your product is ' + formatMoney(base, currency) + ', customer pays <strong>' +
           payLabel + '</strong> (saves ' + formatMoney(saved, currency) + ').</p>';
     return '<div class="cko-disc-preview" data-discount-preview data-discount-section="' + esc(ctx?.sectionId || '') + '">' +
@@ -792,10 +793,10 @@
         ' sale', bs.saving_style === 'outline', bs.saving_icon ? productBlockIcon('star', 14) : '');
       html = bs.saving_position === 'left' ? saving + html : html + saving;
     }
-    if (!html) return '';
+    if (!html && !bs.show_saving) return '';
     const gap = Number(bs.badge_gap ?? 8);
     const justify = bs.badge_position === 'right' ? 'flex-end' : 'flex-start';
-    return '<div class="cko-badges" style="display:flex;flex-wrap:wrap;gap:' + gap + 'px;justify-content:' + justify + '">' + html + '</div>';
+    return '<div class="cko-badges" style="display:' + (html ? 'flex' : 'none') + ';flex-wrap:wrap;gap:' + gap + 'px;justify-content:' + justify + '">' + html + '</div>';
   }
   function richContentHtml(raw) {
     if (raw == null || raw === '') return '';
@@ -1401,9 +1402,7 @@
         ? window.BSRichText.titleHtml(s.alt_title) : esc(s.alt_title_enabled && alternativeTitle.trim() ? alternativeTitle : fallback);
       const titleStyle = titleFont + (formattedTitle && alternativeTitle.trim() ? ';font-style:normal;font-weight:400' : '') +
         (titleDescSettings.title_color ? ';color:' + esc(titleDescSettings.title_color) : '');
-      // Legacy panel presets store the default white even when the panel shows through.
-      const cardBackground = s.show_offer_panel && (!s.card_background || s.card_background === '#FFFFFF')
-        ? 'transparent' : (s.card_background || '#fff');
+      const cardBackground = s.card_background || (s.show_offer_panel ? 'transparent' : '#fff');
       let card1Description = '';
       let breakdownMarkup = '';
       const cardHtml = products.map((product, index) => {
@@ -1901,6 +1900,7 @@
         if (page) OS.openCheckoutPolicyPage?.(page);
       });
       const priceSettings = findProductBlock(blocks,'price',false)?.settings || {};
+      const badgeBlock = findProductBlock(blocks, 'badges', false);
       const bdBlock = findProductBlock(blocks, 'price_breakdown', false);
       const bdRows = el.querySelector('[data-offer-breakdown]');
       const skip = el.querySelector('[data-offer-skip-continue]');
@@ -2092,6 +2092,18 @@
         card.dataset.purchase = purchase;
         card.dataset.recurringUnit = String(recurringUnit);
         const price = card.querySelector('.cko-price-group');
+        const badges = badgeBlock && card.querySelector('.cko-badges');
+        if (badges && variant) {
+          const product = catalogOf(ctx.offer).find(item => item.id === card.dataset.offerId);
+          const selected = product?.variants?.find(item => item.id === option?.value);
+          if (product) {
+            const shown = selected || { price: 0, compareAt: 0 };
+            const badgeSettings = selected ? badgeBlock.settings : { ...badgeBlock.settings, show_saving: false };
+            const html = productBadgesHtml(product, shown, currency, badgeSettings);
+            if (html) badges.outerHTML = html;
+            else badges.style.display = 'none';
+          }
+        }
         const recurring = card.querySelector('[data-offer-recurring]');
         if (price) {
           price.innerHTML = priceMarkup(priceSettings,resolveProductChrome(settings),quote,option?.dataset.compare ?? price.dataset.catalogCompare,feeFor(settings,currency),currency,ctx,validPrice);
