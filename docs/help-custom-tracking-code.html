@@ -73,15 +73,15 @@
           <li>打开设置 &gt; 广告数据 &gt; 客户事件, 点击添加自定义像素.</li>
           <li>填写容易辨认的名称, 例如 "Affiliate purchase tracking".</li>
           <li>在代码框中粘贴 JavaScript. 不要粘贴 <code>&lt;script&gt;</code> 或 <code>&lt;noscript&gt;</code> 标签. 如果服务商只给了脚本地址, 用 JavaScript 创建 script 元素来加载.</li>
-          <li>点击保存, 只会留下草稿, 买家结账时不会运行. 草稿或已停用时, 列表上的启用会先确认再启用; 弹窗里的启用也会先确认.</li>
+          <li>名称和追踪代码都必填. 点击「查看事件参考」可在新标签页查看订阅示例. 「连接像素」默认勾选, 保存后直接启用. 如果只想保存草稿, 先取消勾选.</li>
         </ol>
         <figure>
           <img src="help-assets/custom-code-card.png?v=20261210" alt="广告数据页的客户事件列表, 含名称、状态和操作列" />
           <figcaption>客户事件卡片. 状态为草稿、已启用、已停用, 或已启用 / 有草稿. 草稿和已停用不会在结账中运行.</figcaption>
         </figure>
         <figure>
-          <img src="help-assets/custom-code-dialog.png?v=20261210" alt="添加自定义像素弹窗, 含名称、代码框、取消、保存和启用" />
-          <figcaption>弹窗标题为添加自定义像素. 右上角 X 与取消都会关闭; 保存只写草稿; 启用才会在买家结账中运行. 产品内没有测试按钮.</figcaption>
+          <img src="help-assets/custom-code-dialog.png?v=20261214" alt="添加自定义像素弹窗, 含名称、追踪代码、连接像素、取消和保存" />
+          <figcaption>「连接像素」决定是否在保存时启用. 取消或关闭编辑弹窗不会保存修改.</figcaption>
         </figure>
         <p>第三方像素通常包含两部分: 先加载 SDK 并初始化, 再订阅 BestCheckout 事件, 把数据交给对方 SDK. SDK 不会自动接收 BestCheckout 事件, 必须自己订阅.</p>
         <pre><code>const script = document.createElement("script");
@@ -93,6 +93,7 @@ document.head.appendChild(script);</code></pre>
 
       <section id="events">
         <h2>可订阅的事件</h2>
+        <p><a href="event-reference.html?lang=zh#overview" target="_blank" rel="noopener">查看事件参考：8 个事件的字段、订阅代码和返回数据示例 ↗</a></p>
         <p><strong>所有事件的订阅写法相同:</strong> <code>analytics.subscribe("事件 ID", 回调函数)</code>. 第一个参数使用下表的 BestCheckout 事件 ID, 不是第三方平台的事件名. 换事件时, 订阅方法不变, 但触发时机和回调能读取的业务字段不同. 例如配送事件读 <code>shipping_tier</code>, 成交事件读 <code>event_id</code>. 不要假定每个事件都有订单号.</p>
         <p>自定义像素只能订阅 BestCheckout 结账和购后事件. 店铺前台的商品浏览、加购仍由店铺主题或其他应用负责, 这里订阅不到.</p>
         <p>每个事件对象包含 <code>event.name</code> (事件 ID)、<code>event.timestamp</code> (触发时间) 和 <code>event.data</code> (业务数据).</p>
@@ -160,13 +161,13 @@ document.head.appendChild(script);</code></pre>
       <section id="enable">
         <h2>保存与启用</h2>
         <ol>
-          <li>点击保存, 代码会留下来, 状态为草稿, 买家结账时还不会运行.</li>
-          <li>草稿或已停用时, 列表上的启用先弹出确认, 确认后才启用, 不打开代码弹窗. 弹窗里的启用同样先确认. 取消则保持原状态. 启用后, 新的结账会话会加载这段代码.</li>
-          <li>已启用后再改代码并保存, 状态为已启用 / 有草稿, 列表按钮仍是停用, 买家仍用上一份已启用代码. 要换成新草稿, 在弹窗确认启用; 或先确认停用, 再确认启用, 后一种会把当前草稿直接启用.</li>
-          <li>已启用时点停用, 先确认. 确认后状态变为已停用, 不删除代码. 取消则保持已启用. 新的结账不再加载这段代码. 已经开始的结账会继续使用打开时的版本.</li>
+          <li>新建或编辑时, 「连接像素」默认勾选. 点击保存后, 代码通过语法检查即保存并启用, 不再弹出确认框.</li>
+          <li>取消勾选再保存, 只保存草稿, 不会停用已连接的像素. 新建时状态为草稿, 已停用的仍为已停用. 已启用的内容若有改动, 状态变为已启用 / 有草稿, 买家仍用上一份已启用代码.</li>
+          <li>草稿或已停用时, 点击列表中的启用, 通过校验后立即启用已保存草稿. 要让新草稿替换当前版本, 可在编辑器勾选「连接像素」后保存, 或在列表先停用再启用.</li>
+          <li>点击列表中的停用会立即停用像素, 不删除代码. 新的结账不再加载这段代码. 已经开始的结账会继续使用打开时的版本.</li>
         </ol>
-        <p>弹窗底部是取消、保存、启用. 保存不会启用. 名称输入框按回车等同保存草稿. 产品内没有测试、模拟结账或 Pixel Helper.</p>
-        <p>编辑器里 "未检测到事件订阅" 只是提示. 如果这段代码只做初始化、不订阅事件, 仍然可以保存和启用.</p>
+        <p>在名称框按回车等同点击保存, 同样遵循「连接像素」的勾选状态. 如果字段为空, 请按输入框下方的红色提示补填.</p>
+        <p>未订阅事件时的橙色提醒不阻止保存或启用. 如果只写了初始化代码, 不会收到事件回调.</p>
       </section>
 
       <section id="test">

@@ -8068,67 +8068,62 @@
       card.innerHTML = `<header><span class="aa-tool-icon" style="background:#edf3f6">&lt;/&gt;</span><div><h2>${t('Customer events','客户事件')}</h2><p>${t('Subscribe to checkout and post-purchase events with JavaScript.','用 JavaScript 订阅结账和购后事件.')} <a href="docs/help-custom-tracking-code.html" target="_blank" rel="noopener">${t('Learn more about pixels','了解像素代码')}</a></p></div><div class="aa-tool-actions">${btn('add',addLabel())}</div></header>` +
         (rows ? tableStyles + `<div class="tbl-wrap aa-pixel-table-wrap"><table class="tbl aa-pixel-table aa-custom-pixel-table"><thead><tr><th scope="col">${t('Name','名称')}</th><th scope="col">${t('Status','状态')}</th><th scope="col" class="aa-action-cell">${t('Action','操作')}</th></tr></thead><tbody>${rows}</tbody></table></div>` : '');
     };
-    function storeLabel() {
-      return (window.SITE && window.SITE.store) || t('your store', '你的店铺');
-    }
-    function pixelConfirm(title, content, okText, onOk) {
-      const ref = modal({
-        title,
-        width: 480,
-        body: '<div class="muted" style="font-size:13.5px;line-height:1.6">' + esc(content) + '</div>',
-        okText,
-        onOk: (_, close) => { close(); onOk(); }
-      });
-      const cancel = ref.m.querySelector('[data-cancel]');
-      if (cancel) cancel.textContent = t('Cancel', '取消');
-    }
-    function confirmEnable(name, onOk) {
-      const store = storeLabel();
-      const pixel = name || t('this pixel', '此像素');
-      pixelConfirm(
-        t('Enable ' + pixel + ' on ' + store, '在 ' + store + ' 启用 ' + pixel),
-        t('Enabling this pixel loads it on checkout and the order confirmation page. You can disable it later.', '启用后, 这段像素会加载到结账页和订单确认页. 之后可以停用.'),
-        t('Enable', '启用'),
-        onOk
-      );
-    }
-    function confirmDisable(name, onOk) {
-      const store = storeLabel();
-      const pixel = name || t('this pixel', '此像素');
-      pixelConfirm(
-        t('Disable ' + pixel + ' on ' + store, '在 ' + store + ' 停用 ' + pixel),
-        t('This pixel will stop being loaded onto your store. You can enable it again later.', '这段像素将停止加载到店铺. 之后可以重新启用.'),
-        t('Disable', '停用'),
-        onOk
-      );
-    }
     function edit(row) {
       const draft = row.draft, saved=read().some(r=>r.id===row.id);
-      const body=`<form style="display:grid;gap:14px">
-        <div><label>${t('Name','名称')}<input class="input" name="name" required maxlength="100" style="width:100%"></label>
+      const requiredMark='<span aria-hidden="true" style="margin-left:2px;color:#ff4d4f;font:14px SimSun,sans-serif">*</span>';
+      const body=`<form novalidate class="aa-pixel-form" style="display:grid;gap:14px">
+        <div><label for="aa-pixel-name">${t('Name','名称')}${requiredMark}</label>
+        <input class="input" id="aa-pixel-name" name="name" required aria-describedby="aa-name-error" maxlength="100" style="width:100%">
+        <div class="aa-field-err" id="aa-name-error" aria-live="polite"></div>
         <p class="muted" style="margin:6px 0 0;font-size:13px;line-height:1.5">${t('This is an advanced feature that requires JavaScript knowledge.','这是一项高级功能, 需要具备 JavaScript 知识.')}</p></div>
-        <div><label for="aa-code-editor">${t('Tracking code','追踪代码')}</label>
-        <p data-subscription-note role="status" style="background:#fff6d6;color:#6e5718;padding:8px 12px;border-radius:6px;font-size:13px">${t('No event subscription detected.','未检测到事件订阅.')}</p>
+        <div><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px"><label for="aa-code-editor">${t('Tracking code','追踪代码')}${requiredMark}</label>
+        <a href="docs/event-reference.html?lang=${t('en','zh')}#overview" target="_blank" rel="noopener" style="font-size:13px">${t('View event reference','查看事件参考')} ↗</a></div>
+        <div data-subscription-note role="status" style="margin:12px 0;padding:12px 14px;background:#fff8ee;border:1px solid #f3d2a4;border-radius:8px;color:#7a4b09;font-size:13px;line-height:20px">
+          <div style="display:flex;align-items:flex-start;gap:10px">
+            <span aria-hidden="true" style="display:flex;flex:none;margin-top:2px">${I.alert}</span>
+            <span>${t("This pixel isn't subscribed to any events. It won't track customer activity until you subscribe to an event.",'此像素尚未订阅任何事件，订阅事件后才能追踪客户行为。')}</span>
+          </div>
+        </div>
         <div style="position:relative;margin-top:6px"><pre aria-hidden="true" data-code-display style="pointer-events:none;position:absolute;inset:1px;overflow:hidden;margin:0;padding:12px;white-space:pre-wrap;overflow-wrap:break-word;font:13px/1.6 monospace;color:var(--ink);tab-size:4"></pre><textarea id="aa-code-editor" name="code" required spellcheck="false" style="position:relative;display:block;box-sizing:border-box;width:100%;height:min(440px,56vh);overflow-y:auto;resize:vertical;background:transparent;color:transparent;caret-color:var(--ink);border:1px solid var(--hair,#cbd5df);border-radius:8px;padding:12px;font:13px/1.6 monospace;tab-size:4"></textarea></div></div>
-        <output aria-live="polite" style="white-space:pre-wrap;overflow-wrap:anywhere"></output></form>`;
+        <style>
+          .aa-pixel-form label{color:#242833;font-size:12.5px;font-weight:600}
+          .aa-pixel-form [aria-invalid=true]{border-color:#ff4d4f!important;box-shadow:none}
+          .aa-pixel-form .aa-field-err{color:#ff4d4f;font-size:12.5px;line-height:1.55;margin-top:4px;overflow-wrap:anywhere}
+          .aa-pixel-form output:empty{display:none}
+        </style>
+        <output data-pixel-error aria-live="polite" style="white-space:pre-wrap;overflow-wrap:anywhere"></output></form>`;
       const trigger=document.activeElement;
       const {m,close}=modal({
         title:addLabel(),
         width:660,
         body,
-        okText:t('Enable','启用'),
-        beforeOk:btn('save',t('Save','保存')),
-        onOk:(_,dismiss)=>commit(true,dismiss),
+        extraLeft:`<label style="display:inline-flex;align-items:center;gap:8px;font-size:13px;cursor:pointer">
+          <input type="checkbox" data-connect-pixel checked style="width:16px;height:16px;margin:0;accent-color:var(--brand,#0066e6);cursor:pointer">
+          ${t('Connect pixel','连接像素')}
+        </label>`,
+        okText:t('Save','保存'),
+        onOk:()=>commit(),
         onClose:()=>{sizeObserver.disconnect();if(trigger?.isConnected)trigger.focus();}
       });
       m.querySelector('[data-cancel]').textContent=t('Cancel','取消');
       const f=m.querySelector('form'), {name,code}=f.elements, out=m.querySelector('output');
-      f.onsubmit=e=>{e.preventDefault();commit(false,close);};
+      code.setAttribute('aria-describedby','aa-code-error');
+      code.parentElement.insertAdjacentHTML('afterend','<div class="aa-field-err" id="aa-code-error" aria-live="polite"></div>');
+      function fieldError(field,message){
+        f.querySelector('#'+field.getAttribute('aria-describedby')).textContent=message;
+        field.setAttribute('aria-invalid',String(Boolean(message)));
+      }
+      for(const field of [name,code]){
+        field.addEventListener('input',()=>{
+          if(field.value.trim())fieldError(field,'');
+        });
+      }
+      f.onsubmit=e=>{e.preventDefault();commit();};
       m.addEventListener('keydown',e=>{
         if(e.key==='Enter'&&!e.shiftKey&&e.target===name){
           e.preventDefault();
           e.stopPropagation();
-          commit(false,close);
+          commit();
         }
       },true);
       name.value=draft.name; code.value=draft.code;
@@ -8145,25 +8140,30 @@
       };
       code.addEventListener('input',updateHint);
       updateHint();
-      m.querySelector('[data-op="save"]').onclick=()=>commit(false,close);
       name.focus();
-      function commit(activate,dismiss){
-        name.value=name.value.trim(); if(!f.reportValidity())return;
-        if(!code.value.trim()){out.textContent=t('Enter tracking code first.','请先输入追踪代码.');code.focus();return;}
-        if(activate){try{new Function('analytics',code.value);}catch(err){out.textContent=String(err);return;}}
+      function commit(){
+        const activate=m.querySelector('[data-connect-pixel]').checked;
+        name.value=name.value.trim();
+        fieldError(name,name.value?'':t('Enter a pixel name.','请输入像素名称。'));
+        fieldError(code,code.value.trim()?'':t('Enter tracking code.','请输入追踪代码。'));
+        if(activate&&code.value.trim()){
+          try{new Function('analytics',code.value);}catch(err){fieldError(code,String(err));}
+        }
+        const invalid=f.querySelector('[aria-invalid=true]');
+        if(invalid){
+          invalid.focus();
+          f.querySelector('#'+invalid.getAttribute('aria-describedby')).scrollIntoView({block:'nearest'});
+          return;
+        }
         const next={...draft,name:name.value,code:code.value};
-        const save = () => {
-          try {
-            const latest=read().find(r=>r.id===row.id);
-            if(saved&&(!latest||!same(latest.draft,draft))){out.textContent=t('Saved code changed. Reopen the editor to use the latest version.','已保存内容有变化, 请重新打开编辑器以使用最新版本.');return;}
-            put({...(latest||row),draft:next,...(activate?{live:next,disabled:false}:{})});
-            render();
-            dismiss();
-            (Array.from(card.querySelectorAll('tr[data-id]')).find(el=>el.dataset.id===row.id)?.querySelector('[data-op="edit"]')||card.querySelector('[data-op="add"]'))?.focus();
-          } catch(err){out.textContent=t('Could not save. Your input is still here. ','未能保存, 已保留输入. ')+err.message;}
-        };
-        if(activate){confirmEnable(next.name,save);return;}
-        save();
+        try {
+          const latest=read().find(r=>r.id===row.id);
+          if(saved&&(!latest||!same(latest.draft,draft))){out.textContent=t('Saved code changed. Reopen the editor to use the latest version.','已保存内容有变化, 请重新打开编辑器以使用最新版本.');return;}
+          put({...(latest||row),draft:next,...(activate?{live:next,disabled:false}:{})});
+          render();
+          close();
+          (Array.from(card.querySelectorAll('tr[data-id]')).find(el=>el.dataset.id===row.id)?.querySelector('[data-op="edit"]')||card.querySelector('[data-op="add"]'))?.focus();
+        } catch(err){out.textContent=t('Could not save. Your input is still here. ','未能保存, 已保留输入. ')+err.message;}
       }
     }
     card.onclick=e=>{
@@ -8187,10 +8187,11 @@
           const code=String(row.draft?.code||'').trim();
           if(!code){toast(t('Enter tracking code first.','请先输入追踪代码.'),'warning');break;}
           try{new Function('analytics',code);}catch(err){toast(String(err),'warning');break;}
-          confirmEnable(row.draft.name,()=>{put({...row,live:row.draft,disabled:false});render();});
+          put({...row,live:row.draft,disabled:false});
+          render();
           break;
         }
-        case 'disable':if(row)confirmDisable(row.draft.name,()=>{put({...row,live:null,disabled:true});render();});break;
+        case 'disable':if(row){put({...row,live:null,disabled:true});render();}break;
         case 'delete':confirm({title:t('Delete code?','删除代码?'),content:esc(row.draft.name),okText:t('Delete','删除'),danger:true,onOk:()=>{localStorage.setItem(key,JSON.stringify(read().filter(r=>r.id!==row.id)));render();}});break;
       }
     };
