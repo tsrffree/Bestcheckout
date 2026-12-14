@@ -59,9 +59,34 @@
   OS.register('checkout-offer-video', {
     name: 'Offer video', icon: 'layers', align: 'new',
     schema: [
-      { sub: 'Heading' },
+      { sub: 'Content' },
       { key: 'title', label: 'Heading', control: 'richtext', textFormat: 'inline', autoHeight: true, default: '',
         placeholder: 'Add heading' },
+
+      { sub: 'Media' },
+      { key: 'hosted_video', label: 'Hosted video', control: 'video', default: '',
+        info: 'A selected file is used instead of the URL.' },
+      { key: 'video_url', label: 'Or embed video from URL', control: 'url', default: '',
+        info: 'YouTube, Vimeo, MP4, or WebM.' },
+      { key: 'poster_image', label: 'Cover image', control: 'image', default: '' },
+      { key: 'video_alt', label: 'Video alt text', control: 'text', default: '',
+        hidePlaceholder: true },
+
+      { sub: 'Behavior' },
+      { key: 'loop', label: 'Loop video', control: 'toggle', default: false },
+      { key: 'autoplay', label: 'Autoplay (muted)', control: 'toggle', default: false,
+        info: 'Preview only. Shoppers may still need to tap to play.' },
+
+      { sub: 'Layout' },
+      { key: 'aspect_ratio', label: 'Aspect ratio', control: 'segmented', default: '16:9', options: [
+        { value: '16:9', label: '16:9' },
+        { value: '4:3', label: '4:3' },
+        { value: '1:1', label: '1:1' },
+      ] },
+      { key: 'padding_top', label: 'Padding top', control: 'range', default: 0, min: 0, max: 100, step: 1, unit: 'px' },
+      { key: 'padding_bottom', label: 'Padding bottom', control: 'range', default: 0, min: 0, max: 100, step: 1, unit: 'px' },
+
+      { sub: 'Style' },
       { key: 'heading_size', label: 'Heading size', control: 'range', default: 18, min: 0, max: 48, step: 1, unit: 'px' },
       { key: 'title_align', label: 'Heading alignment', control: 'segmented', default: 'left', options: [
         { value: 'left', label: 'Left' },
@@ -71,29 +96,6 @@
       { key: 'title_color', label: 'Heading color', control: 'color', default: '', allowTransparent: true,
         blankValue: () => themeTitleColor('#1F1F1F'),
         info: 'Uses the theme text color when blank.' },
-
-      { sub: 'Media' },
-      { key: 'loop', label: 'Loop video', control: 'toggle', default: false },
-      { key: 'hosted_video', label: 'Hosted video', control: 'video', default: '',
-        info: 'A selected file is used instead of the URL.' },
-      { key: 'video_url', label: 'Or embed video from URL', control: 'url', default: '',
-        info: 'YouTube, Vimeo, MP4, or WebM.' },
-      { key: 'poster_image', label: 'Cover image', control: 'image', default: '' },
-      { key: 'video_alt', label: 'Video alt text', control: 'text', default: '',
-        hidePlaceholder: true },
-      { key: 'aspect_ratio', label: 'Aspect ratio', control: 'segmented', default: '16:9', options: [
-        { value: '16:9', label: '16:9' },
-        { value: '4:3', label: '4:3' },
-        { value: '1:1', label: '1:1' },
-      ] },
-      { key: 'autoplay', label: 'Autoplay (muted)', control: 'toggle', default: false,
-        info: 'Preview only. Shoppers may still need to tap to play.' },
-
-      { sub: 'Layout' },
-      { key: 'padding_top', label: 'Padding top', control: 'range', default: 0, min: 0, max: 100, step: 1, unit: 'px' },
-      { key: 'padding_bottom', label: 'Padding bottom', control: 'range', default: 0, min: 0, max: 100, step: 1, unit: 'px' },
-
-      { sub: 'Style' },
       { key: 'border_radius', label: 'Corner radius', control: 'range', default: 12, min: 0, max: 24, unit: 'px' },
       { key: 'background_color', label: 'Background', control: 'color', default: '#111827', allowTransparent: true },
 

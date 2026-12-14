@@ -14,22 +14,45 @@
     shared.forEach(f => {
       if (['atc_border', 'atc_icon'].includes(f.key)) delete f.visibleWhen;
     });
+    const textField = {key:'label', label:yes ? 'Accept button text' : 'Decline button text', control:'text', default:label, info:yes ? '{total_amount} is the amount due now.' : ''};
+    const width = {...source.fields.find(f => f.key === widthKey)};
+    const position = {key:'position',label:'Action alignment',control:'select',default:'center',options:[
+      {value:'left',label:'Left'},{value:'center',label:'Center'},{value:'right',label:'Right'}]};
+    const acceptVisible = s => s.show_add !== false;
+    const acceptFields = Object.fromEntries(shared.map(f => [f.key, f]));
+    const colorField = {key:'color', label:yes ? 'Button text color' : 'Decline color', control:'color', default:yes ? '#FFFFFF' : '#000000', allowTransparent:true};
     OS.register('checkout-offer-' + action, {
       name: yes ? 'Accept offer button' : 'Decline offer link', icon: 'layers', defaultZone: 'offer',
-      schema: [
-        {key:'label', label:yes ? 'Accept button text' : 'Decline button text', control:'text', default:label, info:yes ? '{total_amount} is the amount due now.' : ''},
-        {...source.fields.find(f => f.key === widthKey)},
-        ...shared,
-        {key:'color', label:yes ? 'Text color' : 'Decline color', control:'color', default:yes ? '#FFFFFF' : '#000000', allowTransparent:true},
-        ...(yes ? [
+      schema: yes ? [
+        {...acceptFields.show_add, refreshPanel:true},
+        ...[
+          {sub:'Content'},
+          textField,
+          acceptFields.show_payment_note,
+          acceptFields.payment_note,
+          {key:'guarantee', label:'Guarantee text', control:'text', default:'90 Day Money Back Guarantee'},
+          {sub:'Behavior'},
+          acceptFields.require_second_click_accept,
+          acceptFields.accept_confirm_text,
+          {sub:'Layout'},
+          width,
+          position,
+          {sub:'Style'},
+          acceptFields.atc_icon,
+          acceptFields.atc_shape,
+          acceptFields.atc_custom_radius,
+          acceptFields.accept_button_type,
+          acceptFields.button_size,
+          colorField,
           {key:'background', label:'Button background', control:'color', default:'#009688'},
+          acceptFields.atc_border,
           {key:'radius', label:'Button radius', control:'range', min:0,max:32,step:1,unit:'px',default:12,
             visibleWhen:s => !s.atc_shape || s.atc_shape === 'normal'},
-          {key:'guarantee', label:'Guarantee text', control:'text', default:'90 Day Money Back Guarantee'},
-        ] : []),
-        {key:'position',label:'Action alignment',control:'select',default:'center',options:[
-          {value:'left',label:'Left'},{value:'center',label:'Center'},{value:'right',label:'Right'}]},
-      ],
+        ].map(field => ({
+          ...field,
+          visibleWhen:(s, ctx) => acceptVisible(s) && (!field.visibleWhen || field.visibleWhen(s, ctx)),
+        })),
+      ] : [textField, width, ...shared, colorField, position],
       render(s) {
         if (yes && s.show_add === false) return '';
         const pos=['left','right'].includes(s.position)?s.position:'center';

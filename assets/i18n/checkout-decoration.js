@@ -104,6 +104,8 @@
     'Action label': '操作文案',
     'Action alignment': '操作对齐方式',
     'Button background': '按钮背景色',
+    'Button text color': '按钮文字颜色',
+    'Behavior': '行为',
     'Guarantee text': '保障文案',
     /* ---- Theme editor chrome (Checkout pages / flows entry) ---- */
     'THEME EDITOR': '主题编辑器',
