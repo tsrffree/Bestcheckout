@@ -2777,7 +2777,13 @@
   .cko-offers.chrome-card1 .cko-price strong{font-size:40px}
   .cko-card1-total{display:block;margin-top:8px;font-size:16px;font-weight:600;color:#17222e;line-height:1.4}
   .cko-card1-total .cko-compare{margin-left:6px;color:#919ba4;font-weight:400}
-  .cko-card1-body{padding:16px 16px 4px;box-sizing:border-box}
+  .cko-card1-body{padding:16px 16px 4px;box-sizing:border-box;container:card1-body / inline-size}
+  /* A narrow desktop panel can leave less than 140px for the price and controls. */
+  @container card1-body (max-width: 300px){
+    .cko-offers.chrome-card1 .cko-card{display:flex;flex-direction:column}
+    .cko-offers.chrome-card1 .cko-card > .cko-blk{width:100%;max-width:220px;margin:0 auto;order:initial}
+    .cko-offers.chrome-card1 .cko-card > .cko-info{width:100%;order:initial}
+  }
   .cko-offers.chrome-card1 .cko-card{gap:16px;align-items:flex-start;border:0;padding:0;background:transparent}
   .cko-offers.chrome-card1 .cko-info{gap:10px;padding:0;flex:1;min-width:0}
   .cko-offers.chrome-card1 .cko-price{flex-direction:column;align-items:flex-start;gap:2px}
