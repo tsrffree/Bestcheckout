@@ -718,7 +718,8 @@
     const size = Math.max(8, Math.min(48, Number(b.size) || 14));
     return '<div class="cko-rating" style="font-size:' + size + 'px"><span class="cko-rating-stars">' + stars + '</span>' +
       (text ? '<span class="cko-rating-text" style="color:' + esc(b.text_color || 'var(--ck-text,#000)') +
-        (b.underline_text ? ';text-decoration:underline;text-underline-offset:3px' : '') + '">' + esc(text) + '</span>' : '') + '</div>';
+        (b.underline_text && (style === 'stars-custom' || style === 'stars-rating-custom')
+          ? ';text-decoration:underline;text-underline-offset:3px' : '') + '">' + esc(text) + '</span>' : '') + '</div>';
   }
   function richFieldMarkup(settings, key, fallback) {
     const RT = window.BSRichText;
@@ -744,7 +745,22 @@
       .forEach(([k, css]) => { if (bs[k] != null && bs[k] !== '') styles.push(css + ':' + Number(bs[k]) + 'px'); });
     return styles.join(';');
   }
-  function productBadgesHtml(product, shown, quote, bs) {
+  const productBlockPaths = {
+    box: 'M3 7l9-5 9 5v10l-9 5-9-5z M3 7l9 5 9-5 M12 12v10',
+    return: 'M3 4v6h6 M3 10a9 9 0 1 1 1 7',
+    fire: 'M12 2c1 6-5 6-4 11-2-1-2-3-2-4C0 18 9 22 12 22c7 0 13-9 0-20z',
+    heart: 'M12 21 3 12C-2 4 7 0 12 7 17 0 26 4 21 12z',
+    truck: 'M2 17V5h13v12H8 M15 9h4l3 4v4h-1 M4 18a2 2 0 1 0 4 0 2 2 0 1 0-4 0 M17 18a2 2 0 1 0 4 0 2 2 0 1 0-4 0',
+    star: 'm12 2 3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z',
+  };
+  function productBlockIcon(name, size, image) {
+    if (image) return '<img class="cko-icon-img" style="width:' + size + 'px;height:' + size + 'px" src="' + esc(image) + '" alt="">';
+    if (!name || name === 'none') return '';
+    const svg = window.OS_THEME_ICONS?.svg?.(name, size);
+    if (svg || !Object.hasOwn(productBlockPaths, name)) return svg || '';
+    return '<svg aria-hidden="true" width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="' + productBlockPaths[name] + '"/></svg>';
+  }
+  function productBadgesHtml(product, shown, currency, bs) {
     bs = bs || {};
     const tags = [];
     (Array.isArray(product.tags) ? product.tags : []).forEach((raw) => {
@@ -755,27 +771,30 @@
       if (m) tags.push({ kind: 'new', label: m[1] });
     });
     if (!tags.length && product.productType) tags.push({ kind: 'hot', label: product.productType });
-    const outline = bs.custom_tag_style === 'outline';
-    const chip = (label, bg, color, extra) =>
+    const badgeIcon = productBlockIcon(bs.badge_icon, 14, bs.badge_icon_image);
+    const chip = (label, bg, color, extra, outline, icon = '') =>
       '<span class="pdp-tag' + (outline ? ' outline' : '') + (extra || '') + '" style="' +
-      (outline ? 'color:' + esc(color) + ';background:#f9fafb;box-shadow:inset 0 0 0 1px color-mix(in srgb,' + esc(color) + ' 30%, transparent)' :
-        'background:' + esc(bg) + ';color:' + esc(color)) + '">' + esc(label) + '</span>';
+      (outline ? 'color:' + esc(bg) + ';background:transparent;border:1px solid currentColor' :
+        'background:' + esc(bg) + ';color:' + esc(color)) + '">' + icon + esc(label) + '</span>';
     let html = tags.map((t) => {
       const bg = t.kind === 'new' ? (bs.new_badge_bg || '#FFC439') : (bs.hot_badge_bg || '#103635');
       const color = t.kind === 'new' ? (bs.new_badge_text_color || '#ffffff') : (bs.hot_badge_text_color || '#ffffff');
-      return chip(t.label, bg, color, t.kind === 'new' ? '' : ' sale');
+      return chip(t.label, bg, color, t.kind === 'new' ? '' : ' sale', bs.custom_tag_style === 'outline', badgeIcon);
     }).join('');
     const compare = Number(shown.compareAt || product.compareAt || 0);
     const price = Number(shown.price || product.price || 0);
+    if (bs.show_sold_out && shown && shown.available === false) html += chip('Sold out', '#6b7280', '#ffffff');
     if (bs.show_saving !== false && compare > price) {
       const pct = Math.round((1 - price / compare) * 100);
-      const label = bs.saving_type === 'text' ? 'Sale' : (bs.saving_type === 'label' && bs.saving_label ? bs.saving_label : '-' + pct + '%');
-      html += chip(label, bs.saving_bg || '#d63a2f', bs.saving_text_color || '#ffffff', ' sale');
+      const label = bs.saving_type === 'fixed' ? '-' + formatMoney(compare - price, currency)
+        : bs.saving_type === 'text' ? 'Sale' : bs.saving_type === 'label' ? String(bs.saving_label || '').trim() || 'Save' : '-' + pct + '%';
+      const saving = chip(label, bs.saving_bg || OS.themeColor('sale_color', '#D92D20'), bs.saving_text_color || '#ffffff',
+        ' sale', bs.saving_style === 'outline', bs.saving_icon ? productBlockIcon('star', 14) : '');
+      html = bs.saving_position === 'left' ? saving + html : html + saving;
     }
-    if (bs.show_sold_out && shown && shown.available === false) html += chip('Sold out', '#6b7280', '#ffffff');
     if (!html) return '';
-    const gap = Number(bs.badge_gap) || 8;
-  const justify = bs.badge_position === 'right' ? 'flex-end' : 'flex-start';
+    const gap = Number(bs.badge_gap ?? 8);
+    const justify = bs.badge_position === 'right' ? 'flex-end' : 'flex-start';
     return '<div class="cko-badges" style="display:flex;flex-wrap:wrap;gap:' + gap + 'px;justify-content:' + justify + '">' + html + '</div>';
   }
   function richContentHtml(raw) {
@@ -823,9 +842,7 @@
       const heading = inlineHeadingHtml(slot.heading);
       const content = richContentHtml(slot.content);
       if (!heading.replace(/<[^>]+>/g, '').trim() && !content.replace(/<[^>]+>/g, '').trim()) return '';
-      const icon = slot.image
-        ? '<img class="cko-icon-img" src="' + esc(slot.image) + '" alt="">'
-        : (slot.icon && slot.icon !== 'none' && window.OS_THEME_ICONS?.svg?.(slot.icon, Number(bs.icon_size) || 20) || '');
+      const icon = productBlockIcon(slot.icon, Number(bs.icon_size) || 20, slot.image);
       return '<div class="cko-icon-item item-' + esc(bs.item_layout || 'icon-left') + '">' +
         (icon ? '<span class="cko-icon-mark" style="color:' + esc(bs.icon_color || 'var(--ck-text)') + '">' + icon + '</span>' : '') +
         '<div class="cko-icon-copy">' + (heading ? '<div class="cko-icon-title" style="font-size:' + (Number(bs.size) || 16) + 'px;color:' +
@@ -837,17 +854,19 @@
     const wrapStyle = [
       'display:flex', 'flex-direction:' + (layout === 'vertical' ? 'column' : 'row'), 'flex-wrap:wrap',
       'gap:' + (Number(bs.item_gap) || 24) + 'px', 'justify-content:' + ({ left: 'flex-start', center: 'center', right: 'flex-end' }[bs.alignment] || 'flex-start'),
-      bs.background ? 'background:' + esc(bs.background_color || '#f6f6f6') + ';border-radius:' + (Number(bs.corner_radius) || 10) + 'px;padding:12px' : '',
+      '--cko-icon-gap:' + Number(bs.icon_text_gap ?? 8) + 'px',
+      '--cko-icon-font:var(' + (bs.font === 'heading' ? '--ck-heading-font' : '--ck-body-font') + ')',
+      bs.background ? 'background:' + esc(bs.background_color || '#f6f6f6') + ';border-radius:' + Number(bs.corner_radius ?? 10) + 'px;padding:12px' : '',
       bs.text_color ? 'color:' + esc(bs.text_color) : '',
     ].filter(Boolean).join(';');
-    return '<div class="cko-icon-text"' + (wrapStyle ? ' style="' + wrapStyle + '"' : '') + '>' + items.join('') + '</div>';
+    return '<div class="cko-icon-text" data-card-style="' + esc(bs.card_style || 'none') + '" style="' + wrapStyle + '">' + items.join('') + '</div>';
   }
   function productCollapsibleHtml(b) {
     const bs = b.settings || {};
     const heading = inlineHeadingHtml(bs.heading) || esc('Overview');
     const content = richFieldMarkup(bs, 'content', 'Add product details such as fit, materials, care, or shipping notes.');
     if (!content.replace(/<[^>]+>/g, '').trim() && !heading.replace(/<[^>]+>/g, '').trim()) return '';
-    const icon = bs.icon && bs.icon !== 'none' && window.OS_THEME_ICONS?.svg?.(bs.icon, 14) || '';
+    const icon = productBlockIcon(bs.icon, 14);
     const iconPos = bs.icon_position === 'left' ? 'left' : 'right';
     return '<details class="cko-collapse icon-' + iconPos + '"' + (bs.open ? ' open' : '') +
       (bs.accordion_mode ? ' data-cko-accordion="1"' : '') + '>' +
@@ -1611,7 +1630,7 @@
             } else if (b.kind === 'rating' && !liteChrome && s.show_rating !== false) {
               following[anchor] = (following[anchor] || '') + wrapBlk('rating', productRating(product, b.settings || {}), b);
             } else if (b.kind === 'badges' && !liteChrome) {
-              following[anchor] = (following[anchor] || '') + wrapBlk('badges', productBadgesHtml(product, shown, quote, b.settings || {}), b);
+              following[anchor] = (following[anchor] || '') + wrapBlk('badges', productBadgesHtml(product, shown, cur, b.settings || {}), b);
             } else if (b.kind === 'description' && !liteChrome) {
               following[anchor] = (following[anchor] || '') + wrapBlk('description', productDescriptionBlockHtml(b, product), b);
             } else if (isInlineProductText(b) && !liteChrome) {
@@ -2609,17 +2628,20 @@
   .cko-rating-star.boxed svg{width:72%;height:72%}
   .cko-rating-text{display:inline-flex;align-items:center;line-height:1;overflow-wrap:anywhere;min-width:0}
   .cko-desc{margin:0;color:var(--ck-text);font-size:var(--ck-base-fs);line-height:1.45}
-  .cko-badges .pdp-tag{display:inline-flex;align-items:center;height:24px;padding:2px 8px;border-radius:5px;font-size:11px;font-weight:700;line-height:1;letter-spacing:.01em}
+  .cko-badges .pdp-tag{display:inline-flex;align-items:center;gap:4px;min-height:24px;max-width:100%;overflow-wrap:anywhere;padding:2px 8px;border-radius:5px;font-size:11px;font-weight:700;line-height:1;letter-spacing:.01em}
   .cko-copy{margin:0;color:var(--ck-text);font-size:var(--ck-base-fs);line-height:1.55}
   .cko-copy p{margin:0 0 8px}.cko-copy p:last-child{margin-bottom:0}
   .cko-text-subtitle{font-size:13px;opacity:.82}.cko-text-uppercase{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
   .cko-sku{margin:0;color:var(--ck-muted);font-size:12px;line-height:1.4}
   .cko-sku-subtitle{font-size:13px}.cko-sku-uppercase{font-size:11px;letter-spacing:.08em;text-transform:uppercase}
-  .cko-icon-text .cko-icon-item{display:flex;gap:8px;align-items:flex-start;min-width:0}
+  .cko-icon-text .cko-icon-item{display:flex;gap:var(--cko-icon-gap,8px);align-items:flex-start;min-width:0;max-width:100%;box-sizing:border-box}
+  .cko-icon-text[data-card-style="outline"] .cko-icon-item{padding:12px;border-radius:8px;border:1px solid var(--ck-divider,#e5e7eb)}
+  .cko-icon-text[data-card-style="filled"] .cko-icon-item{padding:12px;border-radius:8px;background:color-mix(in srgb,currentColor 6%,transparent)}
+  .cko-icon-copy{min-width:0;overflow-wrap:anywhere}
   .cko-icon-text .cko-icon-item.item-icon-top{flex-direction:column;align-items:flex-start}
   .cko-icon-mark{display:inline-flex;flex:none;align-items:center;justify-content:center;line-height:0}
   .cko-icon-img{width:1em;height:1em;object-fit:contain}
-  .cko-icon-title{font-weight:650;line-height:1.35;margin:0 0 4px}
+  .cko-icon-title{font-family:var(--cko-icon-font);font-weight:650;line-height:1.35;margin:0 0 4px}
   .cko-icon-body{font-size:13px;line-height:1.45;color:var(--ck-muted)}
   .cko-collapse{border-top:1px solid var(--ck-divider,#e5e7eb);border-bottom:1px solid var(--ck-divider,#e5e7eb)}
   .cko-collapse+details.cko-collapse{border-top:0;margin-top:-1px}
