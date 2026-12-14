@@ -509,7 +509,7 @@
         stacked_price_layout: 'compare-above',
         saving_position: 'below',
         offer_limit: '(limited time only!)',
-        trust_line: 'ONE TIME FEE - NO SUBSCRIPTION - FREE SHIPPING',
+        trust_line: 'ONE TIME FEE - NO SUBSCRIPTION',
         trust_line_position: 'before_accept',
         accept_text: downsell ? 'Yes! Add This Offer · {total_amount}' : 'Yes! Upgrade My Order!',
         decline_text: downsell ? 'No thanks, complete my order' : 'No thanks, I\'ll pass',

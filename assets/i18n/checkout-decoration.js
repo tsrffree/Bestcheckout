@@ -47,6 +47,7 @@
     'Uses the product image when empty.': '留空时使用商品图片.',
     'Sets the image size inside the media column.': '设置媒体列内的图片尺寸.',
     '{total_amount} is the amount due now.': '{total_amount} 表示当前应付金额.',
+    'Supports {amount} for the unit price and {total_amount} for the amount due now.': '支持 {amount}（折后单价）和 {total_amount}（当前应付总额）。',
     '{total_amount} is the amount due now, not a later renewal.': '{total_amount} 表示当前应付金额, 不含后续续费.',
     "Applies to each item's current price. Empty or 0 means no discount.": '按每件商品的当前价格计算. 留空或设为 0 时无折扣.',
     "{total_amount} is the selected items' total.": '{total_amount} 表示所选商品的总金额.',

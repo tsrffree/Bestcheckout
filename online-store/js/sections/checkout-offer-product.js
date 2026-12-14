@@ -1354,7 +1354,7 @@
       const acceptType = s.accept_button_type || 'primary';
       const declineType = s.decline_button_type || 'plain';
       const widthPercent = value => value == null || value === '' || !Number.isFinite(Number(value))
-        ? '' : Math.max(1, Math.min(100, Math.round(Number(value)))) + '%';
+        ? '' : Math.max(20, Math.min(100, Math.round(Number(value)))) + '%';
       const acceptWidth = widthPercent(s._acceptWidth);
       const declineWidth = widthPercent(s._declineWidth);
       // Empty decline_color must not become CSS transparent (bgOrTransparent('') === 'transparent'

@@ -14,7 +14,7 @@
     shared.forEach(f => {
       if (['atc_border', 'atc_icon'].includes(f.key)) delete f.visibleWhen;
     });
-    const textField = {key:'label', label:yes ? 'Accept button text' : 'Decline button text', control:'text', default:label, info:yes ? '{total_amount} is the amount due now.' : ''};
+    const textField = {key:'label', label:yes ? 'Accept button text' : 'Decline button text', control:'text', default:label, info:yes ? source.fields.find(f => f.key === 'accept_text').info : ''};
     const width = {...source.fields.find(f => f.key === widthKey)};
     const position = {key:'position',label:'Action alignment',control:'select',default:'center',options:[
       {value:'left',label:'Left'},{value:'center',label:'Center'},{value:'right',label:'Right'}]};
@@ -57,7 +57,7 @@
         if (yes && s.show_add === false) return '';
         const pos=['left','right'].includes(s.position)?s.position:'center';
         const configured = s[widthKey] != null && s[widthKey] !== '' && Number.isFinite(Number(s[widthKey]));
-        const width = configured ? Math.max(1,Math.min(100,Math.round(Number(s[widthKey]))))+'%' : '';
+        const width = configured ? Math.max(20,Math.min(100,Math.round(Number(s[widthKey]))))+'%' : '';
         const type = s[action+'_button_type'] || (yes?'primary':'plain');
         const bg = type==='plain' ? 'transparent' : type==='secondary' ? '#FFFFFF' : yes ? s.background || '#009688' : s.color || '#d9534f';
         const color = type==='primary' ? (yes ? s.color || '#FFFFFF' : '#FFFFFF') : s.color && s.color !== '#FFFFFF' ? s.color : '#121927';
