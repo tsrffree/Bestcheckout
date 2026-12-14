@@ -20,7 +20,7 @@ function inspect(root) {
     overflow.push(chain);
   }
   return {frame:frame.clientWidth,chrome:root.className,panel:root.querySelector('.cko-panel')?.getBoundingClientRect().width,
-    card:box(root.querySelector('.cko-card')), text:root.innerText, overflow,
+    card:box(root.querySelector('.cko-card')), direction:getComputedStyle(root.querySelector('.cko-card')).flexDirection, text:root.innerText, overflow,
     blocks:[...root.querySelectorAll('[data-block-id]')].map(x=>x.dataset.blockId),
     subscribed:root.querySelector('[data-offer-purchase=subscribe]')?.getAttribute('aria-pressed')};
 }
@@ -51,6 +51,7 @@ async function run(browser,layout,mode) {
       if(layout==='regular'?row.panel!=null:!row.chrome.includes(`chrome-${layout}`)) reason='Unexpected layout';
       if(test==='minimal' && row.blocks.some(id=>/-(media|rating|variant|price_breakdown)$/.test(id))) reason='Hidden block still present';
       if(row.frame!==(mode===390?390:1440) || (mode===280 && row.panel!==280)) reason='Unexpected width';
+      if(layout==='card1' && mode===280 && (row.card[4]!=='flex' || row.direction!=='column')) reason='Expected stacked narrow panel';
       if(test==='subscribe' && row.subscribed!=='true') reason='Subscription not selected';
       if(test==='long' && !row.text.includes('LimitedEdition')) reason='Long CTA not rendered';
       if(reason) row.unverified=reason;

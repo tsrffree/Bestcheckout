@@ -169,6 +169,7 @@ function savingFields(defaults) {
       { key: 'decline_confirm_text', control: 'text', label: 'Decline confirmation text', default: 'Click again to decline', visibleWhen: (v) => !!v.require_second_click_decline },
       { key: 'decline_color', control: 'color', label: 'Decline color', default: '', allowTransparent: true },
       { key: 'in_panel', control: 'toggle', label: 'Include decline in panel', default: false,
+        visibleWhen: (_, ctx) => priceChrome(ctx) === 'card2',
         info: 'Place Decline under Accept inside the panel.' },
       { key: 'embedded', control: 'toggle', label: 'Show inside Product', default: true, info: 'Off hides this Decline block; use a bound standalone Decline section instead (next batch).' },
     ] },
