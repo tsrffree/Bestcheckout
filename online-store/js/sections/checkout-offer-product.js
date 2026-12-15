@@ -2590,6 +2590,8 @@
   .cko-price-row,.cko-ref{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 7px;min-width:0;max-width:100%}
   .cko-offers.chrome-card2 .cko-price-row{justify-content:center}
   .cko-price-row [data-offer-price],.cko-ref s{white-space:nowrap}
+  /* Let the currency wrap after the amount when the side column is narrow. */
+  .chrome-card1 .cko-price-row [data-offer-price]{max-width:100%;white-space:normal;overflow-wrap:anywhere}
   .cko-price-row .cko-save,.cko-price-prefix,.cko-price-unit,.cko-ref-label{max-width:100%;overflow-wrap:anywhere}
   .cko-price-row .cko-save.badge{padding:.12em .45em;border-radius:.3em;box-sizing:border-box}
   .cko-price-note button{background:none;color:inherit;border:0;text-decoration:underline;cursor:pointer}
