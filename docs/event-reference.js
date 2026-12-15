@@ -6,21 +6,18 @@
   const events = helpEvents;
   const refs = {common:['公共参数','Common properties'],items:['商品对象','Item object'],enums:['枚举值','Enumerations'],dedup:['去重规则','Deduplication']};
   const stages = {all:['全部成交','All purchases'],checkout:['普通结账成交','Initial purchase'],upsell:['Upsell 成交','Upsell purchase'],downsell:['Downsell 成交','Downsell purchase']};
-  const guideLink = (title,anchor='') => `<a href="help-custom-tracking-code.html?lang=${lang}${anchor}" target="_blank" rel="noopener">${title} ↗</a>`;
+  const guideLink = (title,anchor='',showArrow=true) => `<a href="help-custom-tracking-code.html?lang=${lang}${anchor}" target="_blank" rel="noopener">${title}${showArrow?' ↗':''}</a>`;
   const navLink = (id,title) => `<a href="#${id}" ${id===route?'aria-current="page"':''}>${title}</a>`;
   const title = e => t(e.zh,e.english);
   const describe = e => t(e.desc,e.description);
   let route, current, code='', timer;
   function navigation(){
-    const term = $('#search').value.trim().toLowerCase();
-    const group = (id,heading,body) => body ? `<details data-group="${id}" ${term||!collapsed.has(id)?'open':''}><summary><svg viewBox="0 0 12 12" aria-hidden="true"><path d="m2 4 4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>${heading}</summary><div class="tree-children">${body}</div></details>`:'';
-    const results = events.filter(e=>[e.id,e.zh,e.english,title(e)].some(s=>s.toLowerCase().includes(term)));
-    $('nav').innerHTML = (term?'':group('guides',t('快速开始','Getting started'),
-      guideLink(t('使用自定义像素','Using custom pixels'))+guideLink(t('添加与启用','Add and enable'),'#add')+guideLink(t('测试与排查','Test and troubleshoot'),'#test')))+
+    const group = (id,heading,body) => `<details data-group="${id}" ${!collapsed.has(id)?'open':''}><summary><svg viewBox="0 0 12 12" aria-hidden="true"><path d="m2 4 4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>${heading}</summary><div class="tree-children">${body}</div></details>`;
+    $('nav').innerHTML = group('guides',t('快速开始','Getting started'),
+      guideLink(t('使用自定义像素','Using custom pixels'))+guideLink(t('添加与启用','Add and enable'),'#add')+guideLink(t('测试与排查','Test and troubleshoot'),'#test'))+
       group('events',t('标准事件','Standard events'),navLink('overview',t('事件总览','Overview'))+
-        results.map(e=>navLink(e.id,title(e))).join(''))+
-      (!results.length?`<p>${t('未找到事件，请尝试其他名称或 ID。','No matches. Try a different name or ID.')}</p>`:'')+
-      (term?'':group('reference',t('参数参考','Reference'),Object.entries(refs).map(([id,v])=>navLink(id,t(...v))).join('')));
+        events.map(e=>navLink(e.id,title(e))).join(''))+
+      group('reference',t('参数参考','Reference'),Object.entries(refs).map(([id,v])=>navLink(id,t(...v))).join(''));
   }
   function overview(){
     return `<h1>${t('标准事件','Standard events')}</h1>
@@ -134,13 +131,11 @@ ${Object.keys(data).map(k=>`    ${k}: data.${k}`).join(',\n')}
     route=current||Object.hasOwn(refs,key)?key:'overview';
     const heading=current?title(current):route==='overview'?t('事件总览','Overview'):t(...refs[route]);
     document.title=heading+' · BestCheckout';
-    $('.sidebar-title span').textContent=t('帮助中心','Help center');
+    $('.sidebar-title').textContent=t('帮助中心','Help center');
     $('#menu span').textContent=t('浏览指南','Browse guides');
     $('#menu').setAttribute('aria-label',t('事件目录','Event navigation'));
-    $('#search').placeholder=t('搜索事件名称或 ID','Filter events by ID or name');
-    $('#search').setAttribute('aria-label',$('#search').placeholder);
     navigation();
-    $('main').innerHTML=`<div class="crumb">${guideLink(t('使用自定义像素','Using custom pixels'))}　/　${route==='overview'?t('事件参考','Reference'):navLink('overview',t('事件总览','Overview'))}</div>`+
+    $('main').innerHTML=`<div class="crumb">${guideLink(t('使用自定义像素','Using custom pixels'),'',false)}　/　${route==='overview'?t('事件参考','Reference'):navLink('overview',t('事件总览','Overview'))}</div>`+
       (current?detail(current):route==='overview'?overview():reference());
     if(current){
       if($('select')&&Object.hasOwn(stages,params.get('stage')))$('select').value=params.get('stage');
@@ -150,9 +145,8 @@ ${Object.keys(data).map(k=>`    ${k}: data.${k}`).join(',\n')}
     window.scrollTo(0,0);
   }
   $('#menu').onclick=()=>menu(!$('#nav').classList.contains('open'));
-  $('#search').oninput=navigation;
   $('nav').addEventListener('toggle',e=>{
-    if(!e.target.isConnected||$('#search').value.trim())return;
+    if(!e.target.isConnected)return;
     const id=e.target.dataset.group;
     if(e.target.open)collapsed.delete(id);else collapsed.add(id);
   },true);

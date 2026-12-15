@@ -12,11 +12,8 @@ header{height:64px;background:#eef5ff;border-bottom:1px solid #dce8f7;display:fl
 .brand,.brand:hover{display:flex;align-items:center;gap:10px;color:#242833;font-size:24px;line-height:1;font-weight:700;letter-spacing:-.035em;text-decoration:none}
 #layout{display:grid;grid-template-columns:248px minmax(0,1fr);gap:48px;max-width:1440px;margin:0 auto;padding:34px 28px 72px}
 aside{position:sticky;top:20px;align-self:start;max-height:calc(100dvh - 104px);overflow:auto;padding-right:18px;border-right:1px solid #e6eaf0}
-.sidebar-title{display:flex;align-items:center;justify-content:space-between;letter-spacing:.06em;text-transform:uppercase;color:#64748b;margin-bottom:12px;font-size:12.5px;font-weight:750}
-.sidebar-title span:last-child{display:grid;place-items:center;border:1px solid #dce3ec;border-radius:50%;width:19px;height:19px;font-size:11px;letter-spacing:0}
-#search{font-size:13px}
-input,select{background:white;border:1px solid #ccd5e1;border-radius:7px;width:100%;padding:8px 10px}
-nav{margin-top:12px}
+.sidebar-title{letter-spacing:.06em;text-transform:uppercase;color:#64748b;margin-bottom:12px;font-size:12.5px;font-weight:750}
+select{background:white;border:1px solid #ccd5e1;border-radius:7px;width:100%;padding:8px 10px}
 summary{cursor:pointer;font-weight:600}
 nav details{margin-bottom:6px}
 nav summary{display:flex;align-items:center;gap:8px;color:#344258;padding:9px 8px;border-radius:6px;list-style:none;font-size:14px;line-height:1.4}
