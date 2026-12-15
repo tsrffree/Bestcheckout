@@ -10,11 +10,6 @@ button:hover{background:var(--wash)}
 header,aside,#menu{font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
 header{height:64px;background:#eef5ff;border-bottom:1px solid #dce8f7;display:flex;align-items:center;padding:0 max(24px,50% - 700px)}
 .brand,.brand:hover{display:flex;align-items:center;gap:10px;color:#242833;font-size:24px;line-height:1;font-weight:700;letter-spacing:-.035em;text-decoration:none}
-#lang{margin:0 2px 0 auto;padding:0;min-inline-size:0;border:1px solid #c9d7ea;border-radius:6px;overflow:hidden;display:inline-flex;background:white;height:30px}
-#lang button{min-width:34px;padding:0 9px;border-radius:0;border-right:1px solid #c9d7ea;font:600 12px/28px Inter,sans-serif;color:#62708d;background:white}
-#lang button:last-child{border:0}
-#lang button[aria-pressed=true]{background:#0066e6;color:white}
-#lang button:focus-visible{outline-offset:-3px}
 #layout{display:grid;grid-template-columns:248px minmax(0,1fr);gap:48px;max-width:1440px;margin:0 auto;padding:34px 28px 72px}
 aside{position:sticky;top:20px;align-self:start;max-height:calc(100dvh - 104px);overflow:auto;padding-right:18px;border-right:1px solid #e6eaf0}
 .sidebar-title{display:flex;align-items:center;justify-content:space-between;letter-spacing:.06em;text-transform:uppercase;color:#64748b;margin-bottom:12px;font-size:12.5px;font-weight:750}
@@ -84,7 +79,6 @@ pre b{color:#89e6d5}
   header{height:58px;gap:8px;padding:0 16px}
   .brand,.brand:hover{gap:8px;font-size:14px;letter-spacing:-.84px}
   .brand img{width:28px;height:28px}
-  #lang{flex:none}
   #layout{display:block;padding:20px 16px 48px}
   #menu{display:flex;justify-content:space-between;align-items:center;width:100%;height:38px;border:1px solid #dce3ec;border-radius:8px;padding:0 12px;margin-bottom:18px;font-size:13.3333px;line-height:normal;font-weight:600;color:#344258;background:white}
   aside{display:none;position:static;max-height:none;border:1px solid #e6eaf0;border-radius:10px;padding:14px;margin-bottom:22px}
@@ -93,4 +87,4 @@ pre b{color:#89e6d5}
   nav a{font-size:13px}
 }
 @media(max-width:600px){.cards{grid-template-columns:1fr}}
-@media(max-width:350px){header{padding:0 8px}#lang button{min-width:24px;padding:0 4px}}
+@media(max-width:350px){header{padding:0 8px}}

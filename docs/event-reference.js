@@ -1,22 +1,11 @@
 (() => {
   const $ = selector => document.querySelector(selector);
-  const languages={en:['EN','English'],nl:['NL','Nederlands'],fr:['FR','Français'],vi:['VI','Tiếng Việt'],zh:['中','中文']};
-  const requested=new URLSearchParams(location.search).get('lang');
-  let lang=Object.hasOwn(languages,requested)?requested:'en';
+  let lang;
   const t = (zh, english) => lang==='zh'?zh:eventTranslations[lang]?.[zh]??english;
   const collapsed=new Set();
-  const events = [
-    ['begin_checkout',0,'开始结账','Checkout started','买家成功进入结账流程。','A buyer enters checkout successfully.','每个结账会话一次。进入失败不触发。','Once per checkout session. Failed navigation does not count.'],
-    ['checkout_contact_info',0,'联系信息','Contact information','买家的联系信息通过校验并保存。','Contact information is validated and saved.','输入过程中或校验失败时不触发。has_email 仅表示是否有邮箱。','Typing or failing validation does not count. has_email indicates presence only.'],
-    ['add_shipping_info',0,'配送信息','Shipping information','买家成功保存配送方式。','A shipping method is saved successfully.','只填写收货地址不代表已选择配送方式。','Entering an address alone does not select a shipping method.'],
-    ['add_payment_info',0,'支付信息','Payment information','买家成功保存支付方式。','A payment method is saved successfully.','不代表扣款成功。请使用 purchase 判断成交。','This does not confirm payment. Use purchase for completed sales.'],
-    ['post_purchase_offer_view',1,'购后优惠展示','Offer viewed','购后优惠已渲染，买家可以看到。','A post-purchase offer is rendered and visible.','预加载不算展示。金额是报价，不是收入。','Preloading is not a view. The quoted amount is not revenue.'],
-    ['post_purchase_offer_accept',1,'接受购后优惠','Offer accepted','买家接受优惠，且追加购买接口返回成功。','The buyer accepts an offer and the request succeeds.','接受不代表扣款成功。若追加支付失败，不应计入成交。','Acceptance is not a charge. A failed payment is not a sale.'],
-    ['post_purchase_offer_decline',1,'拒绝购后优惠','Offer declined','买家拒绝优惠并成功进入下一步或结束购后流程。','The buyer declines and proceeds or completes the offer flow.','关闭页面不等于明确拒绝。报价不应作为负收入。','Closing a page is not a decline. Do not subtract the offer value from revenue.'],
-    ['purchase',2,'购买成功','Purchase completed','支付成功并取得本笔订单号，适用于主单及购后追加成交。','Payment succeeds and an order number is available, including post-purchase sales.','每笔成交按自己的 event_id 去重。接受优惠不代表成交，追加金额不含主单。','Deduplicate each sale by its own event_id. Acceptance is not payment. Additional payments exclude the original order.']
-  ].map(([id,group,zh,english,desc,description,tip,note])=>({id,group,zh,english,desc,description,tip,note}));
+  const events = helpEvents;
   const refs = {common:['公共参数','Common properties'],items:['商品对象','Item object'],enums:['枚举值','Enumerations'],dedup:['去重规则','Deduplication']};
-  const stages = {all:['全部成交','All purchases'],checkout:['普通结账成交','Checkout purchase'],upsell:['Upsell 成交','Upsell purchase'],downsell:['Downsell 成交','Downsell purchase']};
+  const stages = {all:['全部成交','All purchases'],checkout:['普通结账成交','Initial purchase'],upsell:['Upsell 成交','Upsell purchase'],downsell:['Downsell 成交','Downsell purchase']};
   const guideLink = (title,anchor='') => `<a href="help-custom-tracking-code.html?lang=${lang}${anchor}" target="_blank" rel="noopener">${title} ↗</a>`;
   const navLink = (id,title) => `<a href="#${id}" ${id===route?'aria-current="page"':''}>${title}</a>`;
   const title = e => t(e.zh,e.english);
@@ -62,7 +51,7 @@
       name:['事件名称，与订阅 ID 一致。','Event name matching the subscription ID.'],
       timestamp:['事件发生时间，示例使用 ISO 8601。','Time of occurrence, shown in ISO 8601.'],
       currency:['交易币种。','Transaction currency.'],
-      value:current?.group===1?['当前优惠报价，不是实付金额。','Quoted offer value, not a payment.']:current?.group===2?['本笔实际支付金额。','Amount paid for this transaction.']:['该结账步骤的金额。','Amount at this checkout step.'],
+      value:current?.group===1?['当前优惠报价，不是实付金额。','Quoted offer value, not a payment.']:current?.group===2?['本笔实际支付金额。','Amount paid for this transaction.']:['当前结账步骤的金额，不代表已支付。','Amount at this checkout step, not a confirmed payment.'],
       coupon:['已应用的优惠码，无则为空字符串。','Applied discount code, empty when not applied.'],
       checkout_type:['结账方式。','Checkout method.'],
       has_email:['是否已填写邮箱，不包含邮箱地址。','Whether an email was provided, not the address.'],
@@ -90,7 +79,7 @@
       common:fields({name:'purchase',timestamp:stamp})+`<div class="prop"><code>data</code> · Object<p>${t('业务数据随事件变化。订阅写法不变，字段以各事件详情为准。','Event-specific data. Use the same subscription syntax and read properties for the selected event.')}</p></div>`,
       items:`<p>${t('商品行示例，实际字段和金额口径待联调确认。','Illustrative line item. Fields and pricing are pending verification.')}</p>`+fields(demo.items[0]),
       enums:fields({checkout_type:'standard',purchase_stage:'checkout',post_purchase_offer_type:'upsell',post_purchase_offer_action:'accept'}),
-      dedup:`<p>${t('同一目的地用一段代码。购买使用 event.data.event_id 区分成交，不要用 parent_order_no 合并主单和追加单。','Use one snippet per destination. Identify sales with event.data.event_id, not parent_order_no, which groups related purchases.')}</p>
+      dedup:`<p>${t('同一目的地用一段代码。购买使用 event.data.event_id 区分成交，不要用 parent_order_no 合并主单和追加单。','Use one snippet per destination. Deduplicate purchases by event.data.event_id. Using parent_order_no would merge the initial and additional orders.')}</p>
         <p class="note">${t('例如，主单 BC1001 与追加单 BC1002 各计一次。相同订单号重试时，请在接收端去重。已在其他渠道配置同一目标时，不要重复发送。','Count BC1001 and its additional order BC1002 separately. Deduplicate retries at the destination. Avoid sending to an existing destination twice.')}</p>`
     };
     return `<h1>${t(...refs[route])}</h1>${info[route]}`;
@@ -124,7 +113,7 @@ ${Object.keys(data).map(k=>`    ${k}: data.${k}`).join(',\n')}
     $('pre').innerHTML=code.split('\n').map((line,i)=>`<i aria-hidden="true">${i+1}</i>`+line.replace(/"[^"]*"|\b(?:const|return|if|true|false|[0-9.]+)\b/g,x=>x.startsWith('"')?`<em>${x}</em>`:`<b>${x}</b>`)).join('\n');
     $('pre').scrollTop=$('pre').scrollLeft=0;
     $('#hint').textContent=json?t('模拟回调，不是实际订单。','Illustrative event, not a real order.')+
-      (current.group===2&&stage==='all'?t('全部成交以主单为例。',' Showing an initial order for all purchases.'):''):
+      (current.group===2&&stage==='all'?t('全部成交以主单为例。',' “All purchases” uses the initial order as an example.'):''):
       t('仅打印日志，不向第三方发送数据。','Logs only. No data is sent to third parties.');
   }
   function changeExample(stage,tab){
@@ -145,15 +134,13 @@ ${Object.keys(data).map(k=>`    ${k}: data.${k}`).join(',\n')}
     route=current||Object.hasOwn(refs,key)?key:'overview';
     const heading=current?title(current):route==='overview'?t('事件总览','Overview'):t(...refs[route]);
     document.title=heading+' · BestCheckout';
-    document.documentElement.lang=lang==='zh'?'zh-CN':lang;
-    $('#lang').innerHTML=Object.entries(languages).map(([id,[label,name]])=>`<button type="button" data-lang="${id}" title="${name}" aria-label="${name}" aria-pressed="${id===lang}">${label}</button>`).join('');
     $('.sidebar-title span').textContent=t('帮助中心','Help center');
     $('#menu span').textContent=t('浏览指南','Browse guides');
     $('#menu').setAttribute('aria-label',t('事件目录','Event navigation'));
     $('#search').placeholder=t('搜索事件名称或 ID','Filter events by ID or name');
     $('#search').setAttribute('aria-label',$('#search').placeholder);
     navigation();
-    $('main').innerHTML=`<div class="crumb">${guideLink(t('使用自定义像素','Custom pixel guide'))}　/　${route==='overview'?t('事件参考','Reference'):navLink('overview',t('事件总览','Overview'))}</div>`+
+    $('main').innerHTML=`<div class="crumb">${guideLink(t('使用自定义像素','Using custom pixels'))}　/　${route==='overview'?t('事件参考','Reference'):navLink('overview',t('事件总览','Overview'))}</div>`+
       (current?detail(current):route==='overview'?overview():reference());
     if(current){
       if($('select')&&Object.hasOwn(stages,params.get('stage')))$('select').value=params.get('stage');
@@ -169,15 +156,6 @@ ${Object.keys(data).map(k=>`    ${k}: data.${k}`).join(',\n')}
     const id=e.target.dataset.group;
     if(e.target.open)collapsed.delete(id);else collapsed.add(id);
   },true);
-  $('#lang').onclick=e=>{
-    const next=e.target.dataset.lang;
-    if(!next||next===lang)return;
-    lang=next;
-    const url=new URL(location.href);
-    url.searchParams.set('lang',lang);
-    history.replaceState(null,'',url);
-    render();
-  };
   document.addEventListener('keydown',e=>{if(e.key==='Escape')menu(false)});
   document.addEventListener('click',async e=>{
     if(e.composedPath().includes($('#lang')))return;
@@ -204,5 +182,9 @@ ${Object.keys(data).map(k=>`    ${k}: data.${k}`).join(',\n')}
     }
   };
   window.addEventListener('hashchange',render);
-  render();
+  helpLanguage('en', next => {
+    lang = next;
+    $('#notice').textContent = '';
+    render();
+  });
 })();
