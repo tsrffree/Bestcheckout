@@ -8095,7 +8095,7 @@
         <div class="aa-field-err" id="aa-name-error" aria-live="polite"></div>
         <p class="muted" style="margin:6px 0 0;font-size:13px;line-height:1.5">${t('This is an advanced feature that requires JavaScript knowledge.','这是一项高级功能, 需要具备 JavaScript 知识.')}</p></div>
         <div><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px"><label for="aa-code-editor">${t('Tracking code','追踪代码')}${requiredMark}</label>
-        <a href="docs/event-reference.html?lang=${t('en','zh')}#overview" target="_blank" rel="noopener" style="font-size:13px">${t('View event reference','查看事件参考')} ↗</a></div>
+        <a class="aa-event-reference" href="docs/event-reference.html?lang=${t('en','zh')}#overview" target="_blank" rel="noopener">${t('View event reference','查看事件参考')} ↗</a></div>
         <div data-subscription-note role="status" style="margin:12px 0;padding:12px 14px;background:#fff8ee;border:1px solid #f3d2a4;border-radius:8px;color:#7a4b09;font-size:13px;line-height:20px">
           <div style="display:flex;align-items:flex-start;gap:10px">
             <span aria-hidden="true" style="display:flex;flex:none;margin-top:2px">${I.alert}</span>
@@ -8105,6 +8105,8 @@
         <div style="position:relative;margin-top:6px"><pre aria-hidden="true" data-code-display style="pointer-events:none;position:absolute;inset:1px;overflow:hidden;margin:0;padding:12px;white-space:pre-wrap;overflow-wrap:break-word;font:13px/1.6 monospace;color:var(--ink);tab-size:4"></pre><textarea id="aa-code-editor" name="code" required spellcheck="false" style="position:relative;display:block;box-sizing:border-box;width:100%;height:min(440px,56vh);overflow-y:auto;resize:vertical;background:transparent;color:transparent;caret-color:var(--ink);border:1px solid var(--hair,#cbd5df);border-radius:8px;padding:12px;font:13px/1.6 monospace;tab-size:4"></textarea></div></div>
         <style>
           .aa-pixel-form label{color:#242833;font-size:12.5px;font-weight:600}
+          .aa-pixel-form .aa-event-reference{font-size:13px;color:var(--brand);font-weight:600;text-decoration:none}
+          .aa-pixel-form .aa-event-reference:hover{text-decoration:underline}
           .aa-pixel-form [aria-invalid=true]{border-color:#ff4d4f!important;box-shadow:none}
           .aa-pixel-form .aa-field-err{color:#ff4d4f;font-size:12.5px;line-height:1.55;margin-top:4px;overflow-wrap:anywhere}
           .aa-pixel-form output:empty{display:none}
@@ -8194,10 +8196,12 @@
           t('// Initialize your tracking tool or add standalone code here.','// 在这里初始化追踪工具, 或直接编写独立运行的代码.'),
           '',
           t('// Step 2 (optional): Uncomment the example to subscribe to an event.','// 步骤 2 (可选): 去掉下方示例的注释, 即可订阅事件.'),
-          t('// Replace page_view with another event ID, such as purchase.','// 将 page_view 换成其他事件 ID, 如 purchase, 即可追踪相应事件.'),
-          '// analytics.subscribe("page_view", (event) => {',
-          '//   console.log(event.name, event.data);',
-          '// });'
+          t('// Replace begin_checkout with another event ID, such as purchase.','// 将 begin_checkout 换成其他事件 ID, 如 purchase, 即可追踪相应事件.'),
+          "// analytics.subscribe('begin_checkout', async (event) => {",
+          "  // const cartId = await browser.cookie.get('cart')",
+          "  // console.log('begin_checkout event:', event)",
+          "  // console.log('cartId:', cartId)",
+          '// })'
         ].join('\n')}});break;
         case 'edit':if(row)edit(row);break;
         case 'enable':{
