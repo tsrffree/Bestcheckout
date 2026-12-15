@@ -1080,12 +1080,13 @@
         visibleWhen: (s) => s.fill_default_products === true },
       // Hidden in Product first batch (multi entry removed). Kept for live/legacy payloads.
       { key: 'maximum_products', label: 'Maximum products', control: 'number', default: 1, min: 1, max: 10, step: 1, refreshPanel: true, visibleWhen: () => false },
-      { sub: 'Layout' },
-      { key: 'product_chrome', label: 'Product layout', control: 'segmented', default: 'regular', align: 'new', refreshPanel: true, options: [
-        { value: 'card1', label: '卡片1' },
-        { value: 'card2', label: '卡片2' },
-        { value: 'regular', label: '常规' },
-      ], info: '卡片1 is a panel. 卡片2 is stacked. 常规 is side by side.' },
+      { sub: 'Layout', visibleWhen: (_, ctx) => !!ctx?.editingTemplate },
+      { key: 'product_chrome', label: 'Product layout', control: 'segmented', default: 'regular', align: 'new', refreshPanel: true,
+        visibleWhen: (_, ctx) => !!ctx?.editingTemplate, options: [
+        { value: 'card1', label: 'Side panel' },
+        { value: 'card2', label: 'Stacked card' },
+        { value: 'regular', label: 'Standard' },
+      ], info: 'Choose the product structure for this template.' },
       // Legacy layout keys — kept for payloads; driven by product_chrome in render.
       { key: 'card_layout', label: 'Single product layout', control: 'segmented', default: 'side', align: 'new', refreshPanel: true, options: [
         { value: 'side', label: 'Side by side' },
@@ -1221,7 +1222,7 @@
       { key: 'panel_background', label: 'Panel background', control: 'color', default: '#ECFDF5', allowTransparent: true, align: 'new',
         visibleWhen: (s) => resolveProductChrome(s) === 'card1' || resolveProductChrome(s) === 'card2' },
       { key: 'panel_border_color', label: 'Panel border', control: 'color', default: '#A7F3D0', allowTransparent: true, align: 'new',
-        info: 'On 卡片1, this color also applies to the title bar.',
+        info: 'For side panels, this color also applies to the title bar.',
         visibleWhen: (s) => resolveProductChrome(s) === 'card1' || resolveProductChrome(s) === 'card2' },
       { key: 'panel_max_width', label: 'Panel max width', control: 'range', default: 420, min: 280, max: 720, step: 10, unit: 'px', align: 'new',
         visibleWhen: (s) => resolveProductChrome(s) === 'card1' || resolveProductChrome(s) === 'card2' },
@@ -1576,9 +1577,8 @@
         // 卡片1: Accept sits outside the panel (Feishu). Other chromes keep Accept in-card.
         const acceptOutside = chrome === 'card1';
         if (index === 0 && bd && bd.show_breakdown !== false) {
-          breakdownMarkup = wrapBlk('price_breakdown', '<div class="cko-bd' +
-            (bd.alignment === 'full_width' ? ' full-width' : '') +
-            '" data-offer-breakdown>' + breakdownRows(bd, quote, fee, cur) + '</div>');
+          breakdownMarkup = wrapBlk('price_breakdown', '<div class="cko-bd" data-offer-breakdown>' +
+            breakdownRows(bd, quote, fee, cur) + '</div>');
         }
         const inlineQty = a.layout === 'with-quantity' && !s._block_hide_accept && s.show_quantity !== false && !liteChrome;
         const acceptContent = (inlineQty ? '<div class="cko-accept-row"' + (acceptWidth ? ' style="flex-wrap:wrap"' : '') + ' data-qty-owner="' +
@@ -1854,45 +1854,6 @@
       '</div>';
     },
     hydrate(el, settings, blocks, ctx) {
-      for (const group of el.querySelectorAll('.cko-accept-breakdown')) {
-        const button=group.querySelector('[data-offer-accept]'), bd=group.querySelector('.cko-bd:not(.full-width)');
-        if (!button || !bd) continue;
-        const box = bd.parentElement.matches('.cko-blk') ? bd.parentElement : bd;
-        const sync=()=>{
-          const b=button.getBoundingClientRect(), g=group.getBoundingClientRect();
-          if(b.width && g.width) {
-            box.style.width=b.width+'px';
-            box.style.marginLeft=(b.left-g.left)+'px';
-          }
-        };
-        sync();
-        if(typeof ResizeObserver!=='undefined'){
-          const observer=new ResizeObserver(()=>{if(group.isConnected)sync();else observer.disconnect()});
-          observer.observe(button);observer.observe(group);
-        }
-      }
-      for (const bd of el.querySelectorAll('.cko-bd.full-width')) {
-        const card = bd.closest('.cko-card');
-        if (!card) continue;
-        const block = bd.parentElement.matches('.cko-blk') ? bd.parentElement : bd;
-        const sync = () => {
-          block.style.marginLeft = '0px';
-          block.style.width = '100%';
-          const box = card.getBoundingClientRect();
-          const current = block.getBoundingClientRect();
-          const pad = getComputedStyle(card);
-          const left = box.left + parseFloat(pad.paddingLeft);
-          const right = box.right - parseFloat(pad.paddingRight);
-          block.style.width = Math.max(0, right - left) + 'px';
-          block.style.marginLeft = (left - current.left) + 'px';
-        };
-        sync();
-        if (typeof ResizeObserver !== 'undefined') {
-          const observer = new ResizeObserver(() => { if (bd.isConnected) sync(); else observer.disconnect(); });
-          observer.observe(card);
-          if (block.parentElement !== card) observer.observe(block.parentElement);
-        }
-      }
       settings = applyBlocksToSettings(discountSettings(settings, blocks), blocks);
       el.addEventListener('click',event => {
         if (!event.target.closest('[data-price-policy]')) return;
@@ -2629,6 +2590,8 @@
   .cko-price-row,.cko-ref{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 7px;min-width:0;max-width:100%}
   .cko-offers.chrome-card2 .cko-price-row{justify-content:center}
   .cko-price-row [data-offer-price],.cko-ref s{white-space:nowrap}
+  /* Let the currency wrap after the amount when the side column is narrow. */
+  .chrome-card1 .cko-price-row [data-offer-price]{max-width:100%;white-space:normal;overflow-wrap:anywhere}
   .cko-price-row .cko-save,.cko-price-prefix,.cko-price-unit,.cko-ref-label{max-width:100%;overflow-wrap:anywhere}
   .cko-price-row .cko-save.badge{padding:.12em .45em;border-radius:.3em;box-sizing:border-box}
   .cko-price-note button{background:none;color:inherit;border:0;text-decoration:underline;cursor:pointer}
@@ -2722,7 +2685,8 @@
   .cko-accept-breakdown{display:flex;flex-direction:column;align-self:stretch;width:100%;min-width:0;gap:8px}
   .cko-bd-row{display:flex;justify-content:space-between;gap:12px;padding:3px 0}
   .cko-bd-row.sum{border-top:1px solid var(--ck-divider,#ddd);margin-top:6px;padding-top:8px}
-  .cko-blk:has(> .cko-bd.full-width){width:100%;align-self:stretch;box-sizing:border-box}
+  .cko-blk:has(> .cko-bd){width:100%;min-width:0;align-self:stretch;box-sizing:border-box}
+  .cko-bd-row > span{min-width:0;overflow-wrap:anywhere}
   .cko-disc-preview{margin:12px 0 4px;padding:12px;border:1px solid #d8dde6;border-radius:9px;background:#f8f9fb;color:#2c3440;font-size:11.5px;line-height:1.45}
   .cko-disc-preview-head{display:flex;align-items:center;justify-content:space-between;gap:8px}.cko-disc-preview-head strong{font-size:12.5px}.cko-disc-preview-head span{color:#6a7482;font-size:10.5px}
   .cko-disc-preview p{margin:7px 0 0}.cko-disc-note{color:#6a7482}.cko-disc-error{margin-top:8px;color:#a63b32}
@@ -2777,7 +2741,13 @@
   .cko-offers.chrome-card1 .cko-price strong{font-size:40px}
   .cko-card1-total{display:block;margin-top:8px;font-size:16px;font-weight:600;color:#17222e;line-height:1.4}
   .cko-card1-total .cko-compare{margin-left:6px;color:#919ba4;font-weight:400}
-  .cko-card1-body{padding:16px 16px 4px;box-sizing:border-box}
+  .cko-card1-body{padding:16px 16px 4px;box-sizing:border-box;container:card1-body / inline-size}
+  /* A narrow desktop panel can leave less than 140px for the price and controls. */
+  @container card1-body (max-width: 300px){
+    .cko-offers.chrome-card1 .cko-card{display:flex;flex-direction:column}
+    .cko-offers.chrome-card1 .cko-card > .cko-blk{width:100%;max-width:220px;margin:0 auto;order:initial}
+    .cko-offers.chrome-card1 .cko-card > .cko-info{width:100%;order:initial}
+  }
   .cko-offers.chrome-card1 .cko-card{gap:16px;align-items:flex-start;border:0;padding:0;background:transparent}
   .cko-offers.chrome-card1 .cko-info{gap:10px;padding:0;flex:1;min-width:0}
   .cko-offers.chrome-card1 .cko-price{flex-direction:column;align-items:flex-start;gap:2px}
