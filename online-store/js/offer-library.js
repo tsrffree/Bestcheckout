@@ -309,7 +309,6 @@
         show_breakdown: true,
         show_extra: false,
         show_free_shipping: true,
-        alignment: 'stack_right',
       }),
       productBlock(prefix, 'accept', !!opts.hide_accept, {
         accept_text: acceptText,

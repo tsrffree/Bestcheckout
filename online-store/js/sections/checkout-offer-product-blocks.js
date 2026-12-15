@@ -426,10 +426,6 @@ function savingFields(defaults) {
       { key: 'show_free_shipping', control: 'toggle', label: 'Show free shipping in breakdown', default: true, refreshPanel: true,
         visibleWhen: (v) => !v || (v.show_breakdown !== false && v.show_extra !== false),
         info: 'Shows only when shipping is $0.' },
-      { key: 'alignment', control: 'select', label: 'Alignment', default: 'stack_right', refreshPanel: true,
-        options: [{ value: 'stack_right', label: 'Match block width' }, { value: 'full_width', label: 'Full width' }],
-        info: 'Changes the width only, not the block order.',
-        visibleWhen: (v) => !v || v.show_breakdown !== false },
     ] },
     divider: { name: 'Separator', preview: '<div class="os-blkprev-line"></div>', fields: [
       { key: 'color', control: 'color', label: 'Color', default: '#E5E5E5', allowTransparent: true, blankValue: () => ((window.OS && OS.themeColor) ? OS.themeColor : function (_k, d) { return d; })('border_color', '#E5E5E5'), info: 'Blank inherits Theme › Colors › Border. T = transparent.' },

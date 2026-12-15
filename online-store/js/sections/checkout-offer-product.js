@@ -1577,9 +1577,8 @@
         // 卡片1: Accept sits outside the panel (Feishu). Other chromes keep Accept in-card.
         const acceptOutside = chrome === 'card1';
         if (index === 0 && bd && bd.show_breakdown !== false) {
-          breakdownMarkup = wrapBlk('price_breakdown', '<div class="cko-bd' +
-            (bd.alignment === 'full_width' ? ' full-width' : '') +
-            '" data-offer-breakdown>' + breakdownRows(bd, quote, fee, cur) + '</div>');
+          breakdownMarkup = wrapBlk('price_breakdown', '<div class="cko-bd" data-offer-breakdown>' +
+            breakdownRows(bd, quote, fee, cur) + '</div>');
         }
         const inlineQty = a.layout === 'with-quantity' && !s._block_hide_accept && s.show_quantity !== false && !liteChrome;
         const acceptContent = (inlineQty ? '<div class="cko-accept-row"' + (acceptWidth ? ' style="flex-wrap:wrap"' : '') + ' data-qty-owner="' +
@@ -1855,45 +1854,6 @@
       '</div>';
     },
     hydrate(el, settings, blocks, ctx) {
-      for (const group of el.querySelectorAll('.cko-accept-breakdown')) {
-        const button=group.querySelector('[data-offer-accept]'), bd=group.querySelector('.cko-bd:not(.full-width)');
-        if (!button || !bd) continue;
-        const box = bd.parentElement.matches('.cko-blk') ? bd.parentElement : bd;
-        const sync=()=>{
-          const b=button.getBoundingClientRect(), g=group.getBoundingClientRect();
-          if(b.width && g.width) {
-            box.style.width=b.width+'px';
-            box.style.marginLeft=(b.left-g.left)+'px';
-          }
-        };
-        sync();
-        if(typeof ResizeObserver!=='undefined'){
-          const observer=new ResizeObserver(()=>{if(group.isConnected)sync();else observer.disconnect()});
-          observer.observe(button);observer.observe(group);
-        }
-      }
-      for (const bd of el.querySelectorAll('.cko-bd.full-width')) {
-        const card = bd.closest('.cko-card');
-        if (!card) continue;
-        const block = bd.parentElement.matches('.cko-blk') ? bd.parentElement : bd;
-        const sync = () => {
-          block.style.marginLeft = '0px';
-          block.style.width = '100%';
-          const box = card.getBoundingClientRect();
-          const current = block.getBoundingClientRect();
-          const pad = getComputedStyle(card);
-          const left = box.left + parseFloat(pad.paddingLeft);
-          const right = box.right - parseFloat(pad.paddingRight);
-          block.style.width = Math.max(0, right - left) + 'px';
-          block.style.marginLeft = (left - current.left) + 'px';
-        };
-        sync();
-        if (typeof ResizeObserver !== 'undefined') {
-          const observer = new ResizeObserver(() => { if (bd.isConnected) sync(); else observer.disconnect(); });
-          observer.observe(card);
-          if (block.parentElement !== card) observer.observe(block.parentElement);
-        }
-      }
       settings = applyBlocksToSettings(discountSettings(settings, blocks), blocks);
       el.addEventListener('click',event => {
         if (!event.target.closest('[data-price-policy]')) return;
@@ -2723,7 +2683,8 @@
   .cko-accept-breakdown{display:flex;flex-direction:column;align-self:stretch;width:100%;min-width:0;gap:8px}
   .cko-bd-row{display:flex;justify-content:space-between;gap:12px;padding:3px 0}
   .cko-bd-row.sum{border-top:1px solid var(--ck-divider,#ddd);margin-top:6px;padding-top:8px}
-  .cko-blk:has(> .cko-bd.full-width){width:100%;align-self:stretch;box-sizing:border-box}
+  .cko-blk:has(> .cko-bd){width:100%;min-width:0;align-self:stretch;box-sizing:border-box}
+  .cko-bd-row > span{min-width:0;overflow-wrap:anywhere}
   .cko-disc-preview{margin:12px 0 4px;padding:12px;border:1px solid #d8dde6;border-radius:9px;background:#f8f9fb;color:#2c3440;font-size:11.5px;line-height:1.45}
   .cko-disc-preview-head{display:flex;align-items:center;justify-content:space-between;gap:8px}.cko-disc-preview-head strong{font-size:12.5px}.cko-disc-preview-head span{color:#6a7482;font-size:10.5px}
   .cko-disc-preview p{margin:7px 0 0}.cko-disc-note{color:#6a7482}.cko-disc-error{margin-top:8px;color:#a63b32}
