@@ -607,7 +607,7 @@
       'Events sent by BestCheckout': '由 BestCheckout 发送的事件',
       'Event mapping is managed automatically. You never need to select individual checkout events.': '事件映射由系统自动管理，无需逐项选择结账事件。',
       'What BestCheckout sends': 'BestCheckout 会发送的事件',
-      'Once a tag is detected, BestCheckout automatically sends the checkout events shown below. You never need to configure events one by one.': '检测到标签后，BestCheckout 会自动发送下方所列的结账事件，无需逐项配置。',
+      'This table covers Meta, GA4, GTM, and Trybe. For Google Ads, see Enabled events in the Google Ads card.': '下表仅列出 Meta、GA4、GTM 和 Trybe 的事件。Google Ads 的上报范围请查看 Google Ads 卡片中的「已启用事件」。',
       'Browser events: Detected Meta Pixel, GA4, and GTM tags receive the matching browser events in the table.': '浏览器事件：检测到的 Meta Pixel、GA4 和 GTM 标签会接收下表对应的浏览器事件。',
       'Server Purchase: After you save a Meta access token or GA4 API secret, BestCheckout also sends completed purchases (Purchase) from the server; other checkout events stay browser-only. Within each destination, browser and server copies of the same order are counted once. Meta, GA4, and GTM each receive their own events.': '服务端 Purchase：保存 Meta Access Token 或 GA4 API Secret 后，BestCheckout 还会从服务端发送已完成购买（Purchase）；其余结账事件仅由浏览器发送。同一渠道内，同一笔订单的浏览器与服务端 Purchase 只计一次；Meta、GA4 和 GTM 会分别收到各自的事件。',
       'Server credentials (Access Token, API Secret, Orders API key) are always entered manually. Detection only finds destination IDs.': '服务端凭证（Access Token、API Secret、Orders API key）一律由商家手动填写；检测只会发现目标 ID。',
@@ -821,8 +821,7 @@
       'No Pixel listed yet. Add a Pixel to start browser event delivery.': '尚未添加 Pixel。添加后即可发送浏览器事件。',
       'No Measurement ID listed yet. Add one to start browser event delivery.': '尚未添加 Measurement ID。添加后即可发送浏览器事件。',
       'No Container listed yet. Add one to start browser event delivery.': '尚未添加容器。添加后即可发送浏览器事件。',
-      'No storefront tags were detected. Add a Pixel, Measurement ID, or Container before BestCheckout can send checkout events.': '未在店铺前台检测到标签。请先添加 Pixel、Measurement ID 或容器，BestCheckout 才会发送结账事件。',
-      'Event names below stay ready. Nothing is delivered until at least one destination ID is listed.': '下方事件名称已准备好。在至少添加一个目标 ID 之前，不会实际发送任何事件。',
+      'No destinations are set up for Meta, GA4, GTM, or Trybe. This does not affect Google Ads reporting.': '尚未配置 Meta、GA4、GTM 或 Trybe 的上报目标。这不影响 Google Ads 上报。',
       'App permissions': '应用权限',
       'Shopify API access scopes': 'Shopify API 权限范围',
       'Docs': '文档',
@@ -7567,30 +7566,117 @@
         renderRows(channel, def) +
       '</section>';
     };
+    // Store only hidden mappings so new destinations start visible.
+    const eventColumns = [
+      { key: 'meta', label: 'Meta' },
+      { key: 'ga4', label: 'GA4', code: true },
+      { key: 'gtm', label: 'GTM', code: true },
+      { key: 'trybe', label: 'Trybe' },
+    ];
+    const columnKey = 'bc-event-hidden-v1:' + (window.SITE?.store || 'default');
+    const hiddenColumns = new Set();
+    try {
+      const saved = JSON.parse(localStorage.getItem(columnKey));
+      if (Array.isArray(saved)) eventColumns.forEach(({ key }) => {
+        if (saved.includes(key)) hiddenColumns.add(key);
+      });
+    } catch (_) { /* Preferences are optional. */ }
+    const eventTitle = esc(localize('BestCheckout event'));
+    const columnsIcon = svg('<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18M15 3v18"/>', 16);
+    const columnsZh = window.I18N?.lang === 'zh';
+    const columnsLabel = columnsZh ? '显示列' : 'Columns';
+    const columnsTip = columnsZh ? '选择要显示的渠道列' : 'Choose which channel columns to show';
+    const columnPicker = '<button type="button" class="btn btn-default" id="aa-columns-toggle" aria-expanded="false" aria-controls="aa-columns" title="' + columnsTip + '">' +
+      '<span aria-hidden="true" style="display:flex">' + columnsIcon + '</span>' + columnsLabel + '</button>' +
+      '<div id="aa-columns" role="group" aria-labelledby="aa-columns-toggle" hidden>' +
+      '<label><input type="checkbox" checked disabled>' + eventTitle + '</label>' +
+      eventColumns.map(({ key, label }) => '<label data-i18n-skip><input type="checkbox" value="' +
+        esc(key) + '"' + (hiddenColumns.has(key) ? '' : ' checked') + '>' + esc(label) + '</label>').join('') + '</div>';
+    const columnAttrs = (key) => ' data-event-column="' + esc(key) + '"' + (hiddenColumns.has(key) ? ' hidden' : '');
+    const eventHeaders = '<th scope="col">' + eventTitle + '</th>' + eventColumns.map(({ key, label }) =>
+      '<th scope="col" data-i18n-skip' + columnAttrs(key) + '>' + esc(label) + '</th>').join('');
     const eventRows = (a.events || []).map((event) =>
-      '<tr><td><code>' + esc(event.id) + '</code><span>' + esc(event.label) + '</span></td><td>' + esc(event.meta) + '</td><td><code>' + esc(event.ga4) + '</code></td><td><code>' + esc(event.gtm) + '</code></td><td>' + esc(event.trybe || '—') + '</td></tr>'
+      '<tr><td><code>' + esc(event.id) + '</code><span>' + esc(event.label) + '</span></td>' +
+      eventColumns.map(({ key, code }) => {
+        const text = esc(event[key] || '—');
+        return '<td' + columnAttrs(key) + '>' + (code ? '<code>' + text + '</code>' : text) + '</td>';
+      }).join('') + '</tr>'
     ).join('');
+    const columnStyles = `
+      .aa-event-coverage-head{position:relative;grid-template-columns:minmax(0,1fr) auto;column-gap:12px;align-items:center;overflow-wrap:anywhere}
+      .aa-event-coverage-head small{grid-column:1/-1}
+      #aa-columns-toggle{display:inline-flex;align-items:center;gap:6px;height:32px;font-size:13px;white-space:nowrap}
+      #aa-columns{position:absolute;right:18px;top:54px;z-index:5;box-sizing:border-box;width:max-content;max-width:calc(100% - 36px);max-height:50vh;overflow:auto;padding:6px;background:#fff;border:1px solid var(--hair);border-radius:10px;box-shadow:0 6px 22px #182b491f;font-size:13px}
+      #aa-columns:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr)}
+      #aa-columns label{display:flex;align-items:center;gap:8px;padding:9px 7px;white-space:normal;border-radius:6px;cursor:pointer}
+      #aa-columns label:first-child{grid-column:1/-1;color:var(--ink-muted);cursor:default}
+      #aa-columns label:not(:first-child):hover{background:var(--panel)}
+      #aa-columns input{flex:none;margin:0;accent-color:var(--brand)}
+      .aa-event-scroll{overflow-x:auto;border-radius:0 0 12px 12px}
+      .aa-event-table [hidden]{display:none}
+      .aa-event-table th,.aa-event-table td{white-space:nowrap}
+      .aa-event-table td:first-child{background:#fff}
+      .aa-event-table td:first-child span{display:block;margin-top:4px}
+      .aa-event-table :is(th,td):first-child{position:sticky;left:0;z-index:1;min-width:min(200px,42vw);white-space:normal;overflow-wrap:anywhere}
+      .aa-event-table td:first-child code{white-space:normal}
+    `;
     const hasDestination = Boolean(meta.items.length || ga4.items.length || gtm.items.length || trybe.items.length);
     const eventNoteCopy = !hasDestination
-      ? '<p>' + esc(localize('No storefront tags were detected. Add a Pixel, Measurement ID, Container, or Trybe Pixel before BestCheckout can send checkout events.')) + '</p><p>' + esc(localize('Event names below stay ready. Nothing is delivered until at least one destination ID is listed.')) + '</p>'
+      ? '<p>' + esc(localize('No destinations are set up for Meta, GA4, GTM, or Trybe. This does not affect Google Ads reporting.')) + '</p>'
       : '<p>' + esc(localize('Browser events: Detected Meta Pixel, GA4, GTM, and Trybe tags receive the matching browser events in the table.')) + '</p><p>' + esc(localize('Trybe events: Product Viewed, Add to Cart, and Checkout. Product Viewed and Add to Cart stay on the Shopify storefront. BestCheckout maps purchase to Checkout on the thank-you page; begin_checkout has no Trybe mapping. When an Orders API key is saved, completed orders are also submitted via the Orders API.')) + '</p><p>' + esc(localize('Browser events go to every listed ID. Server Purchase uses only the Primary combination with a saved credential.')) + '</p><p>' + esc(localize('Server credentials (Access Token, API Secret, Orders API key) are always entered manually. Detection only finds destination IDs.')) + '</p><p>' + esc(localize('Server Purchase: After you manually save a Meta access token, GA4 API secret, or Trybe Orders API key, BestCheckout also sends completed purchases from the server; other checkout events stay browser-only. Within each destination, browser and server copies of the same order are counted once. Credentials are never auto-detected.')) + '</p>';
     const styles =
-      '.aa-page{display:grid;gap:12px;max-width:1080px}.aa-page-head{margin:0}.aa-page-sub{margin:2px 0 0;font-size:13px;line-height:1.5}.aa-page-sub a,.aa-tool-card header p a{color:var(--brand);font-weight:600;text-decoration:none}.aa-page-sub a:hover,.aa-tool-card header p a:hover{text-decoration:underline}.aa-config-stack{display:grid;gap:14px}.aa-tool-card{overflow:hidden;border:1px solid var(--hair);border-radius:12px;background:#fff}.aa-tool-card>header{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:12px;align-items:center;padding:17px 18px 14px;border-bottom:1px solid #eef1f4}.aa-tool-actions{display:flex;align-items:center;gap:10px;flex:none;justify-self:end}.aa-tool-actions .btn{height:32px;padding:0 14px;font-size:13px}.aa-tool-actions .btn:disabled,.aa-tool-actions .btn:disabled:hover{color:#98a2b3;border-color:#e4e7ee;background:#fff;cursor:not-allowed;opacity:1}.aa-tool-icon{display:grid;place-items:center;width:40px;height:40px;border-radius:10px}.aa-tool-icon.meta{color:#1466d9;background:#eaf2ff}.aa-tool-icon.ga4{color:#d97706;background:#fff4df}.aa-tool-icon.gtm{color:#246fdb;background:#edf5ff}.aa-tool-icon.trybe{color:#0f766e;background:#e6f7f4}.aa-tool-card h2{margin:0;color:var(--ink);font-size:16px;line-height:1.35}.aa-tool-card header p{margin:4px 0 0;color:var(--ink-muted);font-size:12px;line-height:1.5}.aa-tool-actions .aa-detect-status{flex:none}.aa-detect-status{display:inline-flex;align-items:center;gap:7px;border-radius:999px;padding:6px 10px;font-size:12px;font-weight:650;line-height:1;white-space:nowrap;background:#f2f4f7;color:var(--ink-muted)}.aa-detect-status.ok{background:#e9f8ef;color:#167443}.aa-detect-dot{width:7px;height:7px;border-radius:50%;background:currentColor;flex:none}.aa-pixel-table-wrap{border-top:1px solid var(--hair)}.aa-pixel-table{width:100%;table-layout:fixed;font-size:13.5px}.aa-pixel-table thead th,.aa-pixel-table tbody td{padding:12px 16px;vertical-align:middle;white-space:nowrap}.aa-pixel-table thead th{background:#fff;text-align:left;font-weight:600;color:var(--ink)}.aa-pixel-table tbody td{color:var(--ink-body)}.aa-pixel-table tbody tr{cursor:default}.aa-pixel-table th:nth-child(1),.aa-pixel-table td:nth-child(1){width:160px}.aa-pixel-table th:nth-child(2),.aa-pixel-table td:nth-child(2){width:130px}.aa-pixel-table .aa-action-cell{width:110px}.aa-pixel-table--cred th:nth-child(3),.aa-pixel-table--cred td:nth-child(3){width:150px}.aa-pixel-table--cred .aa-cred-cell{width:auto;max-width:0}.aa-pixel-table:not(.aa-pixel-table--cred) th:nth-child(3),.aa-pixel-table:not(.aa-pixel-table--cred) td:nth-child(3){width:auto;max-width:0}.aa-pixel-table .aa-cred-value{display:block;overflow:hidden;min-width:0;color:var(--ink-body);font:13.5px/1.35 ui-monospace,Menlo,Consolas,monospace;text-overflow:ellipsis;white-space:nowrap;cursor:default}.aa-pixel-table .sp-icon-btn{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:7px;border:0;background:transparent;color:var(--ink-muted);cursor:pointer}.aa-pixel-table .sp-icon-btn:hover{background:var(--panel);color:var(--ink)}.aa-pixel-table .sp-icon-btn.danger:hover{color:var(--err)}.aa-event-coverage{overflow:hidden;border:1px solid var(--hair);border-radius:12px;background:#fff}.aa-event-coverage-head{display:grid;gap:3px;padding:16px 18px}.aa-event-coverage-head strong{color:var(--ink);font-size:14px}.aa-event-coverage-head small{color:var(--ink-muted);font-size:12px;line-height:1.45}.aa-event-note{display:flex;gap:10px;margin:0 18px 14px;padding:10px 11px;border:1px solid #dbe8fb;border-radius:8px;color:#365675;background:#f7faff;font-size:12px;line-height:1.5}.aa-event-note svg{flex:none;margin-top:1px}.aa-event-note-copy{display:grid;gap:5px;min-width:0}.aa-event-note-copy p{margin:0}.aa-event-table{width:100%;border-collapse:collapse;border-top:1px solid #edf0f3}.aa-event-table th,.aa-event-table td{padding:10px 16px;border-bottom:1px solid #edf0f3;color:var(--ink-body);font-size:12px;text-align:left;vertical-align:top}.aa-event-table th{color:var(--ink-muted);background:#fafbfc;font-size:11px;font-weight:650}.aa-event-table td:first-child{display:grid;gap:4px}.aa-event-table code{width:max-content;max-width:100%;overflow:hidden;padding:2px 4px;border-radius:4px;color:#3e5774;background:#eff3f7;font:11px/1.25 ui-monospace,Menlo,Consolas,monospace;text-overflow:ellipsis;white-space:nowrap}.aa-token-field{display:grid;gap:7px;margin-top:14px;color:var(--ink);font-size:12px;font-weight:650}.aa-token-field .input{width:100%;height:38px;font-weight:400}.aa-token-field .input.err{border-color:var(--err)}.aa-field-err{margin-top:0;color:var(--err);font-size:13px;line-height:1.4;font-weight:400}.aa-field-err:empty{display:none}.aa-disconnect{border:0;background:transparent;color:var(--err);font:inherit;font-size:12px;font-weight:650;cursor:pointer}.aa-token-field .input::placeholder{font-weight:400}.aa-modal-list{display:grid;gap:9px;margin:4px 0}.aa-modal-list>div{display:flex;justify-content:space-between;gap:16px;padding-bottom:9px;border-bottom:1px solid #edf0f3;color:var(--ink-muted);font-size:12px}.aa-modal-list>div:last-child{border-bottom:0}.aa-modal-list b{color:var(--ink);font-weight:600;text-align:right}.aa-modal-note{margin:14px 0 0;padding:10px 11px;border:1px solid #dbe8fb;border-radius:8px;background:#f7faff;color:#365675;font-size:12px;line-height:1.5}@media(max-width:700px){.aa-tool-card>header{grid-template-columns:40px minmax(0,1fr)}.aa-tool-card>header .aa-tool-actions{grid-column:2;justify-self:start;flex-wrap:wrap}.aa-event-table th,.aa-event-table td{padding:9px 11px}.aa-event-table th:nth-child(2),.aa-event-table td:nth-child(2){display:none}}';
+      '.aa-page{display:grid;gap:12px;max-width:1080px}.aa-page-head{margin:0}.aa-page-sub{margin:2px 0 0;font-size:13px;line-height:1.5}.aa-page-sub a,.aa-tool-card header p a{color:var(--brand);font-weight:600;text-decoration:none}.aa-page-sub a:hover,.aa-tool-card header p a:hover{text-decoration:underline}.aa-config-stack{display:grid;gap:14px}.aa-tool-card{overflow:hidden;border:1px solid var(--hair);border-radius:12px;background:#fff}.aa-tool-card>header{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:12px;align-items:center;padding:17px 18px 14px;border-bottom:1px solid #eef1f4}.aa-tool-actions{display:flex;align-items:center;gap:10px;flex:none;justify-self:end}.aa-tool-actions .btn{height:32px;padding:0 14px;font-size:13px}.aa-tool-actions .btn:disabled,.aa-tool-actions .btn:disabled:hover{color:#98a2b3;border-color:#e4e7ee;background:#fff;cursor:not-allowed;opacity:1}.aa-tool-icon{display:grid;place-items:center;width:40px;height:40px;border-radius:10px}.aa-tool-icon.meta{color:#1466d9;background:#eaf2ff}.aa-tool-icon.ga4{color:#d97706;background:#fff4df}.aa-tool-icon.gtm{color:#246fdb;background:#edf5ff}.aa-tool-icon.trybe{color:#0f766e;background:#e6f7f4}.aa-tool-card h2{margin:0;color:var(--ink);font-size:16px;line-height:1.35}.aa-tool-card header p{margin:4px 0 0;color:var(--ink-muted);font-size:12px;line-height:1.5}.aa-tool-actions .aa-detect-status{flex:none}.aa-detect-status{display:inline-flex;align-items:center;gap:7px;border-radius:999px;padding:6px 10px;font-size:12px;font-weight:650;line-height:1;white-space:nowrap;background:#f2f4f7;color:var(--ink-muted)}.aa-detect-status.ok{background:#e9f8ef;color:#167443}.aa-detect-dot{width:7px;height:7px;border-radius:50%;background:currentColor;flex:none}.aa-pixel-table-wrap{border-top:1px solid var(--hair)}.aa-pixel-table{width:100%;table-layout:fixed;font-size:13.5px}.aa-pixel-table thead th,.aa-pixel-table tbody td{padding:12px 16px;vertical-align:middle;white-space:nowrap}.aa-pixel-table thead th{background:#fff;text-align:left;font-weight:600;color:var(--ink)}.aa-pixel-table tbody td{color:var(--ink-body)}.aa-pixel-table tbody tr{cursor:default}.aa-pixel-table th:nth-child(1),.aa-pixel-table td:nth-child(1){width:160px}.aa-pixel-table th:nth-child(2),.aa-pixel-table td:nth-child(2){width:130px}.aa-pixel-table .aa-action-cell{width:110px}.aa-pixel-table--cred th:nth-child(3),.aa-pixel-table--cred td:nth-child(3){width:150px}.aa-pixel-table--cred .aa-cred-cell{width:auto;max-width:0}.aa-pixel-table:not(.aa-pixel-table--cred) th:nth-child(3),.aa-pixel-table:not(.aa-pixel-table--cred) td:nth-child(3){width:auto;max-width:0}.aa-pixel-table .aa-cred-value{display:block;overflow:hidden;min-width:0;color:var(--ink-body);font:13.5px/1.35 ui-monospace,Menlo,Consolas,monospace;text-overflow:ellipsis;white-space:nowrap;cursor:default}.aa-pixel-table .sp-icon-btn{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:7px;border:0;background:transparent;color:var(--ink-muted);cursor:pointer}.aa-pixel-table .sp-icon-btn:hover{background:var(--panel);color:var(--ink)}.aa-pixel-table .sp-icon-btn.danger:hover{color:var(--err)}.aa-event-coverage{min-width:0;border:1px solid var(--hair);border-radius:12px;background:#fff}.aa-event-coverage-head{display:grid;gap:3px;padding:16px 18px}.aa-event-coverage-head strong{color:var(--ink);font-size:14px}.aa-event-coverage-head small{color:var(--ink-muted);font-size:12px;line-height:1.45}.aa-event-note{display:flex;gap:10px;margin:0 18px 14px;padding:10px 11px;border:1px solid #dbe8fb;border-radius:8px;color:#365675;background:#f7faff;font-size:12px;line-height:1.5}.aa-event-note svg{flex:none;margin-top:1px}.aa-event-note-copy{display:grid;gap:5px;min-width:0}.aa-event-note-copy p{margin:0}.aa-event-table{width:100%;border-collapse:collapse;border-top:1px solid #edf0f3}.aa-event-table th,.aa-event-table td{padding:10px 16px;border-bottom:1px solid #edf0f3;color:var(--ink-body);font-size:12px;text-align:left;vertical-align:top}.aa-event-table th{color:var(--ink-muted);background:#fafbfc;font-size:11px;font-weight:650}.aa-event-table code{width:max-content;max-width:100%;overflow:hidden;padding:2px 4px;border-radius:4px;color:#3e5774;background:#eff3f7;font:11px/1.25 ui-monospace,Menlo,Consolas,monospace;text-overflow:ellipsis;white-space:nowrap}.aa-token-field{display:grid;gap:7px;margin-top:14px;color:var(--ink);font-size:12px;font-weight:650}.aa-token-field .input{width:100%;height:38px;font-weight:400}.aa-token-field .input.err{border-color:var(--err)}.aa-field-err{margin-top:0;color:var(--err);font-size:13px;line-height:1.4;font-weight:400}.aa-field-err:empty{display:none}.aa-disconnect{border:0;background:transparent;color:var(--err);font:inherit;font-size:12px;font-weight:650;cursor:pointer}.aa-token-field .input::placeholder{font-weight:400}.aa-modal-list{display:grid;gap:9px;margin:4px 0}.aa-modal-list>div{display:flex;justify-content:space-between;gap:16px;padding-bottom:9px;border-bottom:1px solid #edf0f3;color:var(--ink-muted);font-size:12px}.aa-modal-list>div:last-child{border-bottom:0}.aa-modal-list b{color:var(--ink);font-weight:600;text-align:right}.aa-modal-note{margin:14px 0 0;padding:10px 11px;border:1px solid #dbe8fb;border-radius:8px;background:#f7faff;color:#365675;font-size:12px;line-height:1.5}@media(max-width:700px){.aa-tool-card>header{grid-template-columns:40px minmax(0,1fr)}.aa-tool-card>header .aa-tool-actions{grid-column:2;justify-self:start;flex-wrap:wrap}.aa-event-table th,.aa-event-table td{padding:9px 11px}}';
     paint(
-      '<style>' + styles + '</style>' +
+      '<style>' + styles + columnStyles + '</style>' +
       '<div class="aa-page">' +
         '<div class="aa-page-head"><div class="page-title" style="font-size:20px">' + esc(localize('Advertising & analytics')) + '</div><div class="aa-page-sub muted">' + esc(localize('BestCheckout sends checkout events to tags detected on your Shopify storefront, either automatically or after you manually enable reporting.')) + ' ' + esc(localize('If no tags are detected, go to')) + ' <a href="#/settings/base">' + esc(localize('Settings → Shopify connection')) + '</a> ' + esc(localize('and click Sync now to refresh detection.')) + '</div></div>' +
         '<div class="aa-config-stack">' + toolCard('meta') + toolCard('ga4') + toolCard('gtm') + '<section class="aa-tool-card" id="ads-review"></section>' + toolCard('trybe') + '<section class="aa-tool-card" data-custom-code></section></div>' +
-        '<section class="aa-event-coverage"><div class="aa-event-coverage-head"><strong>' + esc(localize('What BestCheckout sends')) + '</strong><small>' + esc(localize('Once a tag is detected, BestCheckout automatically sends the checkout events shown below. You never need to configure events one by one.')) + '</small></div><div class="aa-event-note">' + I.info + '<div class="aa-event-note-copy">' + eventNoteCopy + '</div></div><div class="tbl-wrap"><table class="aa-event-table"><thead><tr><th>' + esc(localize('BestCheckout event')) + '</th><th data-i18n-skip>Meta</th><th data-i18n-skip>GA4</th><th data-i18n-skip>GTM</th><th data-i18n-skip>Trybe</th></tr></thead><tbody>' + eventRows + '</tbody></table></div></section>' +
+        '<section class="aa-event-coverage"><div class="aa-event-coverage-head"><strong>' + esc(localize('What BestCheckout sends')) + '</strong>' + columnPicker + '<small>' + esc(localize('This table covers Meta, GA4, GTM, and Trybe. For Google Ads, see Enabled events in the Google Ads card.')) + '</small></div><div class="aa-event-note">' + I.info + '<div class="aa-event-note-copy">' + eventNoteCopy + '</div></div><div class="aa-event-scroll" tabindex="0"><table class="aa-event-table"><thead><tr>' + eventHeaders + '</tr></thead><tbody>' + eventRows + '</tbody></table></div></section>' +
       '</div>',
       false
     );
 
+    const toggleColumns = root.querySelector('#aa-columns-toggle');
+    const panel = root.querySelector('#aa-columns');
+    const closeColumns = () => {
+      panel.hidden = true;
+      toggleColumns.setAttribute('aria-expanded', 'false');
+      document.removeEventListener('click', outsideColumns, true);
+      document.removeEventListener('keydown', escapeColumns);
+      window.removeEventListener('hashchange', closeColumns);
+    };
+    function outsideColumns(e) {
+      if (!panel.contains(e.target) && !toggleColumns.contains(e.target)) closeColumns();
+    }
+    function escapeColumns(e) {
+      if (e.key === 'Escape') {
+        closeColumns();
+        toggleColumns.focus();
+      }
+    }
+    toggleColumns.onclick = () => {
+      if (!panel.hidden) return closeColumns();
+      panel.hidden = false;
+      toggleColumns.setAttribute('aria-expanded', 'true');
+      document.addEventListener('click', outsideColumns, true);
+      document.addEventListener('keydown', escapeColumns);
+      window.addEventListener('hashchange', closeColumns);
+    };
+    panel.onchange = ({ target }) => {
+      if (!eventColumns.some(({ key }) => key === target.value)) return;
+      if (target.checked) hiddenColumns.delete(target.value);
+      else hiddenColumns.add(target.value);
+      root.querySelectorAll('[data-event-column]').forEach((cell) => {
+        cell.hidden = hiddenColumns.has(cell.dataset.eventColumn);
+      });
+      try { localStorage.setItem(columnKey, JSON.stringify([...hiddenColumns])); } catch (_) {}
+    };
     mountTrackingCode(root.querySelector('[data-custom-code]'));
     const adsRoot = document.getElementById('ads-review');
     const adsKey = 'bc-ads-review-v2:' + ((window.SITE || {}).store || 'default');
-    const detectedId = 'AW-123456789';
-    const detectedLabels = {};
+    // Ads detection fixtures are independent of other channels and saved targets.
+    const store = (window.SITE || {}).store || 'Lavender Labs';
+    const detectedId = ['Lavender Labs', 'Northline Goods', 'Kiln Coffee'].includes(store) ? 'AW-123456789' : '';
     const isZh = Boolean(window.I18N && window.I18N.lang === 'zh');
     const adsTx = (en, zh) => (isZh ? zh : en);
     const catalog = [
@@ -7605,24 +7691,27 @@
       { id: 'post_purchase_offer_decline', en: 'Post-purchase offer declined', zh: '拒绝购后优惠' },
     ];
     const lockedEvents = ['begin_checkout', 'purchase'];
-    const defaultVisible = ['begin_checkout', 'purchase', 'add_payment_info'];
     const eventName = (id) => {
       const item = catalog.find((entry) => entry.id === id);
       return item ? (isZh ? item.zh : item.en) : id;
     };
-    let config = { id: detectedId, visible: defaultVisible.slice(), on: {}, labels: {} };
-    try {
-      const saved = JSON.parse(localStorage.getItem(adsKey));
-      if (saved && typeof saved.id === 'string' && Array.isArray(saved.visible)) config = saved;
-    } catch (_) {}
+    function readAds() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(adsKey));
+        if (saved && typeof saved.id === 'string' && Array.isArray(saved.visible)) return { ...saved, source: saved.source || (saved.id === 'AW-123456789' ? 'detected' : 'manual') };
+      } catch (_) {}
+      return { id: detectedId, source: 'detected', visible: lockedEvents.slice(), on: {}, labels: {} };
+    }
+    let config = readAds();
     function drawAds() {
-      const enabled = config.visible.filter((id) => config.on && config.on[id] && config.labels && config.labels[id]);
-      const sourceLabel = config.id === detectedId ? adsTx('Shopify store', 'Shopify 店铺') : adsTx('Manual setup', '手动设置');
+      const enabled = config.visible.filter((id) =>
+        catalog.some(item => item.id === id) && config.on?.[id] && config.labels?.[id]);
+      const sourceLabel = config.source === 'detected' ? adsTx('Shopify store', 'Shopify 店铺') : adsTx('Manual setup', '手动设置');
       const eventSummary = enabled.length
         ? enabled.map((id) => esc(eventName(id)) + ' (' + esc(config.labels[id]) + ')').join(isZh ? '、' : ', ')
         : '—';
-      adsRoot.innerHTML = '<header><span class="aa-tool-icon gtm">' + I.google + '</span><div><h2>Google Ads</h2><p>' + esc(adsTx('If a Conversion ID is detected, it’s filled in automatically. Otherwise, you can enter it manually. Select the events you want to report, enter the corresponding Conversion Label for each, and save. The browser then reports each selected event when it occurs.', '检测到 Conversion ID 后会自动填入；未检测到时可手动输入。勾选要上报的事件，填写事件对应的 Label 并保存后，浏览器会在事件触发时上报。')) + '</p></div><div class="aa-tool-actions">' + status('Detected', 'detected') + '<button type="button" class="btn btn-default" data-ads-edit>' + esc(adsTx('Configure events', '配置事件')) + '</button></div></header>' +
-        '<div class="tbl-wrap aa-pixel-table-wrap"><table class="tbl aa-pixel-table"><thead><tr>' +
+      adsRoot.innerHTML = '<header><span class="aa-tool-icon gtm">' + I.google + '</span><div><h2>Google Ads</h2><p>' + esc(adsTx('We fill in the Conversion ID if detected. Otherwise, enter it manually. Enter a Label for each event you want to report and save. The browser reports those events when they occur.', '检测到 Conversion ID 后会自动填入，未检测到时可手动输入。为需要上报的事件填写 Label 并保存，浏览器会在事件触发时上报。')) + '</p></div><div class="aa-tool-actions">' + status(detectedId ? 'Detected' : 'Not detected', detectedId ? 'detected' : 'neutral') + '<button type="button" class="btn btn-default" data-ads-edit>' + esc(adsTx('Configure events', '配置事件')) + '</button></div></header>' +
+        (config.id ? '<div class="tbl-wrap aa-pixel-table-wrap"><table class="tbl aa-pixel-table"><thead><tr>' +
           '<th>Conversion ID</th>' +
           '<th>' + esc(adsTx('Source', '来源')) + '</th>' +
           '<th>' + esc(adsTx('Enabled events', '已启用事件')) + '</th>' +
@@ -7630,128 +7719,264 @@
         '</tr></thead><tbody><tr>' +
           '<td>' + esc(config.id || detectedId) + '</td>' +
           '<td><span data-i18n-skip>' + esc(sourceLabel) + '</span></td>' +
-          '<td style="font-weight:500;color:var(--ink);white-space:normal">' + eventSummary + '</td>' +
+          '<td style="font-weight:500;color:var(--ink);white-space:normal;overflow-wrap:anywhere">' + eventSummary + '</td>' +
           '<td class="aa-action-cell"><div class="flex" style="gap:2px"><button class="sp-icon-btn" type="button" data-ads-edit title="' + esc(adsTx('Edit', '编辑')) + '">' + I.pencil + '</button></div></td>' +
-        '</tr></tbody></table></div>';
+        '</tr></tbody></table></div>' : '');
       adsRoot.querySelectorAll('[data-ads-edit]').forEach((btn) => { btn.onclick = editAds; });
     }
     function editAds() {
-      const draft = {
-        id: config.id || detectedId,
-        visible: (config.visible || defaultVisible).slice(),
-        on: Object.assign({}, config.on),
-        labels: Object.assign({}, config.labels),
-      };
-      lockedEvents.forEach((id) => { if (!draft.visible.includes(id)) draft.visible.unshift(id); });
+      let manual = config.source === 'manual';
+      const labelPattern = /^[A-Za-z0-9_-]+$/;
+      const duplicateMessage = adsTx('This Label is also used by another event. Conversion counts and values may be combined.',
+        '该 Label 已被其他事件使用，转化次数和价值可能合并统计。');
+      // Old unchecked labels must not silently become active in the new editor.
+      const optional = [...new Set(config.visible)].filter(id =>
+        !lockedEvents.includes(id) && catalog.some(item => item.id === id) &&
+        (config.on?.[id] || (config.labelMode && !config.labels?.[id])));
+      const entries = [...lockedEvents, ...optional].map(id => ({
+        id, label: config.on?.[id] ? config.labels?.[id] || '' : ''
+      }));
+      const draft = { id: config.id || detectedId };
       const dlg = document.createElement('dialog');
-      dlg.style.cssText = 'width:min(540px,94vw);max-height:84vh;border:1px solid var(--hair);border-radius:12px;padding:22px;overflow:auto';
+      dlg.className = 'ads-direct';
+      dlg.lang = isZh ? 'zh' : 'en';
+      dlg.style.cssText = 'width:min(600px,94vw);max-height:88vh;border:1px solid var(--hair);border-radius:12px;padding:18px 0 0;overflow:auto';
       const paintDialog = () => {
-        const available = () => catalog.filter(({id}) => !lockedEvents.includes(id) && !(draft.visible.includes(id) && String(draft.labels[id] || '').trim()));
-        dlg.innerHTML = '<form><h2 style="margin:0 0 4px">' + esc(adsTx('Google Ads direct integration', 'Google Ads 直连')) + '</h2>' +
-          '<label class="aa-token-field">Conversion ID<input class="input" name="aw" value="' + esc(draft.id) + '" placeholder="AW-123456789"></label>' +
-          '<p class="muted" data-id-hint style="margin:6px 0 0;font-size:12px;font-weight:400' + (draft.id === detectedId ? '' : ';display:none') + '">' + esc(adsTx('We detected and filled in the ID from your connected store. To use a different ID, clear this field and enter the new one.', '已检测到连接店铺的 ID 并自动填入，若需更换，请清除后再输入')) + '</p>' +
-          '<p class="muted" style="margin:14px 0 0;font-size:12px;font-weight:400">' + esc(adsTx('Unchecked events are not sent.', '未勾选的事件不会发送。')) + '</p><div data-rows></div>' +
-          '<div style="margin-top:12px"><button type="button" class="btn btn-default" data-add aria-controls="ads-event-picker" aria-expanded="false">' + esc(adsTx('Add conversion event', '添加转化事件')) + '</button><div class="row-menu" id="ads-event-picker" data-menu hidden role="group" aria-label="' + esc(adsTx('Available events', '可添加事件')) + '" style="position:fixed;z-index:1000;min-width:220px;overflow:auto"></div></div>' +
-          '<p role="alert" style="color:var(--err)"></p><div style="display:flex;justify-content:flex-end;gap:8px"><button type="button" class="btn btn-default" data-cancel>' + esc(adsTx('Cancel', '取消')) + '</button><button class="btn btn-primary">' + esc(adsTx('Save', '保存')) + '</button></div></form>';
+        const addText = adsTx('Add conversion event', '添加转化事件');
+        const selectText = adsTx('Select event', '选择事件');
+        dlg.innerHTML = '<form><div class="modal-body"><div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 4px"><h2 style="margin:0">' + esc(adsTx('Google Ads direct integration', 'Google Ads 直连')) + '</h2><button type="button" class="drawer-x" data-x aria-label="' + esc(adsTx('Close', '关闭')) + '" style="border:0;background:transparent;padding:0">' + I.x + '</button></div>' +
+          field('Conversion ID', 'name="aw" aria-required="true"', draft.id, 'AW-123456789', { required: true }) +
+          '<p class="muted" data-id-hint style="margin:6px 0 0;font-size:12px;font-weight:400' + (detectedId && !manual && draft.id === detectedId ? '' : ';display:none') + '">' + esc(adsTx('We detected and filled in the ID from your connected store. To use a different ID, clear this field and enter the new one.', '已检测到连接店铺的 ID 并自动填入，若需更换，请清除后再输入')) + '</p>' +
+          '<p class="muted" data-label-hint hidden style="margin:6px 0 0;font-size:12px">' + esc(adsTx('Check that the existing Labels belong to the new Conversion ID.', '请确认现有 Label 属于新的 Conversion ID。')) + '</p>' +
+          `<style>
+            .ads-direct{font-family:system-ui,sans-serif}
+            .ads-direct .modal-body{padding-top:0}
+            .ads-direct .modal-foot{padding-top:12px}
+            .ads-direct [data-save-error]{margin:8px 0 0;color:var(--err);font-size:12.5px;line-height:1.55}
+            .ads-direct [data-save-error]:empty{display:none}
+            .ads-direct input.input.err{border-color:var(--err);box-shadow:none}
+            .ads-direct .ads-line :is(.aa-field-err,.ads-label-warning){grid-row:2;min-width:0;white-space:normal;overflow-wrap:anywhere}
+            .ads-direct .ads-line .aa-field-err{grid-column:2}
+            .ads-direct .ads-label-warning{grid-column:1/-1;background:#fff4e0;color:#805300;border-left:3px solid var(--warn);border-radius:4px;padding:5px 8px;font-size:12px;line-height:1.5}
+            @media(max-width:610px){
+              .ads-direct[lang=en] .ads-line :is(.aa-field-err,.ads-label-warning){grid-row:3}
+              .ads-direct[lang=en] .ads-line .aa-field-err{grid-column:1}
+              .ads-direct[lang=en] .ads-line button{grid-column:2;grid-row:2}
+            }
+            @media(max-width:430px){
+              .ads-direct .ads-line :is(.aa-field-err,.ads-label-warning){grid-row:3}
+              .ads-direct .ads-line .aa-field-err{grid-column:1}
+              .ads-direct .ads-line button{grid-column:2;grid-row:2}
+            }
+            .ads-direct,.ads-direct .aa-token-field input{box-sizing:border-box}
+            .ads-direct [data-rows]{display:grid;gap:10px;padding:12px;background:var(--panel,#f6f7fa);border-radius:8px}
+            .ads-direct .ads-line{display:grid;align-items:center;grid-template-columns:repeat(2,minmax(0,1fr)) 36px;gap:8px}
+            .ads-direct .ads-line .input{min-width:0;width:100%;height:36px;margin:0;font-size:13px;box-sizing:border-box}
+            .ads-direct .ads-line span.input{display:flex;align-items:center;background:white;color:var(--ink)}
+            .ads-direct .ads-line select{cursor:pointer;text-overflow:ellipsis}
+            .ads-direct .ads-line select[data-event=""]{color:var(--ink-muted)}
+            .ads-direct .ads-line button{padding:0;width:36px;height:36px;font-size:20px;font-weight:400;justify-content:center}
+            .ads-direct .ads-line button:disabled{opacity:.45;cursor:not-allowed}
+            @media(max-width:610px){
+              .ads-direct[lang=en] .ads-line{grid-template-columns:minmax(0,1fr) 36px}
+              .ads-direct[lang=en] .ads-line input{grid-row:2;grid-column:1}
+            }
+            @media(max-width:585px){
+              .ads-direct [data-rows]{padding:7px;gap:8px}
+              .ads-direct .ads-line{gap:5px;grid-template-columns:repeat(2,minmax(0,1fr)) 30px}
+              .ads-direct .ads-line .input{padding-inline:6px;font-size:12px}
+              .ads-direct .ads-line button{width:30px}
+              .ads-direct[lang=en] .ads-line{grid-template-columns:minmax(0,1fr) 30px}
+            }
+            @media(max-width:430px){
+              .ads-direct .ads-line{grid-template-columns:minmax(0,1fr) 30px}
+              .ads-direct .ads-line input{grid-row:2;grid-column:1}
+            }
+          </style>` +
+          '<p class="muted" style="margin:16px 0 10px;font-size:12px;line-height:1.5">' +
+          esc(adsTx('Enter a Label and save to enable reporting. Leave it blank to skip that event.', '填写 Label 并保存即可启用上报，留空则不上报。')) +
+          '</p><div data-rows></div>' +
+          '<p role="alert" data-save-error></p></div><div class="modal-foot"><button type="button" class="btn btn-default" data-cancel>' + esc(adsTx('Cancel', '取消')) + '</button><button class="btn btn-primary">' + esc(adsTx('Save', '保存')) + '</button></div></form>';
         const form = dlg.querySelector('form');
         const rows = dlg.querySelector('[data-rows]');
-        const drawRows = () => {
-          rows.replaceChildren();
-          draft.visible.forEach((id) => {
-          const detected = detectedLabels[id] || '';
-          const value = draft.labels[id] || detected;
-          const row = document.createElement('div');
-          row.style.marginTop = '12px';
-          row.innerHTML = '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px"><label style="display:inline-flex;align-items:center;gap:8px;min-width:0"><input type="checkbox" style="margin:0;flex:none" data-event="' + id + '"' + (draft.on[id] ? ' checked' : '') + '><span>' + esc(eventName(id)) + ' <small class="muted" style="font-size:12px;overflow-wrap:anywhere">' + id + '</small></span></label>' +
-            (lockedEvents.includes(id) ? '' : '<button type="button" class="set-icon-btn danger" data-remove="' + id + '" title="' + esc(adsTx('Remove ' + eventName(id), '移除' + eventName(id))) + '" aria-label="' + esc(adsTx('Remove ' + eventName(id), '移除' + eventName(id))) + '">' + I.trash + '</button>') +
-            '</div><input class="input" style="width:100%;margin-top:4px" aria-label="' + id + ' Label" placeholder="Conversion Label" data-label="' + id + '" value="' + esc(value) + '">' +
-            (value && value === detected ? '<p class="muted" style="margin:6px 0 0;font-size:12px">' + esc(adsTx('Detected from your connected store. Clear to enter a different Label.', '已检测到连接店铺的 Label，若需更换，请清除后再输入')) + '</p>' : '');
-          rows.appendChild(row);
-          const check = row.querySelector('[data-event]');
-          const input = row.querySelector('[data-label]');
-          input.disabled = !check.checked;
-          check.onchange = () => { draft.on[id] = check.checked; input.disabled = !check.checked; if (check.checked) input.focus(); };
-          input.oninput = () => { draft.labels[id] = input.value; };
-        });
+        const err = form.querySelector('[data-save-error]');
+        const fieldError = document.createElement('span');
+        fieldError.id = 'ads-field-error';
+        fieldError.className = 'aa-field-err';
+        fieldError.setAttribute('role', 'alert');
+        function clearFieldError(input) {
+          if (!input || fieldError.previousElementSibling !== input) return;
+          input.classList.remove('err');
+          input.removeAttribute('aria-invalid');
+          input.removeAttribute('aria-describedby');
+          fieldError.remove();
+        }
+        function showFieldError(input, message) {
+          clearFieldError(fieldError.previousElementSibling);
+          input.classList.add('err');
+          input.setAttribute('aria-invalid', 'true');
+          input.setAttribute('aria-describedby', fieldError.id);
+          fieldError.textContent = message;
+          input.after(fieldError);
+          input.focus();
+          fieldError.scrollIntoView({ block: 'nearest' });
+        }
+        const updateLabelHint = () => {
+          const id = draft.id.trim();
+          dlg.querySelector('[data-label-hint]').hidden = !(id && id !== config.id && entries.some(entry => entry.label.trim()));
         };
+        function updateDuplicateWarnings() {
+          const counts = new Map();
+          for (const entry of entries) {
+            const label = entry.label.trim();
+            if (entry.id && labelPattern.test(label)) counts.set(label, (counts.get(label) || 0) + 1);
+          }
+          entries.forEach((entry, index) => {
+            const line = rows.children[index];
+            const input = line.querySelector('input');
+            const warning = line.querySelector('.ads-label-warning');
+            const duplicate = entry.id && counts.get(entry.label.trim()) > 1;
+            warning.hidden = !duplicate;
+            if (duplicate) input.setAttribute('aria-describedby', warning.id);
+            else if (input.getAttribute('aria-describedby') === warning.id) input.removeAttribute('aria-describedby');
+          });
+        }
+        function drawRows() {
+          updateLabelHint();
+          rows.replaceChildren();
+          entries.forEach((entry, index) => {
+            const line = document.createElement('div');
+            line.className = 'ads-line';
+            const fixed = index < lockedEvents.length;
+            const field = document.createElement(fixed ? 'span' : 'select');
+            field.className = 'input';
+            if (fixed) {
+              field.textContent = eventName(entry.id);
+            } else {
+              // Keep the menu inside the modal's top layer.
+              field.setAttribute('data-no-ui', '');
+              field.setAttribute('aria-label', selectText + ' ' + (index + 1));
+              field.add(new Option(selectText, ''));
+              catalog.forEach(({id}) => {
+                if (entry.id === id || !entries.some(other => other.id === id)) {
+                  field.add(new Option(eventName(id), id));
+                }
+              });
+              field.value = entry.id;
+              field.title = entry.id ? eventName(entry.id) : selectText;
+              field.onchange = () => {
+                entry.id = field.value;
+                entry.label = '';
+                err.textContent = '';
+                drawRows();
+                rows.children[index].querySelector(entry.id ? 'input' : 'select').focus();
+              };
+            }
+            field.dataset.event = entry.id;
+            const input = document.createElement('input');
+            input.className = 'input';
+            input.placeholder = 'Conversion Label';
+            input.autocomplete = 'off';
+            input.spellcheck = false;
+            input.dataset.label = entry.id;
+            input.setAttribute('aria-label', (entry.id ? eventName(entry.id) : selectText) + ' Label');
+            input.disabled = !entry.id;
+            input.value = entry.label;
+            input.oninput = () => {
+              entry.label = input.value;
+              clearFieldError(input);
+              err.textContent = '';
+              updateLabelHint();
+              updateDuplicateWarnings();
+            };
+            const warning = document.createElement('span');
+            warning.className = 'ads-label-warning';
+            warning.id = 'ads-label-warning-' + index;
+            warning.textContent = duplicateMessage;
+            line.append(field, input, warning);
+            if (index === 0 || !fixed) {
+              const action = document.createElement('button');
+              action.type = 'button';
+              action.className = 'btn btn-default';
+              action.textContent = fixed ? '+' : '−';
+              action.title = fixed ? addText : adsTx('Remove ', '移除') + (entry.id ? eventName(entry.id) : adsTx('row', '此行'));
+              action.setAttribute('aria-label', action.title);
+              if (fixed) {
+                action.dataset.add = '';
+                action.disabled = entries.length >= catalog.length;
+              } else {
+                action.dataset.remove = entry.id;
+              }
+              action.onclick = () => {
+                if (fixed) entries.push({id: '', label: ''});
+                else entries.splice(index, 1);
+                err.textContent = '';
+                drawRows();
+                const target = fixed ? rows.lastElementChild.querySelector('select') :
+                  rows.children[index]?.querySelector('select') || rows.querySelector('[data-add]');
+                target.focus();
+              };
+              line.append(action);
+            }
+            rows.append(line);
+          });
+          updateDuplicateWarnings();
+        }
         drawRows();
         form.elements.aw.oninput = () => {
           draft.id = form.elements.aw.value;
-          dlg.querySelector('[data-id-hint]').style.display = draft.id.trim() === detectedId ? '' : 'none';
+          clearFieldError(form.elements.aw);
+          err.textContent = '';
+          manual = config.source === 'manual' || draft.id.trim() !== config.id;
+          updateLabelHint();
+          dlg.querySelector('[data-id-hint]').style.display = detectedId && !manual && draft.id.trim() === detectedId ? '' : 'none';
         };
-        const add = dlg.querySelector('[data-add]');
-        const menu = dlg.querySelector('[data-menu]');
-        const closeMenu = () => { menu.hidden = true; add.setAttribute('aria-expanded', 'false'); };
-        const placeMenu = () => {
-          const rect = add.getBoundingClientRect();
-          const below = window.innerHeight - rect.bottom - 8, above = rect.top - 8;
-          const up = below < menu.scrollHeight + 4 && above > below;
-          menu.style.maxHeight = Math.max(40, up ? above : below) + 'px';
-          menu.style.left = Math.max(4, Math.min(rect.left, window.innerWidth-menu.offsetWidth-4)) + 'px';
-          menu.style.top = (up ? rect.top - menu.offsetHeight - 4 : rect.bottom + 4) + 'px';
-        };
-        add.onclick = () => {
-          const remain = available();
-          const open = menu.hidden;
-          menu.hidden = !open;
-          add.setAttribute('aria-expanded', open ? 'true' : 'false');
-          if (open) {
-            menu.innerHTML = remain.map(({id}) => '<label class="row-menu-item"><input type="checkbox" data-pick="' + id + '"' + (draft.visible.includes(id) ? ' checked' : '') + '> ' + esc(eventName(id)) + '</label>').join('') || '<small class="muted">' + esc(adsTx('No more events', '无可添加事件')) + '</small>';
-            placeMenu(); menu.querySelector('input')?.focus({preventScroll:true});
-          }
-        };
-        menu.onchange = ({target}) => {
-          const id = target.dataset.pick;
-          if (!id) return;
-          if (target.checked && !draft.visible.includes(id)) draft.visible.push(id);
-          if (!target.checked) draft.visible = draft.visible.filter(item => item !== id);
-          draft.on[id] = false;
-          drawRows(); add.scrollIntoView({block:'nearest'}); placeMenu();
-        };
-        rows.onclick = (event) => {
-          const button = event.target.closest('[data-remove]');
-          if (button) {
-            const id = button.dataset.remove;
-            draft.visible = draft.visible.filter((item) => item !== id);
-            draft.on[id] = false;
-            delete draft.labels[id];
-            drawRows(); add.focus();
-          }
-        };
-        dlg.onkeydown = (event) => { if (event.key === 'Escape' && !menu.hidden) { event.preventDefault(); closeMenu(); add.focus(); } };
-        dlg.onclick = (event) => { if (!menu.hidden && !menu.contains(event.target) && event.target !== add) closeMenu(); };
         dlg.querySelector('[data-cancel]').onclick = () => dlg.close();
+        dlg.querySelector('[data-x]').onclick = () => dlg.close();
         form.onsubmit = (event) => {
           event.preventDefault();
-          const err = dlg.querySelector('[role=alert]');
+          err.textContent = '';
           const id = draft.id.trim();
-          if (!/^AW-\d+$/.test(id)) { err.textContent = adsTx('Enter a valid AW- numeric Conversion ID.', '请输入 AW- 开头的数字 ID.'); form.elements.aw.focus(); return; }
+          if (!/^AW-\d+$/.test(id)) {
+            return showFieldError(form.elements.aw, adsTx('Enter a valid AW- numeric Conversion ID.', '请输入 AW- 开头的数字 ID.'));
+          }
           const labels = {};
           const on = {};
-          for (const eventId of draft.visible) {
-            const label = String(draft.labels[eventId] || '').trim();
-            if (!draft.on[eventId]) { if (label) labels[eventId] = label; continue; }
-            if (!/^[A-Za-z0-9_-]+$/.test(label)) { err.textContent = adsTx('Check the Conversion Label for ' + eventName(eventId) + '.', '请检查 ' + eventName(eventId) + ' 的 Conversion Label.'); return; }
+          const visible = [];
+          for (const {id: eventId, label: raw} of entries) {
+            if (!eventId) continue;
+            visible.push(eventId);
+            const label = raw.trim();
+            if (!label) continue;
+            if (!labelPattern.test(label)) {
+              return showFieldError(rows.querySelector('[data-label="' + eventId + '"]'),
+                adsTx('Check the Conversion Label for ' + eventName(eventId) + '.', '请检查 ' + eventName(eventId) + ' 的 Conversion Label.'));
+            }
             labels[eventId] = label;
             on[eventId] = true;
           }
-          const next = { id: id, visible: draft.visible.slice(), on: on, labels: labels };
+          const next = { id, source: manual || !detectedId ? 'manual' : 'detected', visible, on, labels, labelMode: true };
           try { localStorage.setItem(adsKey, JSON.stringify(next)); } catch (_) { err.textContent = adsTx('Failed to save locally. Please try again.', '本地保存失败, 请重试.'); return; }
           config = next;
           dlg.close();
-          drawAds();
         };
       };
       document.body.append(dlg);
-      dlg.onclose = () => dlg.remove();
-      dlg.addEventListener('cancel', (event) => {
-        const menu = dlg.querySelector('[data-menu]');
-        if (menu && !menu.hidden) { event.preventDefault(); menu.hidden = true; }
-      });
+      dlg.onclose = () => { dlg.remove(); config = readAds(); drawAds(); };
       paintDialog();
       dlg.showModal();
     }
     drawAds();
+    // Mirror saved settings across prototype tabs without replacing an open draft.
+    window.addEventListener('storage', function refreshAds(event) {
+      if (!adsRoot.isConnected) {
+        window.removeEventListener('storage', refreshAds);
+        return;
+      }
+      if (event.key !== adsKey || document.querySelector('dialog [data-label-hint]')) return;
+      config = readAds();
+      drawAds();
+    });
     const findItem = (channel, id) => (ensureChannel(channel).items || []).find((item) => String(item.id) === String(id));
     const findPrimary = (channel, credentialKey) => (ensureChannel(channel).items || []).find((item) => credentialKey && String(item[credentialKey] || '').trim());
     const spField = (label, attr, value, placeholder, opts) =>

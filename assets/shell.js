@@ -433,7 +433,7 @@
     chain = chain.then(function () {
       if ((id === 'customers' || id === 'abandoned-checkouts') && !window.DATA_ORDERS) return loadScript('orders/js/data.js?v=832453b');
     });
-    var moduleV = id === 'settings' ? '20261214-pixel-publish'
+    var moduleV = id === 'settings' ? '20261216-label-warning2'
       : id === 'online-store' ? '20261202-pxpair1'
       : id === 'bestcheckout' ? '20261202-pxpair1'
       : id === 'bundles' ? '20261013-pdp1'
