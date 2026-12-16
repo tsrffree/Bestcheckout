@@ -3141,6 +3141,11 @@
     });
     const target = currentSettings(); if (!target) { wireRemove(form); return; }
     const onChange = (k, v, rerenderPanel, cascade = rerenderPanel) => {
+      // Only an explicit mode change retires a saved, dual-action image block.
+      if (k === 'show_offer_buttons' && isOfferPage() && ED.selection.kind === 'block' &&
+          pageSections().some(s => s.kind === 'media-with-text' && s.blocks?.some(b => b.settings === target))) {
+        target.offer_buttons_exclusive = true;
+      }
       if (k === 'content_style' && ED.selection.kind === 'section' &&
           pageSections().some(s => s.kind === 'checkout-static-content' && s.settings === target)) {
         SECTIONS['checkout-static-content'].switchBoxStyle(target,v);
@@ -3442,20 +3447,22 @@
     const max = Number(slider.max);
     const k = el.getAttribute('data-fkey');
     let dirty = false;
-    const apply = (raw) => {
+    const apply = (raw, commit = false) => {
       dirty = false;
       const auto = f.preserveUnset && raw === '';
       slider.value = auto ? f.default : clamp(raw || 0, min, max, min);
       const n = auto ? null : slider.valueAsNumber;
       if (numIn) numIn.value = auto ? '' : n;
       slider.style.setProperty('--os-range-percent', rangePct(min, max, slider.valueAsNumber) + '%');
-      onChange(k, n, false);
+      onChange(k, n, commit && !!f.refreshOnCommit);
     };
     slider.oninput = () => apply(slider.value);
+    // Rebuild dependent fields after dragging ends, never during the gesture.
+    if (f.refreshOnCommit) slider.onchange = () => refreshRight();
     if (numIn) {
       numIn.oninput = () => { dirty = true; };
-      numIn.onkeydown = ev => { if (ev.key === 'Enter') { ev.preventDefault(); if (dirty) apply(numIn.value); } };
-      numIn.onblur = () => { if (dirty) apply(numIn.value); };
+      numIn.onkeydown = ev => { if (ev.key === 'Enter') { ev.preventDefault(); if (dirty) apply(numIn.value, true); } };
+      numIn.onblur = () => { if (dirty) apply(numIn.value, true); };
     }
   }
   function num(v) { v = Number(v); return isFinite(v) ? v : 0; }

@@ -15,8 +15,11 @@
       if (['atc_border', 'atc_icon'].includes(f.key)) delete f.visibleWhen;
     });
     const textField = {key:'label', label:yes ? 'Accept button text' : 'Decline button text', control:'text', default:label, info:yes ? source.fields.find(f => f.key === 'accept_text').info : ''};
-    const width = {...source.fields.find(f => f.key === widthKey)};
-    const position = {key:'position',label:'Action alignment',control:'select',default:'center',options:[
+    const width = {...source.fields.find(f => f.key === widthKey), refreshOnCommit:true};
+    const position = {key:'position',label:'Action alignment',control:'select',default:'center',
+      visibleWhen:s => Math.round(Number(s[widthKey])) !== 100 ||
+        (yes && !!(s.guarantee?.trim() || (s.show_payment_note && s.payment_note?.trim()))),
+      options:[
       {value:'left',label:'Left'},{value:'center',label:'Center'},{value:'right',label:'Right'}]};
     const acceptVisible = s => s.show_add !== false;
     const acceptFields = Object.fromEntries(shared.map(f => [f.key, f]));
@@ -29,8 +32,8 @@
           {sub:'Content'},
           textField,
           acceptFields.show_payment_note,
-          acceptFields.payment_note,
-          {key:'guarantee', label:'Guarantee text', control:'text', default:'90 Day Money Back Guarantee'},
+          {...acceptFields.payment_note, refreshPanel:true},
+          {key:'guarantee', label:'Guarantee text', control:'text', default:'90 Day Money Back Guarantee', refreshPanel:true},
           {sub:'Behavior'},
           acceptFields.require_second_click_accept,
           acceptFields.accept_confirm_text,
