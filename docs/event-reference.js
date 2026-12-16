@@ -135,7 +135,10 @@ ${Object.keys(data).map(k=>`    ${k}: data.${k}`).join(',\n')}
     $('#menu span').textContent=t('浏览指南','Browse guides');
     $('#menu').setAttribute('aria-label',t('事件目录','Event navigation'));
     navigation();
-    $('main').innerHTML=`<div class="crumb">${guideLink(t('使用自定义像素','Using custom pixels'),'',false)}　/　${route==='overview'?t('事件参考','Reference'):navLink('overview',t('事件总览','Overview'))}</div>`+
+    const path=[guideLink(t('使用自定义像素','Using custom pixels'),'',false)];
+    if(route!=='overview')path.push(navLink('overview',t('事件总览','Overview')));
+    path.push(`<b aria-current="page">${heading}</b>`);
+    $('main').innerHTML=`<div class="crumb">${path.join('<span aria-hidden="true">›</span>')}</div>`+
       (current?detail(current):route==='overview'?overview():reference());
     if(current){
       if($('select')&&Object.hasOwn(stages,params.get('stage')))$('select').value=params.get('stage');

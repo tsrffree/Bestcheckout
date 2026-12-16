@@ -32,7 +32,8 @@ h2{font-size:18px;margin-top:28px}
 h3{font-size:15px}
 p,small{color:var(--sub)}
 small{font-size:12px}
-.crumb{font-size:13px;margin-bottom:16px}
+.crumb{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:18px;color:#728096;font:13px/1.6 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+.crumb span{color:#a4afbf}
 .cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
 .card{position:relative;color:inherit;padding:17px 18px;border:1px solid var(--line);border-radius:10px;transition:background .15s,border-color .15s}
 .card:hover{background:#f6faff;border-color:#86b7ef;text-decoration:none}
@@ -54,6 +55,8 @@ code{font:13px/1.6 ui-monospace,Menlo,monospace;color:#075a92}
 .sample{display:block;font:12px/1.6 ui-monospace,monospace;color:#556782;margin-top:5px}
 #examples{position:sticky;top:calc(var(--bar) + 18px);scroll-margin-top:80px}
 #examples h2{margin-top:0}
+#examples select{appearance:none;cursor:pointer;padding-right:40px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M1 3.5l5 5 5-5' fill='none' stroke='%2353647b' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;background-size:12px}
+@media(forced-colors:active){#examples select{appearance:auto;background-image:none}}
 .editor{margin:12px 0;background:#172939;color:#e9f3ff;border-radius:9px;overflow:hidden}
 .tabs{display:flex;align-items:center;gap:4px;padding:4px 6px 0;border-bottom:1px solid #415366}
 .tabs button{font-size:12px;padding:9px 8px;border-bottom:2px solid transparent;border-radius:0}
