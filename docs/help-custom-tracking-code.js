@@ -2,7 +2,7 @@
   const entries = [...document.querySelectorAll('[data-guide]')].map(node => ({
     node, key: node.dataset.guide, source: [...node.childNodes], code: [...node.querySelectorAll('code')]
   }));
-  const images = [...document.querySelectorAll('[data-alt]')].map(node => [node, node.alt]);
+  const images = [...document.querySelectorAll('[data-alt]')].map(node => [node, node.getAttribute('aria-label')]);
   const rows = new Map([...document.querySelectorAll('#events tbody tr')].map(row =>
     [row.querySelector('th code').textContent, row]));
 
@@ -22,7 +22,7 @@
         (part, i) => i % 2 ? code[Number(part)] : part
       ));
     }
-    for (const [node, source] of images) node.alt = lang === 'zh' ? source : text(node.dataset.alt);
+    for (const [node, source] of images) node.setAttribute('aria-label',lang === 'zh' ? source : text(node.dataset.alt));
     const translate = (zh, en) => lang === 'zh' ? zh : lang === 'en' ? en : eventTranslations[lang][zh];
     for (const event of helpEvents) {
       const row = rows.get(event.id);

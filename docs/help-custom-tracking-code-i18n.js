@@ -124,7 +124,7 @@ const pixelGuide = {
     'Ví dụ này chỉ ghi nhật ký để kiểm tra dữ liệu. Khi tích hợp, khởi tạo SDK trình duyệt một lần theo tài liệu. Tải tập lệnh bất đồng bộ không có nghĩa là SDK đã sẵn sàng. Đăng ký sự kiện trước, sau đó dùng hàm gọi lại khi SDK sẵn sàng hoặc hàng đợi của nhà cung cấp để chỉ gửi các trường bắt buộc.'
   ],
   optional: ['Add this only if the provider also requires the checkout started event.','Voeg dit alleen toe als de aanbieder ook het begin van het afrekenen wil volgen.','À ajouter uniquement si le prestataire demande aussi le début du passage en caisse.','Chỉ thêm phần này nếu nhà cung cấp còn yêu cầu sự kiện bắt đầu thanh toán.'],
-  defaultEvent: ['Start with {0} only. It includes additional purchases. Distinguish them by {1}.','Begin met alleen {0}. Daar vallen ook extra aankopen onder. Onderscheid ze met {1}.','Commencez par {0} uniquement. Cet événement couvre aussi les achats supplémentaires. Distinguez-les avec {1}.','Ban đầu chỉ đăng ký {0}. Sự kiện này bao gồm cả đơn mua thêm. Dùng {1} để phân biệt.'],
+  defaultEvent: ['For sales reporting only, subscribe to {0}. It includes additional purchases. Distinguish them by {1}.','Voor alleen verkooprapportage volstaat {0}. Daar vallen ook extra aankopen onder. Onderscheid ze met {1}.','Pour suivre uniquement les ventes, abonnez-vous à {0}. Cet événement couvre aussi les achats supplémentaires. Distinguez-les avec {1}.','Nếu chỉ báo cáo giao dịch thành công, hãy đăng ký {0}. Sự kiện này bao gồm cả đơn mua thêm. Dùng {1} để phân biệt.'],
   two: [
     'Use two pixels only for two different tools, each with its own SDK. For example, an affiliate platform may track purchases and a funnel tool may also track checkout starts.',
     'Gebruik twee pixels alleen voor twee verschillende tools, elk met een eigen SDK. Een partnerplatform volgt bijvoorbeeld aankopen en een tool voor trechteranalyse ook het begin van het afrekenen.',
@@ -186,9 +186,9 @@ const pixelGuide = {
   check: ['1. Check that the pixel is enabled','1. Controleer of de pixel is ingeschakeld','1. Vérifiez que le pixel est activé','1. Kiểm tra xem pixel đã bật chưa'],
   status: ['Go to {path} and check that the pixel is marked Enabled.','Ga naar {path} en controleer of de status Ingeschakeld is.','Dans {path}, vérifiez que le pixel est indiqué comme activé.','Vào {path} và kiểm tra xem pixel có ở trạng thái Đã bật không.'],
   console: ['2. Open the console','2. Open de console','2. Ouvrez la console','2. Mở bảng điều khiển'],
-  visit: ['From your store, open the BestCheckout checkout page as a buyer would.','Ga vanuit de winkel naar de afrekenpagina van BestCheckout zoals een klant dat zou doen.','Depuis la boutique, ouvrez la page de commande BestCheckout comme le ferait un client.','Từ cửa hàng, mở trang thanh toán BestCheckout như một người mua.'],
+  visit: ['Start a new BestCheckout session from your store.','Start vanuit je winkel een nieuwe afrekensessie in BestCheckout.','Depuis votre boutique, démarrez une nouvelle session de passage en caisse BestCheckout.','Từ cửa hàng, bắt đầu phiên thanh toán BestCheckout mới.'],
   keys: ['Press {0} (or {1} on Mac) to open developer tools.','Druk op {0} (of {1} op een Mac) om de ontwikkelaarstools te openen.','Appuyez sur {0} (ou {1} sur Mac) pour ouvrir les outils de développement.','Nhấn {0} (hoặc {1} trên máy Mac) để mở công cụ dành cho nhà phát triển.'],
-  tab: ['Select Console.','Kies Console.','Sélectionnez Console.','Chọn Bảng điều khiển (Console).'],
+  tab: ['Open Console and enable Preserve log.','Open Console en schakel Preserve log in.','Ouvrez la console et activez Conserver le journal (Preserve log).','Mở Console và bật Preserve log (Giữ nhật ký).'],
   keyword: ['Filter by a keyword from your logs, such as {0}.','Filter op een trefwoord uit je logberichten, bijvoorbeeld {0}.','Filtrez les messages avec un mot-clé de votre code, par exemple {0}.','Lọc theo từ khóa trong nhật ký, ví dụ: {0}.'],
   task: ['Your action','Je actie','Votre action','Thao tác'],
   expected: ['Console output if subscribed and logging','Uitvoer bij een abonnement met logboekregistratie','Affichage si vous êtes abonné et consignez les événements','Kết quả nếu đã đăng ký và ghi nhật ký'],
@@ -273,5 +273,56 @@ const pixelGuide = {
   cancel: ['Saving replaces the current version. Click Cancel to avoid publishing changes.','Opslaan vervangt de huidige versie. Klik op Annuleren als je wijzigingen niet wilt publiceren.','L’enregistrement remplace la version actuelle. Cliquez sur Annuler pour ne pas publier vos modifications.','Khi lưu, phiên bản hiện tại sẽ bị thay thế. Chọn Hủy nếu không muốn xuất bản thay đổi.'],
   verify: ['BestCheckout has no testing extension. Verify results in Console, Network and the provider’s real-time event reports.','BestCheckout heeft geen testextensie. Controleer de console, het netwerkpaneel en de realtime gebeurtenisrapporten van de aanbieder.','BestCheckout ne fournit pas d’extension de test. Vérifiez la console, le panneau Réseau et les rapports d’événements en temps réel du prestataire.','BestCheckout không có tiện ích kiểm tra riêng. Hãy xem bảng điều khiển, bảng mạng và báo cáo sự kiện theo thời gian thực của nhà cung cấp.'],
   toc: ['On this page','Op deze pagina','Sur cette page','Trên trang này'],
-  footer: ['BestCheckout Help Center. Screenshots from the local prototype: Customer events / Add custom pixel.','BestCheckout Helpcentrum. Schermafbeeldingen uit het lokale prototype: Klantgebeurtenissen / Aangepaste pixel toevoegen.','Centre d’aide BestCheckout. Captures du prototype local : Événements clients / Ajouter un pixel personnalisé.','Trung tâm trợ giúp BestCheckout. Ảnh chụp nguyên mẫu cục bộ: Sự kiện khách hàng / Thêm pixel tùy chỉnh.']
+  figTitle: ['Customer events','Klantgebeurtenissen','Événements clients','Sự kiện khách hàng'],
+  figIntro: ['Subscribe to checkout and post-purchase events with JavaScript.','Abonneer je met JavaScript op gebeurtenissen tijdens en na het afrekenen.','Abonnez-vous aux événements de passage en caisse et d’après-achat avec JavaScript.','Dùng JavaScript để đăng ký nhận sự kiện khi thanh toán và sau khi mua hàng.'],
+  figLearn: ['Learn more about pixels','Meer over pixels','En savoir plus sur les pixels','Tìm hiểu thêm về pixel'],
+  figAdd: ['Add custom pixel','Aangepaste pixel toevoegen','Ajouter un pixel personnalisé','Thêm pixel tùy chỉnh'],
+  figName: ['Name','Naam','Nom','Tên'],
+  figStatus: ['Status','Status','Statut','Trạng thái'],
+  figAction: ['Action','Actie','Action','Thao tác'],
+  figAffiliate: ['Affiliate purchase tracking','Aankopen via partners','Suivi des achats affiliés','Theo dõi đơn hàng tiếp thị liên kết'],
+  figFunnel: ['Checkout funnel analytics','Analyse van de afrekentrechter','Analyse du tunnel de paiement','Phân tích phễu thanh toán'],
+  figOn: ['Enabled','Ingeschakeld','Activé','Đã bật'],
+  figOff: ['Disabled','Uitgeschakeld','Désactivé','Đã tắt'],
+  figEnable: ['Enable','Inschakelen','Activer','Bật'],
+  figDisable: ['Disable','Uitschakelen','Désactiver','Tắt'],
+  figAdvanced: ['This is an advanced feature that requires JavaScript knowledge.','Deze geavanceerde functie vereist kennis van JavaScript.','Cette fonctionnalité avancée nécessite des connaissances en JavaScript.','Đây là tính năng nâng cao, đòi hỏi kiến thức về JavaScript.'],
+  figCode: ['Tracking code','Trackingcode','Code de suivi','Mã theo dõi'],
+  figReference: ['View event reference','Gebeurtenissen bekijken','Consulter la référence des événements','Xem tài liệu sự kiện'],
+  figAlert: ["This pixel isn't subscribed to any events. It won't track customer activity until you subscribe to an event.",'Deze pixel is nog niet op gebeurtenissen geabonneerd. Abonneer je op een gebeurtenis om klantactiviteit te volgen.','Ce pixel n’est abonné à aucun événement. Pour suivre l’activité des clients, abonnez-le à un événement.','Pixel này chưa đăng ký nhận sự kiện nào. Hãy đăng ký nhận sự kiện để theo dõi hoạt động của khách hàng.'],
+  figStep1: [
+    '// Step 1: Paste JavaScript only, without <script> tags.\n// Initialize your tracking tool or add standalone code here.',
+    '// Stap 1: Plak alleen JavaScript, zonder <script>-tags.\n// Initialiseer hier je trackingtool of voeg zelfstandige code toe.',
+    '// Étape 1 : collez uniquement du JavaScript, sans balises <script>.\n// Initialisez votre outil de suivi ou ajoutez du code autonome ici.',
+    '// Bước 1: Chỉ dán JavaScript, không kèm thẻ <script>.\n// Khởi tạo công cụ theo dõi hoặc thêm mã độc lập tại đây.'
+  ],
+  figStep2: [
+    '// Step 2 (optional): Uncomment the next 3 lines to log all standard events.',
+    '// Stap 2 (optioneel): Verwijder de commentaartekens van de volgende 3 regels om alle standaardgebeurtenissen te loggen.',
+    '// Étape 2 (facultatif) : décommentez les 3 lignes suivantes pour afficher tous les événements standard dans la console.',
+    '// Bước 2 (tùy chọn): Bỏ dấu chú thích ở 3 dòng tiếp theo để ghi nhật ký mọi sự kiện tiêu chuẩn.'
+  ],
+  figFilter: [
+    '// To track purchases only, replace all_standard_events with purchase.',
+    '// Vervang all_standard_events door purchase om alleen aankopen te volgen.',
+    '// Pour suivre uniquement les achats, remplacez all_standard_events par purchase.',
+    '// Để chỉ theo dõi giao dịch mua, thay all_standard_events bằng purchase.'
+  ],
+  bulkTitle: ['Debugging: subscribe to all standard events','Testen: alle standaardgebeurtenissen volgen','Débogage : s’abonner à tous les événements standard','Gỡ lỗi: đăng ký nhận tất cả sự kiện tiêu chuẩn'],
+  bulkIntro: [
+    '{0} is a bulk subscription, not a ninth event. Either uncomment the subscription in the new pixel template or paste this example, not both. The console logs each event name as it occurs, not all eight at once.',
+    'Met {0} volg je alle standaardgebeurtenissen. Het is geen negende gebeurtenis. Verwijder de commentaartekens in het sjabloon of plak dit voorbeeld, maar doe niet beide. De console toont elke naam zodra de gebeurtenis plaatsvindt, niet alle acht tegelijk.',
+    '{0} est un abonnement groupé, pas un neuvième événement. Décommentez le code d’abonnement du modèle ou collez cet exemple, mais ne faites pas les deux. La console affiche chaque nom au déclenchement de l’événement, pas les huit à la fois.',
+    '{0} là cách đăng ký hàng loạt, không phải sự kiện thứ 9. Bỏ dấu chú thích của đoạn đăng ký trong mẫu hoặc dán ví dụ này, không làm cả hai. Console ghi tên từng sự kiện khi xảy ra, không ghi cả 8 cùng lúc.'
+  ],
+  bulkNote: [
+    'For example, look for {0} when checkout starts. This snippet sends nothing to third parties. After testing, subscribe only to the events you need to avoid duplicate reports from overlapping subscriptions.',
+    'Bij het afrekenen zie je bijvoorbeeld {0}. Dit voorbeeld stuurt niets naar derden. Volg na de test alleen de benodigde gebeurtenissen om dubbele meldingen door overlappende abonnementen te voorkomen.',
+    'Par exemple, recherchez {0} au début du passage en caisse. Cet exemple n’envoie rien à des tiers. Après le test, limitez les abonnements aux événements nécessaires afin d’éviter les envois en double.',
+    'Ví dụ: tìm {0} khi bắt đầu thanh toán. Đoạn mã này không gửi dữ liệu cho bên thứ ba. Sau khi thử, chỉ đăng ký các sự kiện cần thiết để tránh gửi trùng khi các đăng ký chồng chéo.'
+  ],
+  figConnect: ['Connect pixel','Pixel verbinden','Connecter le pixel','Kết nối pixel'],
+  figCancel: ['Cancel','Annuleren','Annuler','Hủy'],
+  figSave: ['Save','Opslaan','Enregistrer','Lưu'],
+  footer: ['BestCheckout Help Center. Illustrations show the Customer events list and Add custom pixel dialog.','BestCheckout Helpcentrum. De illustraties tonen de lijst Klantgebeurtenissen en het venster Aangepaste pixel toevoegen.','Centre d’aide BestCheckout. Les illustrations présentent la liste Événements clients et la fenêtre Ajouter un pixel personnalisé.','Trung tâm trợ giúp BestCheckout. Hình minh họa danh sách Sự kiện khách hàng và hộp thoại Thêm pixel tùy chỉnh.']
 };

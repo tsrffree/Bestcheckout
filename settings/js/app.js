@@ -8195,13 +8195,11 @@
           t('// Step 1: Paste JavaScript only, without <script> tags.','// 步骤 1: 在此粘贴 JavaScript, 不包含 <script> 标签.'),
           t('// Initialize your tracking tool or add standalone code here.','// 在这里初始化追踪工具, 或直接编写独立运行的代码.'),
           '',
-          t('// Step 2 (optional): Uncomment the example to subscribe to an event.','// 步骤 2 (可选): 去掉下方示例的注释, 即可订阅事件.'),
-          t('// Replace begin_checkout with another event ID, such as purchase.','// 将 begin_checkout 换成其他事件 ID, 如 purchase, 即可追踪相应事件.'),
-          "// analytics.subscribe('begin_checkout', async (event) => {",
-          "  // const cartId = await browser.cookie.get('cart')",
-          "  // console.log('begin_checkout event:', event)",
-          "  // console.log('cartId:', cartId)",
-          '// })'
+          t('// Step 2 (optional): Uncomment the next 3 lines to log all standard events.','// 步骤 2 (可选): 去掉下面 3 行的注释, 在控制台查看所有标准事件.'),
+          "// analytics.subscribe('all_standard_events', (event) => {",
+          "  // console.log(event.name);",
+          '// });',
+          t('// To track purchases only, replace all_standard_events with purchase.','// 如需仅追踪成交, 将 all_standard_events 替换为 purchase.')
         ].join('\n')}});break;
         case 'edit':if(row)edit(row);break;
         case 'enable':{

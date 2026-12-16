@@ -9,8 +9,8 @@
   <link rel="stylesheet" href="help-language.css" />
   <script defer src="help-language.js"></script>
   <script defer src="event-reference-i18n.js"></script>
-  <script defer src="help-custom-tracking-code-i18n.js"></script>
-  <script defer src="help-custom-tracking-code.js"></script>
+  <script defer src="help-custom-tracking-code-i18n.js?v=20261216-bulk"></script>
+  <script defer src="help-custom-tracking-code.js?v=figures"></script>
   <style>
     :root{--brand:#0066e6;--brand-50:#eaf2ff;--ink:#242833;--body:#4d5c72;--muted:#718096;--hair:#e6eaf0;--panel:#f7f8fb;--header:#eef5ff}
     *{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:#fff;color:var(--ink);font:15px/1.6 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
@@ -31,9 +31,53 @@
     p,li{color:var(--body)}ol,ul{padding-left:20px}li{margin:7px 0}
     .path{display:flex;flex-wrap:wrap;gap:7px;margin:15px 0 0;padding:10px 12px;border:1px solid #dbe7f6;border-radius:8px;background:#f8fbff;color:#365270;font-size:13.5px;font-weight:650}
     .path span{color:#8ea0b5;font-weight:400}
-    figure{margin:18px 0 8px;border:1px solid #e1e6ed;border-radius:10px;overflow:hidden;background:var(--panel)}
-    figure img{display:block;width:100%;height:auto}
-    figcaption{padding:9px 12px;color:#718096;font-size:12.5px;background:#fff}
+    figure{container-type:inline-size;margin:18px 0 4px;border:1px solid #e1e6ed;border-radius:10px;overflow:hidden;background:var(--panel)}
+    figcaption{padding:9px 12px;color:#718096;font-size:12.5px;line-height:1.5}
+    .guide-frame{display:flex;justify-content:center;background:#f4f6fa;padding:22px 16px}
+    .pixel-figure{width:100%;max-width:760px;min-width:0;background:white;border:1px solid #e0e5ef;border-radius:12px;box-shadow:0 14px 42px rgba(24,35,63,.08);font-size:13px;line-height:1.5;overflow:hidden}
+    .pixel-figure small{font-size:12.5px;color:#62708d;display:block}
+    .pixel-figure strong{font-size:15px;font-weight:600}
+    .pixel-figure .blue{color:var(--brand);font-weight:600}
+    .pixel-heading,.pixel-actions,.pixel-tools,.pixel-line{display:flex;align-items:center;gap:10px}
+    .pixel-heading{padding:16px;gap:12px}
+    .pixel-heading strong{display:block;margin-bottom:2px}
+    .pixel-heading>div{flex:1}
+    .pixel-icon{background:#edf3f6;color:#53677b;padding:9px;border-radius:9px;font-family:monospace}
+    .pixel-btn{display:inline-block;border:1px solid #cdd4ed;background:white;padding:6px 12px;border-radius:8px;line-height:18px;font-weight:500;text-align:center}
+    .pixel-row{display:grid;grid-template-columns: minmax(0,1fr) 28% 156px;gap:8px;align-items:center;padding:11px 15px;border-top:1px solid var(--hair)}
+    .pixel-row:first-child{font-weight:600;font-size:12px}
+    .pixel-tools{color:#62708d}
+    .pixel-tools svg{flex:none;width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+    .pixel-tools .pixel-btn{color:var(--ink)}
+    .pixel-state{display:inline-flex;align-items:center;gap:5px;justify-self:start;border-radius:30px;background:#f1f3f7;color:#607087;font-size:12px;font-weight:600;padding:2px 8px}
+    .pixel-state::before{content:"";width:6px;height:6px;flex:none;background:currentColor;border-radius:50%}
+    .pixel-state.on{background:#e8f7ef;color:#137749}
+    .pixel-dialog{max-width:660px;padding:18px}
+    .pixel-dialog .pixel-line{justify-content:space-between;flex-wrap:wrap}
+    .pixel-dialog .pixel-line:first-child{margin-bottom:20px}
+    .pixel-dialog b{font-weight:600;font-size:12.5px}
+    .pixel-dialog b::after{content:" *";color:#ff4d4f}
+    .pixel-input{height:36px;border:1px solid var(--brand);border-radius:8px;margin:3px 0 6px}
+    .pixel-dialog small{margin-bottom:14px}
+    .pixel-alert{display:flex;gap:10px;color:#7a4b09;border:1px solid #f3d2a4;background:#fff8ee;border-radius:8px;padding:12px 14px;margin:12px 0;line-height:20px}
+    .pixel-alert svg{flex:none;margin-top:2px}
+    .pixel-dialog pre{margin:0;background:white;border-radius:8px;white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.6 ui-monospace,monospace;color:#66758a;padding:12px;min-height:265px}
+    .pixel-actions{margin-top:22px;flex-wrap:wrap;gap:8px}
+    .pixel-actions>span:first-child{margin-right:auto;display:flex;gap:8px;align-items:center}
+    .pixel-actions>span:first-child::before{content:"✓";text-align:center;font-weight:bold;background:var(--brand);color:white;border-radius:3px;width:16px;line-height:16px}
+    .pixel-actions>span:last-child{background:var(--brand);border-color:var(--brand);color:white}
+    @container(max-width:590px){
+      .guide-frame{padding:16px 10px}
+      .pixel-heading{display:grid;grid-template-columns:auto 1fr;padding:12px;align-items:start}
+      .pixel-heading .pixel-btn{grid-column:2;justify-self:start}
+      .pixel-row:first-child{display:none}
+      .pixel-row{padding:12px;grid-template-columns:1fr auto}
+      .pixel-row>span:first-child{grid-column:1/-1;font-weight:600}
+      .pixel-tools{gap:6px}
+      .pixel-btn{padding:5px 8px}
+      .pixel-dialog{padding:12px}
+      .pixel-dialog pre{font-size:12px;padding:9px}
+    }
     table{width:100%;border-collapse:collapse;background:#fff;font-size:14px}
     .table-wrap{margin:14px 0;border:1px solid var(--hair);border-radius:9px;overflow:auto}
     th,td{padding:11px 14px;border-bottom:1px solid var(--hair);text-align:left;vertical-align:top}
@@ -86,11 +130,45 @@
           <li data-guide="required">名称和追踪代码都必填。点击「查看事件参考」可在新标签页查看订阅示例。新建时默认勾选「连接像素」。保存即发布，如果暂时不想运行代码，请先取消勾选。</li>
         </ol>
         <figure>
-          <img data-alt="listAlt" src="help-assets/custom-code-card.png?v=20261214-published" alt="客户事件列表，分别展示生效和不生效的像素" />
+          <div class="guide-frame" role="img" data-alt="listAlt" aria-label="客户事件列表，分别展示生效和不生效的像素">
+            <div class="pixel-figure">
+              <div class="pixel-heading">
+                <span class="pixel-icon">&lt;/&gt;</span>
+                <div><strong data-guide="figTitle">客户事件</strong><small><span data-guide="figIntro">用 JavaScript 订阅结账和购后事件。</span> <span class="blue" data-guide="figLearn">了解像素代码</span></small></div>
+                <span class="pixel-btn" data-guide="figAdd">添加自定义像素</span>
+              </div>
+              <div>
+                <div class="pixel-row"><span data-guide="figName">名称</span><span data-guide="figStatus">状态</span><span data-guide="figAction">操作</span></div>
+                <div class="pixel-row"><span data-guide="figAffiliate">联盟营销购买追踪</span><span class="pixel-state on" data-guide="figOn">生效</span>
+                  <span class="pixel-tools"><svg viewBox="0 0 24 24"><path d="M14 5l5 5M3 21l5-1L21 7a3.5 3.5 0 0 0-5-5L4 15z"/></svg><span class="pixel-btn" data-guide="figDisable">停用</span><svg viewBox="0 0 24 24"><path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15"/></svg></span>
+                </div>
+                <div class="pixel-row"><span data-guide="figFunnel">结账漏斗分析</span><span class="pixel-state" data-guide="figOff">不生效</span>
+                  <span class="pixel-tools"><svg viewBox="0 0 24 24"><path d="M14 5l5 5M3 21l5-1L21 7a3.5 3.5 0 0 0-5-5L4 15z"/></svg><span class="pixel-btn" data-guide="figEnable">启用</span><svg viewBox="0 0 24 24"><path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15"/></svg></span>
+                </div>
+              </div>
+            </div>
+          </div>
           <figcaption data-guide="listCaption">绿色表示生效，灰色表示不生效。只有生效的像素会运行。</figcaption>
         </figure>
         <figure>
-          <img data-alt="dialogAlt" src="help-assets/custom-code-dialog.png?v=20261215" alt="添加自定义像素弹窗，含名称、追踪代码、连接像素、取消和保存" />
+          <div class="guide-frame" role="img" data-alt="dialogAlt" aria-label="添加自定义像素弹窗，含名称、追踪代码、连接像素、取消和保存">
+            <div class="pixel-figure pixel-dialog">
+              <div class="pixel-line"><strong data-guide="figAdd">添加自定义像素</strong><span>×</span></div>
+              <b data-guide="figName">名称</b><div class="pixel-input"></div>
+              <small data-guide="figAdvanced">这是一项高级功能，需要具备 JavaScript 知识。</small>
+              <div class="pixel-line"><b data-guide="figCode">追踪代码</b><span class="blue"><span data-guide="figReference">查看事件参考</span> ↗</span></div>
+              <div class="pixel-alert"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M10.3 4.2 2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 4.2a2 2 0 0 0-3.4 0Z M12 9v4M12 17h.01"/></svg><span data-guide="figAlert">此像素尚未订阅任何事件，订阅事件后才能追踪客户行为。</span></div>
+              <pre><span data-guide="figStep1">// 步骤 1: 在此粘贴 JavaScript, 不包含 &lt;script&gt; 标签.
+// 在这里初始化追踪工具, 或直接编写独立运行的代码.</span>
+
+<span data-guide="figStep2">// 步骤 2 (可选): 去掉下面 3 行的注释, 在控制台查看所有标准事件.</span>
+// analytics.subscribe('all_standard_events', (event) =&gt; {
+  // console.log(event.name);
+// });
+<span data-guide="figFilter">// 如需仅追踪成交, 将 all_standard_events 替换为 purchase.</span></pre>
+              <div class="pixel-actions"><span data-guide="figConnect">连接像素</span><span class="pixel-btn" data-guide="figCancel">取消</span><span class="pixel-btn" data-guide="figSave">保存</span></div>
+            </div>
+          </div>
           <figcaption data-guide="dialogCaption">「连接像素」决定是否在保存时启用。取消或关闭编辑弹窗不会保存修改。</figcaption>
         </figure>
         <p data-guide="sdk">第三方像素通常包含两部分：先加载 SDK 并初始化，再订阅 BestCheckout 事件，把数据交给对方 SDK。SDK 不会自动接收 BestCheckout 事件，必须自己订阅。</p>
@@ -163,7 +241,7 @@ document.head.appendChild(script);</code></pre>
 //   console.log("begin_checkout", event.data.currency);
 // });</code></pre>
         <ul>
-          <li data-guide="defaultEvent">默认只订 <code>purchase</code>。购后追加成交也走这个事件，用 <code>purchase_stage</code> 区分即可。</li>
+          <li data-guide="defaultEvent">正式上报若只需成交，订阅 <code>purchase</code> 即可。购后追加成交也走这个事件，用 <code>purchase_stage</code> 区分即可。</li>
           <li data-guide="two">两个不同的第三方工具，才建两行像素，每行初始化各自的 SDK。例如联盟平台订购买，漏斗分析再订开始结账。</li>
           <li data-guide="channels">Meta、GA4、GTM、Trybe 请走广告数据渠道，不要在自定义像素里再报一遍。</li>
         </ul>
@@ -185,13 +263,19 @@ document.head.appendChild(script);</code></pre>
         <h2 data-guide="testTitle">测试：用控制台和网络面板查看上报</h2>
         <p data-guide="tools">BestCheckout 不提供单独的测试插件。启用像素后，用浏览器开发者工具检查：控制台确认代码有没有执行，网络面板确认请求有没有发出。</p>
         <p data-guide="trial">请使用 Chrome 或 Edge，通过测试支付完成一次结账。不要用真实买家订单做试验。</p>
+        <h3 id="bulk" data-guide="bulkTitle">调试：订阅所有标准事件</h3>
+        <p data-guide="bulkIntro"><code>all_standard_events</code> 是批量订阅方式，不是第 9 个事件。去掉新建模板中订阅代码前的注释，或粘贴以下示例，二选一。每次触发标准事件时，控制台打印实际事件名，不会一次打印全部 8 项。</p>
+        <pre><code>analytics.subscribe('all_standard_events', (event) =&gt; {
+  console.log(event.name);
+});</code></pre>
+        <p data-guide="bulkNote">例如进入结账时可看到 <code>begin_checkout</code>。这段示例不会上报到第三方。调试结束后，改为只订阅所需事件，避免批量订阅与单独订阅重复发送。</p>
         <h3 data-guide="check">1. 先确认像素已生效</h3>
         <p data-guide="status">打开设置 &gt; 广告数据 &gt; 客户事件，确认这一条状态为「生效」。</p>
         <h3 data-guide="console">2. 打开控制台</h3>
         <ol>
-          <li data-guide="visit">进入店铺，按买家路径打开 BestCheckout 结账页。</li>
           <li data-guide="keys">按 <code>F12</code> (Mac 上也可以 <code>Option + Command + I</code>) 打开开发者工具。</li>
-          <li data-guide="tab">切到 Console (控制台)。</li>
+          <li data-guide="tab">切到 Console (控制台)，开启 Preserve log（保留日志）。</li>
+          <li data-guide="visit">从店铺进入新的 BestCheckout 结账会话。</li>
           <li data-guide="keyword">如需只看自己的日志，在过滤框输入你代码里的关键字，例如 <code>purchase</code>。</li>
         </ol>
         <div class="table-wrap"><table>
@@ -254,6 +338,6 @@ document.head.appendChild(script);</code></pre>
       <a href="#limits" data-guide="limits">常见限制</a>
     </nav>
   </div>
-  <footer data-guide="footer">BestCheckout 帮助中心。截图来自当前本地原型（客户事件 / 添加自定义像素）。</footer>
+  <footer data-guide="footer">BestCheckout 帮助中心。配图为客户事件列表和添加自定义像素弹窗的示意图。</footer>
 </body>
 </html>
