@@ -16,7 +16,7 @@
     '.mwtx .mwt-media.is-large{aspect-ratio:3/4}',
     '.mwtx .mwt-media video{display:block;width:100%;height:100%;object-fit:cover}',
     '.mwtx .mwt-copy{display:flex;flex-direction:column;min-width:0;min-height:100%}',
-    '.mwtx .mwt-offer-col{display:flex;flex-direction:column;min-width:0;padding:clamp(12px,2vw,24px);gap:16px}.mwt-offer-col>.mwt-copy{flex:1;min-height:0}.mwt-offer-col .ck-repeat-action{padding:0}.mwt-offer-col .ck-repeat-action>div{width:100%;text-align:center}.mwt-offer-actions{display:grid;gap:8px}',
+    '.mwtx .mwt-offer-col{display:flex;flex-direction:column;min-width:0;padding:clamp(12px,2vw,24px);gap:16px}.mwt-offer-col>.mwt-copy{flex:1;min-height:0}.mwt-offer-col .ck-repeat-action{padding:0}.mwt-offer-actions{display:grid;gap:8px}',
     '.mwtx.mob .mwt-row.offer-row>.mwt-media{grid-row:1}.mwtx.mob .mwt-row.offer-row>.mwt-offer-col,.mwtx.mob .mwt-row.offer-row>.mwt-copy{grid-row:auto}',
     '.mwtx .mwt-num{font-size:13px;font-weight:700;opacity:.4;margin-bottom:8px}',
     '.mwtx .mwt-bh{font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;opacity:.7;margin-bottom:8px}',
@@ -75,6 +75,75 @@
     return fb || '';
   }
 
+  const buying = (b, ctx) => ctx?.isOffer && b.show_offer_buttons;
+  // Unversioned blocks with both actions used to render both. Never infer this
+  // from a URL alone: the old renderer only checked the link's label.
+  const legacyLink = b => !b.offer_buttons_exclusive && !!b.button_text;
+  const showLink = (b, ctx) => !ctx?.isOffer || (b.show_offer_buttons && legacyLink(b));
+  const actionKeys = {
+    accept: ['label','guarantee','accept_button_type','accept_width','position','button_size',
+      'background','color','atc_border','atc_icon','atc_shape','radius','atc_custom_radius',
+      'require_second_click_accept','accept_confirm_text','show_payment_note','payment_note'],
+    decline: ['label','decline_button_type','decline_width','position','color'],
+  };
+  function actionKey(action, key) {
+    if (key === 'guarantee') return 'offer_guarantee';
+    if (key === 'require_second_click_accept') return 'offer_require_second_click_accept';
+    return 'offer_' + (key.startsWith(action + '_') ? key : action + '_' + key);
+  }
+  const columnDefaults = {label:'', guarantee:'', accept_width:100, decline_width:100, atc_icon:'none', atc_shape:'normal', show_payment_note:false};
+  function actionValues(b, action) {
+    const values = {};
+    for (const key of actionKeys[action]) {
+      const value = b[actionKey(action,key)];
+      // Explicit null is Auto; a missing width preserves legacy full-width columns.
+      values[key] = value === null && key === action + '_width' ? null : value ?? columnDefaults[key];
+    }
+    values.label = values.label.trim();
+    if (action === 'accept') {
+      values.guarantee = values.guarantee.trim();
+      const schema = window.OS_SECTIONS['checkout-offer-accept'].schema;
+      if (values.show_payment_note && values.payment_note == null) {
+        values.payment_note = schema.find(f => f.key === 'payment_note').default;
+      }
+      // Leave the flag unset on legacy blocks so the page's existing confirmation
+      // policy still applies. A disabled entry must not leak its saved prompt.
+      values.accept_confirm_text = values.require_second_click_accept
+        ? values.accept_confirm_text?.trim() || schema.find(f => f.key === 'accept_confirm_text').default
+        : '';
+    }
+    return values;
+  }
+  function actionFields(action) {
+    const section = window.OS_SECTIONS['checkout-offer-' + action];
+    if (!section) return [];
+    const fields = [{sub:action === 'accept' ? 'Accept' : 'Decline', visibleWhen:buying}];
+    for (const key of actionKeys[action]) {
+      const source = section.schema.find(f => f.key === key);
+      const fallback = columnDefaults[key] ?? source.default;
+      const field = {...source, key:actionKey(action,key), default:fallback,
+        // Don't seed new action settings into storefront blocks or old drafts.
+        previewOnly:true, coerce:value => source.preserveUnset && value === null ? null : value ?? fallback,
+        visibleWhen(b, ctx) {
+          if (!buying(b, ctx)) return false;
+          const values = actionValues(b, action);
+          if (action === 'decline' && key !== 'label' && !values.label) return false;
+          if (key === 'background' && (values.accept_button_type || 'primary') !== 'primary') return false;
+          return !source.visibleWhen || source.visibleWhen(values, ctx);
+        }};
+      if (key === 'label') {
+        field.info = action === 'accept' ? 'Leave blank to use “Yes, Add To Order”.' : 'Leave blank to hide the decline action.';
+        field.refreshPanel = action === 'decline';
+      }
+      if (key === 'atc_border') field.blankValue = b => b.offer_accept_button_type === 'secondary' ? '#D1D5DB' : 'transparent';
+      if (key === 'color' && action === 'decline') {
+        field.label = b => b.offer_decline_button_type === 'primary' ? 'Button background' : 'Decline color';
+      }
+      fields.push(field);
+    }
+    return fields;
+  }
+
   OS.register('media-with-text', {
     name: 'Media with text', group: 'content', icon: 'image',
     schema: [
@@ -100,7 +169,8 @@
     ],
     blocks: {
       name: 'Image - Heading', kind: 'image', max: 10,
-      fields: [
+      // Sections load in parallel. Resolve the shared schemas only after registration.
+      get fields() { return [
         { key: 'image', control: 'image', label: 'Image', default: '' },
         { key: 'video', control: 'video', label: 'Video', default: '' },
         { key: 'image_ratio', control: 'select', label: 'Image ratio', default: 'medium', options: [
@@ -117,19 +187,21 @@
         { key: 'heading_size', control: 'range', label: 'Heading size', min: 0, max: 48, step: 1, unit: 'px', default: 18 },
         { key: 'content', control: 'richtext', label: 'Content', default: '' },
         { key:'show_offer_buttons',label:'Show offer buttons',control:'toggle',default:false,refreshPanel:true,visibleWhen:(_s,c)=>!!c?.isOffer },
-        ...[['offer_accept_label','Accept button text'],['offer_guarantee','Guarantee text'],['offer_decline_label','Decline button text']].map(([key,label])=>({key,label,control:'text',default:'',visibleWhen:(s,c)=>!!c?.isOffer && !!s.show_offer_buttons})),
-        { key: 'button_text', control: 'text', label: 'Button text', default: '' },
-        { key: 'button_url', control: 'url', label: 'Button URL', default: '' },
-        { key: 'button_style', control: 'select', label: 'Button style', default: 'text', options: [{ value: 'primary', label: 'Primary' }, { value: 'secondary', label: 'Secondary' }, { value: 'text', label: 'Text link' }, { value: 'underline', label: 'Underline link' }] },
-        { key: 'button_size', control: 'select', label: 'Button size', default: 'medium', options: [{ value: 'small', label: 'Small' }, { value: 'medium', label: 'Medium' }, { value: 'large', label: 'Large' }] },
+        ...actionFields('accept'), ...actionFields('decline'),
+        { sub:'Link button', visibleWhen:(b,c)=>buying(b,c) && legacyLink(b) },
+        { tip:'Turning this off hides all buttons. Turning it back on shows only offer buttons. Your link settings will be kept.', visibleWhen:(b,c)=>buying(b,c) && legacyLink(b) },
+        { key: 'button_text', control: 'text', label: 'Button text', default: '', visibleWhen:showLink },
+        { key: 'button_url', control: 'url', label: 'Button URL', default: '', visibleWhen:showLink },
+        { key: 'button_style', control: 'select', label: 'Button style', default: 'text', visibleWhen:showLink, options: [{ value: 'primary', label: 'Primary' }, { value: 'secondary', label: 'Secondary' }, { value: 'text', label: 'Text link' }, { value: 'underline', label: 'Underline link' }] },
+        { key: 'button_size', control: 'select', label: 'Button size', default: 'medium', visibleWhen:showLink, options: [{ value: 'small', label: 'Small' }, { value: 'medium', label: 'Medium' }, { value: 'large', label: 'Large' }] },
         { sub: 'Colors' },
         { key: 'background', control: 'color', label: 'Background', default: 'transparent', allowTransparent: true },
         { key: 'text', control: 'color', label: 'Text', default: '', allowTransparent: true, blankValue: () => themeColor('text_color', '#000000') },
-        { key: 'button_background', control: 'color', label: 'Button background', default: '', allowTransparent: true, blankValue: () => themeColor('primary_color', '#103635') },
-        { key: 'button_text_color', control: 'color', label: 'Button text', default: '', allowTransparent: true, blankValue: () => '#FFFFFF' },
+        { key: 'button_background', control: 'color', label: 'Button background', default: '', visibleWhen:showLink, allowTransparent: true, blankValue: () => themeColor('primary_color', '#103635') },
+        { key: 'button_text_color', control: 'color', label: 'Button text', default: '', visibleWhen:showLink, allowTransparent: true, blankValue: () => '#FFFFFF' },
         { key: 'media_border_radius', control: 'range', label: 'Media border radius', min: 0, max: 40, step: 1, unit: 'px', default: 0 },
-        { key: 'open_new_tab', control: 'toggle', label: 'Open link in new tab', default: false },
-      ],
+        { key: 'open_new_tab', control: 'toggle', label: 'Open link in new tab', default: false, visibleWhen:showLink },
+      ]; },
       defaults: () => ({
         image: OS.sample.IMG.iwt, video: '', image_ratio: 'medium', image_width: 45, image_position: 'left', content_position: 'top-left',
         heading: 'A heading for this block', heading_size: (typeof OS.themeHeadingSize === 'function' ? OS.themeHeadingSize(18) : 18), content: 'Add a paragraph of supporting copy to describe this feature or product story.',
@@ -207,11 +279,11 @@
           (s.show_block_numbers ? '<div class="mwt-num">' + String(i + 1).padStart(2, '0') + ' / ' + String(list.length).padStart(2, '0') + '</div>' : '') +
           (b.subheading ? '<div class="mwt-bh">' + BSRichText.textMarkup(b, 'subheading') + '</div>' : '') +
           (headHtml ? '<div class="mwt-bhead" style="font-family:' + OS.headingFamily(t) + ';font-size:' + headPx + 'px">' + headHtml + '</div>' : '') +
-          (b.content ? '<div class="mwt-rich">' + b.content + '</div>' : '') + btnHtml(b, blockText) + '</div>';
+          (b.content ? '<div class="mwt-rich">' + b.content + '</div>' : '') + (showLink(b,{isOffer:offer}) ? btnHtml(b, blockText) : '') + '</div>';
         const cols = b.image_position === 'right' ? ('1fr ' + iw + '%') : (iw + '% 1fr');
         const actions = offer && s._offerAvailable && b.show_offer_buttons ?
-          window.OS_SECTIONS['checkout-offer-accept'].render({label:b.offer_accept_label?.trim(),guarantee:b.offer_guarantee?.trim(),accept_width:100}) +
-          (b.offer_decline_label?.trim()?window.OS_SECTIONS['checkout-offer-decline'].render({label:b.offer_decline_label.trim(),decline_width:100}):'') : '';
+          window.OS_SECTIONS['checkout-offer-accept'].render(actionValues(b,'accept')) +
+          (b.offer_decline_label?.trim()?window.OS_SECTIONS['checkout-offer-decline'].render(actionValues(b,'decline')):'') : '';
         const col=actions?'<div class="mwt-offer-col">'+txt+'<div class="mwt-offer-actions">'+actions+'</div></div>':txt;
         const inner = b.image_position === 'right' && !(offer&&mob) ? col + media : media + col;
         return '<div class="mwt-row'+(offer?' offer-row':'')+'" data-block-id="' + OS.esc(b0.id) + '" style="grid-template-columns:' + (media?cols:'1fr') + ';gap:' + contentGap + 'px;margin-bottom:' + gap + 'px">' + inner + '</div>';

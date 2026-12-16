@@ -10,18 +10,10 @@ button:hover{background:var(--wash)}
 header,aside,#menu{font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
 header{height:64px;background:#eef5ff;border-bottom:1px solid #dce8f7;display:flex;align-items:center;padding:0 max(24px,50% - 700px)}
 .brand,.brand:hover{display:flex;align-items:center;gap:10px;color:#242833;font-size:24px;line-height:1;font-weight:700;letter-spacing:-.035em;text-decoration:none}
-#lang{margin:0 2px 0 auto;padding:0;min-inline-size:0;border:1px solid #c9d7ea;border-radius:6px;overflow:hidden;display:inline-flex;background:white;height:30px}
-#lang button{min-width:34px;padding:0 9px;border-radius:0;border-right:1px solid #c9d7ea;font:600 12px/28px Inter,sans-serif;color:#62708d;background:white}
-#lang button:last-child{border:0}
-#lang button[aria-pressed=true]{background:#0066e6;color:white}
-#lang button:focus-visible{outline-offset:-3px}
 #layout{display:grid;grid-template-columns:248px minmax(0,1fr);gap:48px;max-width:1440px;margin:0 auto;padding:34px 28px 72px}
 aside{position:sticky;top:20px;align-self:start;max-height:calc(100dvh - 104px);overflow:auto;padding-right:18px;border-right:1px solid #e6eaf0}
-.sidebar-title{display:flex;align-items:center;justify-content:space-between;letter-spacing:.06em;text-transform:uppercase;color:#64748b;margin-bottom:12px;font-size:12.5px;font-weight:750}
-.sidebar-title span:last-child{display:grid;place-items:center;border:1px solid #dce3ec;border-radius:50%;width:19px;height:19px;font-size:11px;letter-spacing:0}
-#search{font-size:13px}
-input,select{background:white;border:1px solid #ccd5e1;border-radius:7px;width:100%;padding:8px 10px}
-nav{margin-top:12px}
+.sidebar-title{letter-spacing:.06em;text-transform:uppercase;color:#64748b;margin-bottom:12px;font-size:12.5px;font-weight:750}
+select{background:white;border:1px solid #ccd5e1;border-radius:7px;width:100%;padding:8px 10px}
 summary{cursor:pointer;font-weight:600}
 nav details{margin-bottom:6px}
 nav summary{display:flex;align-items:center;gap:8px;color:#344258;padding:9px 8px;border-radius:6px;list-style:none;font-size:14px;line-height:1.4}
@@ -40,7 +32,8 @@ h2{font-size:18px;margin-top:28px}
 h3{font-size:15px}
 p,small{color:var(--sub)}
 small{font-size:12px}
-.crumb{font-size:13px;margin-bottom:16px}
+.crumb{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:18px;color:#728096;font:13px/1.6 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+.crumb span{color:#a4afbf}
 .cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
 .card{position:relative;color:inherit;padding:17px 18px;border:1px solid var(--line);border-radius:10px;transition:background .15s,border-color .15s}
 .card:hover{background:#f6faff;border-color:#86b7ef;text-decoration:none}
@@ -62,6 +55,8 @@ code{font:13px/1.6 ui-monospace,Menlo,monospace;color:#075a92}
 .sample{display:block;font:12px/1.6 ui-monospace,monospace;color:#556782;margin-top:5px}
 #examples{position:sticky;top:calc(var(--bar) + 18px);scroll-margin-top:80px}
 #examples h2{margin-top:0}
+#examples select{appearance:none;cursor:pointer;padding-right:40px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M1 3.5l5 5 5-5' fill='none' stroke='%2353647b' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;background-size:12px}
+@media(forced-colors:active){#examples select{appearance:auto;background-image:none}}
 .editor{margin:12px 0;background:#172939;color:#e9f3ff;border-radius:9px;overflow:hidden}
 .tabs{display:flex;align-items:center;gap:4px;padding:4px 6px 0;border-bottom:1px solid #415366}
 .tabs button{font-size:12px;padding:9px 8px;border-bottom:2px solid transparent;border-radius:0}
@@ -84,7 +79,6 @@ pre b{color:#89e6d5}
   header{height:58px;gap:8px;padding:0 16px}
   .brand,.brand:hover{gap:8px;font-size:14px;letter-spacing:-.84px}
   .brand img{width:28px;height:28px}
-  #lang{flex:none}
   #layout{display:block;padding:20px 16px 48px}
   #menu{display:flex;justify-content:space-between;align-items:center;width:100%;height:38px;border:1px solid #dce3ec;border-radius:8px;padding:0 12px;margin-bottom:18px;font-size:13.3333px;line-height:normal;font-weight:600;color:#344258;background:white}
   aside{display:none;position:static;max-height:none;border:1px solid #e6eaf0;border-radius:10px;padding:14px;margin-bottom:22px}
@@ -93,4 +87,4 @@ pre b{color:#89e6d5}
   nav a{font-size:13px}
 }
 @media(max-width:600px){.cards{grid-template-columns:1fr}}
-@media(max-width:350px){header{padding:0 8px}#lang button{min-width:24px;padding:0 4px}}
+@media(max-width:350px){header{padding:0 8px}}

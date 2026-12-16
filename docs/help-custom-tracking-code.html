@@ -3,9 +3,14 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>使用自定义像素 | BestCheckout Help</title>
+  <title>使用自定义像素 | BestCheckout 帮助中心</title>
   <link rel="icon" href="../assets/brand-mark.svg" type="image/svg+xml" />
   <link rel="stylesheet" href="https://rsms.me/inter/inter.css" />
+  <link rel="stylesheet" href="help-language.css" />
+  <script defer src="help-language.js"></script>
+  <script defer src="event-reference-i18n.js"></script>
+  <script defer src="help-custom-tracking-code-i18n.js?v=20261216-bulk"></script>
+  <script defer src="help-custom-tracking-code.js?v=figures"></script>
   <style>
     :root{--brand:#0066e6;--brand-50:#eaf2ff;--ink:#242833;--body:#4d5c72;--muted:#718096;--hair:#e6eaf0;--panel:#f7f8fb;--header:#eef5ff}
     *{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:#fff;color:var(--ink);font:15px/1.6 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
@@ -26,9 +31,53 @@
     p,li{color:var(--body)}ol,ul{padding-left:20px}li{margin:7px 0}
     .path{display:flex;flex-wrap:wrap;gap:7px;margin:15px 0 0;padding:10px 12px;border:1px solid #dbe7f6;border-radius:8px;background:#f8fbff;color:#365270;font-size:13.5px;font-weight:650}
     .path span{color:#8ea0b5;font-weight:400}
-    figure{margin:18px 0 8px;border:1px solid #e1e6ed;border-radius:10px;overflow:hidden;background:var(--panel)}
-    figure img{display:block;width:100%;height:auto}
-    figcaption{padding:9px 12px;color:#718096;font-size:12.5px;background:#fff}
+    figure{container-type:inline-size;margin:18px 0 4px;border:1px solid #e1e6ed;border-radius:10px;overflow:hidden;background:var(--panel)}
+    figcaption{padding:9px 12px;color:#718096;font-size:12.5px;line-height:1.5}
+    .guide-frame{display:flex;justify-content:center;background:#f4f6fa;padding:22px 16px}
+    .pixel-figure{width:100%;max-width:760px;min-width:0;background:white;border:1px solid #e0e5ef;border-radius:12px;box-shadow:0 14px 42px rgba(24,35,63,.08);font-size:13px;line-height:1.5;overflow:hidden}
+    .pixel-figure small{font-size:12.5px;color:#62708d;display:block}
+    .pixel-figure strong{font-size:15px;font-weight:600}
+    .pixel-figure .blue{color:var(--brand);font-weight:600}
+    .pixel-heading,.pixel-actions,.pixel-tools,.pixel-line{display:flex;align-items:center;gap:10px}
+    .pixel-heading{padding:16px;gap:12px}
+    .pixel-heading strong{display:block;margin-bottom:2px}
+    .pixel-heading>div{flex:1}
+    .pixel-icon{background:#edf3f6;color:#53677b;padding:9px;border-radius:9px;font-family:monospace}
+    .pixel-btn{display:inline-block;border:1px solid #cdd4ed;background:white;padding:6px 12px;border-radius:8px;line-height:18px;font-weight:500;text-align:center}
+    .pixel-row{display:grid;grid-template-columns: minmax(0,1fr) 28% 156px;gap:8px;align-items:center;padding:11px 15px;border-top:1px solid var(--hair)}
+    .pixel-row:first-child{font-weight:600;font-size:12px}
+    .pixel-tools{color:#62708d}
+    .pixel-tools svg{flex:none;width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+    .pixel-tools .pixel-btn{color:var(--ink)}
+    .pixel-state{display:inline-flex;align-items:center;gap:5px;justify-self:start;border-radius:30px;background:#f1f3f7;color:#607087;font-size:12px;font-weight:600;padding:2px 8px}
+    .pixel-state::before{content:"";width:6px;height:6px;flex:none;background:currentColor;border-radius:50%}
+    .pixel-state.on{background:#e8f7ef;color:#137749}
+    .pixel-dialog{max-width:660px;padding:18px}
+    .pixel-dialog .pixel-line{justify-content:space-between;flex-wrap:wrap}
+    .pixel-dialog .pixel-line:first-child{margin-bottom:20px}
+    .pixel-dialog b{font-weight:600;font-size:12.5px}
+    .pixel-dialog b::after{content:" *";color:#ff4d4f}
+    .pixel-input{height:36px;border:1px solid var(--brand);border-radius:8px;margin:3px 0 6px}
+    .pixel-dialog small{margin-bottom:14px}
+    .pixel-alert{display:flex;gap:10px;color:#7a4b09;border:1px solid #f3d2a4;background:#fff8ee;border-radius:8px;padding:12px 14px;margin:12px 0;line-height:20px}
+    .pixel-alert svg{flex:none;margin-top:2px}
+    .pixel-dialog pre{margin:0;background:white;border-radius:8px;white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.6 ui-monospace,monospace;color:#66758a;padding:12px;min-height:265px}
+    .pixel-actions{margin-top:22px;flex-wrap:wrap;gap:8px}
+    .pixel-actions>span:first-child{margin-right:auto;display:flex;gap:8px;align-items:center}
+    .pixel-actions>span:first-child::before{content:"✓";text-align:center;font-weight:bold;background:var(--brand);color:white;border-radius:3px;width:16px;line-height:16px}
+    .pixel-actions>span:last-child{background:var(--brand);border-color:var(--brand);color:white}
+    @container(max-width:590px){
+      .guide-frame{padding:16px 10px}
+      .pixel-heading{display:grid;grid-template-columns:auto 1fr;padding:12px;align-items:start}
+      .pixel-heading .pixel-btn{grid-column:2;justify-self:start}
+      .pixel-row:first-child{display:none}
+      .pixel-row{padding:12px;grid-template-columns:1fr auto}
+      .pixel-row>span:first-child{grid-column:1/-1;font-weight:600}
+      .pixel-tools{gap:6px}
+      .pixel-btn{padding:5px 8px}
+      .pixel-dialog{padding:12px}
+      .pixel-dialog pre{font-size:12px;padding:9px}
+    }
     table{width:100%;border-collapse:collapse;background:#fff;font-size:14px}
     .table-wrap{margin:14px 0;border:1px solid var(--hair);border-radius:9px;overflow:auto}
     th,td{padding:11px 14px;border-bottom:1px solid var(--hair);text-align:left;vertical-align:top}
@@ -48,83 +97,115 @@
     #events tbody th span{display:block;font-weight:650;margin-bottom:4px}
     #events tbody th code{font-weight:400;overflow-wrap:anywhere}
     #events td code{display:inline-block;max-width:100%;overflow-wrap:anywhere}
-    @media(max-width:900px){.wrap>article{min-width:0}}
+    .wrap>article{min-width:0;overflow-wrap:anywhere}
+    .crumbs{display:block}.toc{overflow-wrap:anywhere}
+    #test table{min-width:550px}
+    @media(max-width:760px){.help-header{padding:0 16px;height:58px}.help-brand{font-size:14px;gap:8px;letter-spacing:-.84px}}
+    @media(max-width:350px){.help-header{padding:0 8px}}
   </style>
 </head>
 <body>
   <header class="help-header">
-    <a class="help-brand" href="../help/"><img src="../assets/brand-mark.svg" alt="" />BestCheckout Help</a>
+    <a class="help-brand" href="../help/"><img src="../assets/brand-mark.svg" alt="" />BestCheckout</a>
+    <fieldset id="lang" aria-label="语言"></fieldset>
   </header>
   <div class="wrap">
     <article>
-      <p class="crumbs">帮助中心 <span>/</span> 广告数据 <span>/</span> 客户事件</p>
-      <div class="kicker">Ad Data · Customer events</div>
-      <h1>使用自定义像素</h1>
-      <p class="summary">在结账和购后流程中, 用 JavaScript 订阅 BestCheckout 事件, 并把数据发给广告数据页尚未覆盖的第三方工具. 产品入口名为客户事件 (Customer events), 添加按钮为添加自定义像素 (Add custom pixel).</p>
+      <p class="crumbs" data-guide="crumbs">帮助中心 <span>/</span> 广告数据 <span>/</span> 客户事件</p>
+      <div class="kicker" data-guide="category">广告数据 · 客户事件</div>
+      <h1 data-guide="title">使用自定义像素</h1>
+      <p class="summary" data-guide="intro">在结账和购后流程中，用 JavaScript 订阅 BestCheckout 事件，并把数据发给「广告数据」尚未支持的第三方工具。在「客户事件」中点击「添加自定义像素」即可开始。</p>
 
-      <div class="callout warn"><i>!</i><div>这是一项高级功能, 需要具备 JavaScript 知识. BestCheckout 不对您使用自定义像素负责. 遵守适用法律、获取同意、保障代码安全、故障排除和更新是您的责任.</div></div>
+      <div class="callout warn"><i>!</i><div data-guide="warning">这是一项高级功能，需要具备 JavaScript 知识。BestCheckout 不对您使用自定义像素负责。遵守适用法律、获取同意、保障代码安全、故障排除和更新是您的责任。</div></div>
 
-      <p>如果同一目的地已经在广告数据里配置 (例如 Meta、GA4、GTM、Trybe), 请不要再用自定义像素重复上报, 以免成交被计算两次.</p>
-      <p class="path">设置 <span>/</span> 广告数据 <span>/</span> 客户事件</p>
+      <p data-guide="duplicate">如果同一目的地已经在广告数据里配置（例如 Meta、GA4、GTM、Trybe），请不要再用自定义像素重复上报，以免成交被计算两次。</p>
+      <p class="path" data-guide="path">设置 <span>/</span> 广告数据 <span>/</span> 客户事件</p>
 
       <section id="add">
-        <h2>添加自定义像素</h2>
+        <h2 data-guide="add">添加自定义像素</h2>
         <ol>
-          <li>打开设置 &gt; 广告数据 &gt; 客户事件, 点击添加自定义像素.</li>
-          <li>填写容易辨认的名称, 例如 "Affiliate purchase tracking".</li>
-          <li>在代码框中粘贴 JavaScript. 不要粘贴 <code>&lt;script&gt;</code> 或 <code>&lt;noscript&gt;</code> 标签. 如果服务商只给了脚本地址, 用 JavaScript 创建 script 元素来加载.</li>
-          <li>名称和追踪代码都必填. 点击「查看事件参考」可在新标签页查看订阅示例. 新建时默认勾选「连接像素」. 保存即发布, 如果暂时不想运行代码, 请先取消勾选.</li>
+          <li data-guide="open">打开设置 &gt; 广告数据 &gt; 客户事件，点击添加自定义像素。</li>
+          <li data-guide="name">填写容易辨认的名称，例如「联盟营销购买追踪」。</li>
+          <li data-guide="paste">在代码框中粘贴 JavaScript。不要粘贴 <code>&lt;script&gt;</code> 或 <code>&lt;noscript&gt;</code> 标签。如果服务商只给了脚本地址，用 JavaScript 创建 script 元素来加载。</li>
+          <li data-guide="required">名称和追踪代码都必填。点击「查看事件参考」可在新标签页查看订阅示例。新建时默认勾选「连接像素」。保存即发布，如果暂时不想运行代码，请先取消勾选。</li>
         </ol>
         <figure>
-          <img src="help-assets/custom-code-card.png?v=20261214-published" alt="客户事件列表, 分别展示生效和不生效的像素" />
-          <figcaption>绿色表示生效 (Enabled), 灰色表示不生效 (Disabled). 只有生效的像素会运行.</figcaption>
+          <div class="guide-frame" role="img" data-alt="listAlt" aria-label="客户事件列表，分别展示生效和不生效的像素">
+            <div class="pixel-figure">
+              <div class="pixel-heading">
+                <span class="pixel-icon">&lt;/&gt;</span>
+                <div><strong data-guide="figTitle">客户事件</strong><small><span data-guide="figIntro">用 JavaScript 订阅结账和购后事件。</span> <span class="blue" data-guide="figLearn">了解像素代码</span></small></div>
+                <span class="pixel-btn" data-guide="figAdd">添加自定义像素</span>
+              </div>
+              <div>
+                <div class="pixel-row"><span data-guide="figName">名称</span><span data-guide="figStatus">状态</span><span data-guide="figAction">操作</span></div>
+                <div class="pixel-row"><span data-guide="figAffiliate">联盟营销购买追踪</span><span class="pixel-state on" data-guide="figOn">生效</span>
+                  <span class="pixel-tools"><svg viewBox="0 0 24 24"><path d="M14 5l5 5M3 21l5-1L21 7a3.5 3.5 0 0 0-5-5L4 15z"/></svg><span class="pixel-btn" data-guide="figDisable">停用</span><svg viewBox="0 0 24 24"><path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15"/></svg></span>
+                </div>
+                <div class="pixel-row"><span data-guide="figFunnel">结账漏斗分析</span><span class="pixel-state" data-guide="figOff">不生效</span>
+                  <span class="pixel-tools"><svg viewBox="0 0 24 24"><path d="M14 5l5 5M3 21l5-1L21 7a3.5 3.5 0 0 0-5-5L4 15z"/></svg><span class="pixel-btn" data-guide="figEnable">启用</span><svg viewBox="0 0 24 24"><path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15"/></svg></span>
+                </div>
+              </div>
+            </div>
+          </div>
+          <figcaption data-guide="listCaption">绿色表示生效，灰色表示不生效。只有生效的像素会运行。</figcaption>
         </figure>
         <figure>
-          <img src="help-assets/custom-code-dialog.png?v=20261214" alt="添加自定义像素弹窗, 含名称、追踪代码、连接像素、取消和保存" />
-          <figcaption>「连接像素」决定是否在保存时启用. 取消或关闭编辑弹窗不会保存修改.</figcaption>
+          <div class="guide-frame" role="img" data-alt="dialogAlt" aria-label="添加自定义像素弹窗，含名称、追踪代码、连接像素、取消和保存">
+            <div class="pixel-figure pixel-dialog">
+              <div class="pixel-line"><strong data-guide="figAdd">添加自定义像素</strong><span>×</span></div>
+              <b data-guide="figName">名称</b><div class="pixel-input"></div>
+              <small data-guide="figAdvanced">这是一项高级功能，需要具备 JavaScript 知识。</small>
+              <div class="pixel-line"><b data-guide="figCode">追踪代码</b><span class="blue"><span data-guide="figReference">查看事件参考</span> ↗</span></div>
+              <div class="pixel-alert"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M10.3 4.2 2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 4.2a2 2 0 0 0-3.4 0Z M12 9v4M12 17h.01"/></svg><span data-guide="figAlert">此像素尚未订阅任何事件，订阅事件后才能追踪客户行为。</span></div>
+              <pre><span data-guide="figStep1">// 步骤 1: 在此粘贴 JavaScript, 不包含 &lt;script&gt; 标签.
+// 在这里初始化追踪工具, 或直接编写独立运行的代码.</span>
+
+<span data-guide="figStep2">// 步骤 2 (可选): 去掉下面 3 行的注释, 在控制台查看所有标准事件.</span>
+// analytics.subscribe('all_standard_events', (event) =&gt; {
+  // console.log(event.name);
+// });
+<span data-guide="figFilter">// 如需仅追踪成交, 将 all_standard_events 替换为 purchase.</span></pre>
+              <div class="pixel-actions"><span data-guide="figConnect">连接像素</span><span class="pixel-btn" data-guide="figCancel">取消</span><span class="pixel-btn" data-guide="figSave">保存</span></div>
+            </div>
+          </div>
+          <figcaption data-guide="dialogCaption">「连接像素」决定是否在保存时启用。取消或关闭编辑弹窗不会保存修改。</figcaption>
         </figure>
-        <p>第三方像素通常包含两部分: 先加载 SDK 并初始化, 再订阅 BestCheckout 事件, 把数据交给对方 SDK. SDK 不会自动接收 BestCheckout 事件, 必须自己订阅.</p>
+        <p data-guide="sdk">第三方像素通常包含两部分：先加载 SDK 并初始化，再订阅 BestCheckout 事件，把数据交给对方 SDK。SDK 不会自动接收 BestCheckout 事件，必须自己订阅。</p>
         <pre><code>const script = document.createElement("script");
 script.setAttribute("src", "https://example.com/tracker.js");
 script.setAttribute("async", "");
 document.head.appendChild(script);</code></pre>
-        <p>把 <code>https://example.com/tracker.js</code> 换成服务商文档中的地址.</p>
+        <p data-guide="replace">把 <code>https://example.com/tracker.js</code> 换成服务商文档中的地址。</p>
       </section>
 
       <section id="events">
-        <h2>可订阅的事件</h2>
-        <p><a id="event-reference-link" href="event-reference.html?lang=zh#overview" target="_blank" rel="noopener">查看事件参考：8 个事件的字段、订阅代码和返回数据示例 ↗</a></p>
-        <script>
-          {
-            const lang = new URLSearchParams(location.search).get('lang');
-            if (['en', 'nl', 'fr', 'vi', 'zh'].includes(lang)) {
-              document.getElementById('event-reference-link').search = '?lang=' + lang;
-            }
-          }
-        </script>
-        <p><strong>所有事件的订阅写法相同:</strong> <code>analytics.subscribe("事件 ID", 回调函数)</code>. 第一个参数使用下表的 BestCheckout 事件 ID, 不是第三方平台的事件名. 换事件时, 订阅方法不变, 但触发时机和回调能读取的业务字段不同. 例如配送事件读 <code>shipping_tier</code>, 成交事件读 <code>event_id</code>. 不要假定每个事件都有订单号.</p>
-        <p>自定义像素只能订阅 BestCheckout 结账和购后事件. 店铺前台的商品浏览、加购仍由店铺主题或其他应用负责, 这里订阅不到.</p>
-        <p>每个事件对象包含 <code>event.name</code> (事件 ID)、<code>event.timestamp</code> (触发时间) 和 <code>event.data</code> (业务数据).</p>
+        <h2 data-guide="events">可订阅的事件</h2>
+        <p><a data-guide="reference" id="event-reference-link" href="event-reference.html?lang=zh#overview" target="_blank" rel="noopener">查看事件参考：8 个事件的字段、订阅代码和返回数据示例 ↗</a></p>
+        <p data-guide="syntax"><strong>所有事件的订阅写法相同：</strong> <code>analytics.subscribe("begin_checkout", callback)</code>。第一个参数使用下表的 BestCheckout 事件 ID，不是第三方平台的事件名。换事件时，订阅方法不变，但触发时机和回调能读取的业务字段不同。例如配送事件读 <code>shipping_tier</code>，成交事件读 <code>event_id</code>。不要假定每个事件都有订单号。</p>
+        <p data-guide="scope">自定义像素只能订阅 BestCheckout 结账和购后事件。店铺前台的商品浏览、加购仍由店铺主题或其他应用负责，这里订阅不到。</p>
+        <p data-guide="object">每个事件对象包含 <code>event.name</code> (事件 ID)、<code>event.timestamp</code> (触发时间) 和 <code>event.data</code> (业务数据)。</p>
         <div class="table-wrap"><table>
-          <thead><tr><th scope="col">事件名称 / ID</th><th>何时触发</th><th>常用字段</th></tr></thead>
+          <thead><tr><th scope="col" data-guide="event">事件名称 / ID</th><th data-guide="when">何时触发</th><th data-guide="fields">常用字段</th></tr></thead>
           <tbody>
-            <tr><th scope="row"><span>开始结账</span><code>begin_checkout</code></th><td>买家成功进入 BestCheckout 结账. 每个结账会话一次; 进入失败不触发</td><td><code>currency</code>, <code>value</code>, <code>coupon</code>, <code>checkout_type</code>, <code>items</code></td></tr>
-            <tr><th scope="row"><span>联系信息</span><code>checkout_contact_info</code></th><td>联系信息保存成功. 校验失败不触发</td><td><code>currency</code>, <code>value</code>, <code>has_email</code>, <code>items</code></td></tr>
+            <tr><th scope="row"><span>开始结账</span><code>begin_checkout</code></th><td>买家成功进入 BestCheckout 结账。每个结账会话一次；进入失败不触发</td><td><code>currency</code>, <code>value</code>, <code>coupon</code>, <code>checkout_type</code>, <code>items</code></td></tr>
+            <tr><th scope="row"><span>联系信息</span><code>checkout_contact_info</code></th><td>联系信息保存成功。校验失败不触发</td><td><code>currency</code>, <code>value</code>, <code>has_email</code>, <code>items</code></td></tr>
             <tr><th scope="row"><span>配送信息</span><code>add_shipping_info</code></th><td>配送方式保存成功</td><td><code>currency</code>, <code>value</code>, <code>shipping_tier</code>, <code>items</code></td></tr>
             <tr><th scope="row"><span>支付信息</span><code>add_payment_info</code></th><td>支付方式保存成功</td><td><code>currency</code>, <code>value</code>, <code>payment_type</code>, <code>items</code></td></tr>
             <tr><th scope="row"><span>购后优惠展示</span><code>post_purchase_offer_view</code></th><td>购后优惠渲染完成并对买家可见</td><td><code>post_purchase_offer_id</code>, <code>post_purchase_offer_type</code>, <code>parent_order_no</code>, <code>value</code>, <code>items</code></td></tr>
-            <tr><th scope="row"><span>接受购后优惠</span><code>post_purchase_offer_accept</code></th><td>买家接受优惠, 且追加接口返回成功. 这是接受决策, 不是成交</td><td>同上, 另有 <code>post_purchase_offer_action</code></td></tr>
-            <tr><th scope="row"><span>拒绝购后优惠</span><code>post_purchase_offer_decline</code></th><td>买家拒绝优惠, 并进入下一步或结束购后流程</td><td>同上, 另有 <code>post_purchase_offer_action</code></td></tr>
-            <tr><th scope="row"><span>购买</span><code>purchase</code></th><td>支付成功并拿到订单号. 普通结账、upsell、downsell 追加成交都用这个事件, 用 <code>purchase_stage</code> 区分</td><td><code>event_id</code>, <code>currency</code>, <code>value</code>, <code>purchase_stage</code>, <code>parent_order_no</code>, <code>items</code></td></tr>
+            <tr><th scope="row"><span>接受购后优惠</span><code>post_purchase_offer_accept</code></th><td>买家接受优惠，且追加接口返回成功。这是接受决策，不是成交</td><td data-guide="action">优惠展示事件的字段，另有 <code>post_purchase_offer_action</code></td></tr>
+            <tr><th scope="row"><span>拒绝购后优惠</span><code>post_purchase_offer_decline</code></th><td>买家拒绝优惠，并进入下一步或结束购后流程</td><td data-guide="action">优惠展示事件的字段，另有 <code>post_purchase_offer_action</code></td></tr>
+            <tr><th scope="row"><span>购买成功</span><code>purchase</code></th><td>支付成功并拿到订单号。普通结账、upsell、downsell 追加成交都用这个事件，用 <code>purchase_stage</code> 区分</td><td><code>event_id</code>, <code>currency</code>, <code>value</code>, <code>purchase_stage</code>, <code>parent_order_no</code>, <code>items</code></td></tr>
           </tbody>
         </table></div>
-        <p><code>purchase_stage</code> 取值: <code>checkout</code> (普通结账成交)、<code>upsell</code> (购后加购成交)、<code>downsell</code> (购后降级成交).</p>
-        <p>普通结账的 <code>parent_order_no</code> 为空. 购后追加成交时, <code>parent_order_no</code> 是初始订单号, <code>event_id</code> 是这一笔成交自己的订单号. 请用 <code>event_id</code> 做去重, 不要把接受优惠当成一次购买.</p>
+        <p data-guide="stage"><code>purchase_stage</code> 取值：<code>checkout</code> (普通结账成交)、<code>upsell</code> (购后加购成交)、<code>downsell</code> (购后降级成交)。</p>
+        <p data-guide="dedup">普通结账的 <code>parent_order_no</code> 为空。购后追加成交时，<code>parent_order_no</code> 是初始订单号，<code>event_id</code> 是这一笔成交自己的订单号。请在接收端按 <code>event_id</code> 对重复上报去重。主单和追加单分别计数，接受优惠不算购买。</p>
+        <p data-guide="amount">结账时，<code>value</code> 是当前步骤的金额；购后优惠事件中是报价，不是收入；购买成功时是本笔订单的实付金额，追加成交不含主单金额。</p>
       </section>
 
       <section id="one">
-        <h2>订阅一个事件</h2>
-        <p>在支付成功时读取订单号、币种和金额:</p>
+        <h2 data-guide="one">订阅一个事件</h2>
+        <p data-guide="read">在支付成功时读取订单号、币种和金额：</p>
         <pre><code>analytics.subscribe("purchase", (event) =&gt; {
   const data = event.data || {};
   console.log("purchase", {
@@ -135,17 +216,17 @@ document.head.appendChild(script);</code></pre>
     items: data.items
   });
 
-  // 按服务商文档, 把上面的字段映射到对方事件.
+  // <span data-guide="map">按服务商文档，把上面的字段映射到对方事件。</span>
   // tracker.track("Purchase", { value: data.value, currency: data.currency, order_id: data.event_id });
 });</code></pre>
-        <p>订阅决定何时运行, 回调内部的代码决定如何处理数据. 先用 <code>console.log</code> 确认字段, 再换成对方 SDK 的上报方法.</p>
+        <p data-guide="callback">订阅决定何时运行，回调内部的代码决定如何处理数据。先用 <code>console.log</code> 确认字段，再换成对方 SDK 的上报方法。</p>
       </section>
 
       <section id="many">
-        <h2>同一目的地用一段代码</h2>
-        <p>推荐做法是: <strong>一个第三方工具对应一行自定义像素</strong>, 并且只订阅对方文档要求的事件. 广告数据尚未覆盖的工具, 通常只要成交, 订阅 <code>purchase</code> 就够. 不要为了把 8 个事件订满而加代码, 也不要给同一个工具拆成多行, 每行订一个事件.</p>
-        <p>拆成多行会重复加载对方 SDK, 也可能把同一笔购买报两次. 只有对方明确还要开始结账、支付信息等字段时, 才在同一段代码里再加一次 <code>analytics.subscribe</code>.</p>
-        <p>下面的订阅示例只输出日志, 可以先用它核对数据. 接入服务商时按其浏览器 SDK 文档初始化一次. 异步插入脚本不等于 SDK 已就绪: 先注册订阅, 发送时使用服务商提供的就绪回调或队列. 只把对方要求的字段传给它.</p>
+        <h2 data-guide="many">同一目的地用一段代码</h2>
+        <p data-guide="perTool">推荐做法是：<strong>一个第三方工具对应一行自定义像素</strong>，并且只订阅对方文档要求的事件。广告数据尚未覆盖的工具，通常只要成交，订阅 <code>purchase</code> 就够。不要为了把 8 个事件订满而加代码，也不要给同一个工具拆成多行，每行订一个事件。</p>
+        <p data-guide="repeated">拆成多行可能重复加载对方 SDK，也可能把同一笔购买报两次。只有对方明确还要开始结账、支付信息等字段时，才在同一段代码里再加一次 <code>analytics.subscribe</code>。</p>
+        <p data-guide="queue">下面的订阅示例只输出日志，可以先用它核对数据。接入服务商时按其浏览器 SDK 文档初始化一次。异步插入脚本不等于 SDK 已就绪：先注册订阅，发送时使用服务商提供的就绪回调或队列。只把对方要求的字段传给它。</p>
         <pre><code>analytics.subscribe("purchase", (event) =&gt; {
   const data = event.data || {};
   console.log("purchase", {
@@ -155,102 +236,108 @@ document.head.appendChild(script);</code></pre>
   });
 });
 
-// 仅当对方文档还要求开始结账时, 再加这一段.
+// <span data-guide="optional">仅当对方文档还要求开始结账时，再加这一段。</span>
 // analytics.subscribe("begin_checkout", (event) =&gt; {
 //   console.log("begin_checkout", event.data.currency);
 // });</code></pre>
         <ul>
-          <li>默认只订 <code>purchase</code>. 购后追加成交也走这个事件, 用 <code>purchase_stage</code> 区分即可.</li>
-          <li>两个不同的第三方工具, 才建两行像素, 每行初始化各自的 SDK. 例如联盟平台订购买, 漏斗分析再订开始结账.</li>
-          <li>Meta、GA4、GTM、Trybe 请走广告数据渠道, 不要在自定义像素里再报一遍.</li>
+          <li data-guide="defaultEvent">正式上报若只需成交，订阅 <code>purchase</code> 即可。购后追加成交也走这个事件，用 <code>purchase_stage</code> 区分即可。</li>
+          <li data-guide="two">两个不同的第三方工具，才建两行像素，每行初始化各自的 SDK。例如联盟平台订购买，漏斗分析再订开始结账。</li>
+          <li data-guide="channels">Meta、GA4、GTM、Trybe 请走广告数据渠道，不要在自定义像素里再报一遍。</li>
         </ul>
       </section>
 
       <section id="enable">
-        <h2>保存即发布</h2>
+        <h2 data-guide="enable">保存即发布</h2>
         <ol>
-          <li>新建时默认勾选「连接像素」. 编辑时沿用当前连接状态.</li>
-          <li>勾选后保存, 代码通过语法检查即发布并生效, 替换上一版本.</li>
-          <li>未勾选时保存, 新版本也会发布, 但状态为不生效. 上一版本随即停止运行.</li>
-          <li>在列表点击「启用」会检查代码语法, 通过后立即生效. 点击「停用」会立即停止运行并保留代码. 删除前需要确认.</li>
+          <li data-guide="checked">新建时默认勾选「连接像素」。编辑时沿用当前连接状态。</li>
+          <li data-guide="on">勾选后保存，代码通过语法检查即发布并生效，替换上一版本。</li>
+          <li data-guide="off">未勾选时保存，新版本也会发布，但状态为不生效。上一版本随即停止运行。</li>
+          <li data-guide="toggle">在列表点击「启用」会检查代码语法，通过后立即生效。点击「停用」会立即停止运行并保留代码。删除前需要确认。</li>
         </ol>
-        <p>在名称框按回车等同点击保存, 同样遵循「连接像素」的勾选状态. 如果字段为空, 请按输入框下方的红色提示补填.</p>
-        <p>未订阅事件时的橙色提醒不阻止保存或启用. 如果只写了初始化代码, 不会收到事件回调.</p>
+        <p data-guide="enter">在名称框按回车等同点击保存，同样遵循「连接像素」的勾选状态。如果字段为空，请按输入框下方的红色提示补填。</p>
+        <p data-guide="orange">未订阅事件时的橙色提醒不阻止保存或启用。如果只写了初始化代码，不会收到事件回调。</p>
       </section>
 
       <section id="test">
-        <h2>测试: 用控制台和网络面板查看上报</h2>
-        <p>BestCheckout 不提供单独的测试插件. 启用像素后, 用浏览器开发者工具检查: 控制台确认代码有没有执行, 网络面板确认请求有没有发出.</p>
-        <p>请使用 Chrome 或 Edge, 并完成一次真实可支付的测试结账 (测试支付, 不要用真实买家订单做试验).</p>
-        <h3>1. 先确认像素已生效</h3>
-        <p>打开设置 &gt; 广告数据 &gt; 客户事件, 确认这一条状态为「生效」.</p>
-        <h3>2. 打开控制台</h3>
+        <h2 data-guide="testTitle">测试：用控制台和网络面板查看上报</h2>
+        <p data-guide="tools">BestCheckout 不提供单独的测试插件。启用像素后，用浏览器开发者工具检查：控制台确认代码有没有执行，网络面板确认请求有没有发出。</p>
+        <p data-guide="trial">请使用 Chrome 或 Edge，通过测试支付完成一次结账。不要用真实买家订单做试验。</p>
+        <h3 id="bulk" data-guide="bulkTitle">调试：订阅所有标准事件</h3>
+        <p data-guide="bulkIntro"><code>all_standard_events</code> 是批量订阅方式，不是第 9 个事件。去掉新建模板中订阅代码前的注释，或粘贴以下示例，二选一。每次触发标准事件时，控制台打印实际事件名，不会一次打印全部 8 项。</p>
+        <pre><code>analytics.subscribe('all_standard_events', (event) =&gt; {
+  console.log(event.name);
+});</code></pre>
+        <p data-guide="bulkNote">例如进入结账时可看到 <code>begin_checkout</code>。这段示例不会上报到第三方。调试结束后，改为只订阅所需事件，避免批量订阅与单独订阅重复发送。</p>
+        <h3 data-guide="check">1. 先确认像素已生效</h3>
+        <p data-guide="status">打开设置 &gt; 广告数据 &gt; 客户事件，确认这一条状态为「生效」。</p>
+        <h3 data-guide="console">2. 打开控制台</h3>
         <ol>
-          <li>进入店铺, 按买家路径打开 BestCheckout 结账页.</li>
-          <li>按 <code>F12</code> (Mac 上也可以 <code>Option + Command + I</code>) 打开开发者工具.</li>
-          <li>切到 Console (控制台).</li>
-          <li>如需只看自己的日志, 在过滤框输入你代码里的关键字, 例如 <code>purchase</code>.</li>
+          <li data-guide="keys">按 <code>F12</code> (Mac 上也可以 <code>Option + Command + I</code>) 打开开发者工具。</li>
+          <li data-guide="tab">切到 Console (控制台)，开启 Preserve log（保留日志）。</li>
+          <li data-guide="visit">从店铺进入新的 BestCheckout 结账会话。</li>
+          <li data-guide="keyword">如需只看自己的日志，在过滤框输入你代码里的关键字，例如 <code>purchase</code>。</li>
         </ol>
         <div class="table-wrap"><table>
-          <thead><tr><th>你做的操作</th><th>若已订阅, 控制台应出现</th></tr></thead>
+          <thead><tr><th data-guide="task">你的操作</th><th data-guide="expected">已订阅并打印日志时的控制台输出</th></tr></thead>
           <tbody>
-            <tr><td>成功进入结账</td><td><code>begin_checkout</code></td></tr>
-            <tr><td>保存联系信息</td><td><code>checkout_contact_info</code></td></tr>
-            <tr><td>保存配送方式</td><td><code>add_shipping_info</code></td></tr>
-            <tr><td>保存支付方式</td><td><code>add_payment_info</code></td></tr>
-            <tr><td>购后优惠展示出来</td><td><code>post_purchase_offer_view</code></td></tr>
-            <tr><td>接受或拒绝优惠</td><td><code>post_purchase_offer_accept</code> 或 <code>post_purchase_offer_decline</code></td></tr>
-            <tr><td>支付成功</td><td><code>purchase</code>, 并带有 <code>event_id</code> 和 <code>value</code></td></tr>
+            <tr><td data-guide="start">成功进入结账</td><td><code>begin_checkout</code></td></tr>
+            <tr><td data-guide="contact">保存联系信息</td><td><code>checkout_contact_info</code></td></tr>
+            <tr><td data-guide="shipping">保存配送方式</td><td><code>add_shipping_info</code></td></tr>
+            <tr><td data-guide="payment">保存支付方式</td><td><code>add_payment_info</code></td></tr>
+            <tr><td data-guide="view">购后优惠展示出来</td><td><code>post_purchase_offer_view</code></td></tr>
+            <tr><td data-guide="decision">接受或拒绝优惠</td><td data-guide="or"><code>post_purchase_offer_accept</code> 或 <code>post_purchase_offer_decline</code></td></tr>
+            <tr><td data-guide="paid">支付成功</td><td data-guide="purchase"><code>purchase</code>，并带有 <code>event_id</code> 和 <code>value</code></td></tr>
           </tbody>
         </table></div>
-        <p>如果控制台出现红色报错, 先根据堆栈检查自定义代码的语法、字段名或对方 SDK 是否加载成功. 没有日志通常是: 像素未启用、没有订阅该事件, 或还没走到对应步骤.</p>
-        <p>建议在正式对接前, 先只保留 <code>console.log(event.name, event.data)</code>, 确认事件和字段后再换成对方的上报方法.</p>
-        <h3>3. 打开网络面板</h3>
+        <p data-guide="errors">如果控制台出现红色报错，先根据堆栈检查自定义代码的语法、字段名或对方 SDK 是否加载成功。没有日志通常是：像素未启用、没有订阅该事件，或还没走到对应步骤。</p>
+        <p data-guide="log">建议在正式对接前，先只保留 <code>console.log(event.name, event.data)</code>，确认事件和字段后再换成对方的上报方法。</p>
+        <h3 data-guide="network">3. 打开网络面板</h3>
         <ol>
-          <li>在开发者工具中切到 Network (网络).</li>
-          <li>勾选 Preserve log, 避免从结账跳到购后或感谢页时记录被清空.</li>
-          <li>在过滤框输入对方域名, 例如服务商文档中的上报地址关键字.</li>
-          <li>再走一遍会触发事件的操作.</li>
+          <li data-guide="netTab">在开发者工具中切到 Network (网络)。</li>
+          <li data-guide="preserve">勾选 Preserve log，避免从结账跳到购后或感谢页时记录被清空。</li>
+          <li data-guide="domain">在过滤框输入对方域名，例如服务商文档中的上报地址关键字。</li>
+          <li data-guide="repeat">再走一遍会触发事件的操作。</li>
         </ol>
-        <p>重点看两件事: SDK 文件是否下载成功 (状态码 200), 以及事件请求是否在对应操作后发出. 打开该请求, 核对金额、币种、订单号是否与 <code>event.data</code> 一致.</p>
-        <p>网络面板只能证明浏览器发出了请求. 对方后台是否收到、是否归因成功, 需要到该平台的事件管理或实时报告里确认.</p>
-        <h3>4. 如何判断结果</h3>
+        <p data-guide="request">重点看两件事：SDK 文件是否下载成功（例如状态码 200），以及事件请求是否在对应操作后发出。打开该请求，核对金额、币种、订单号是否与 <code>event.data</code> 一致。</p>
+        <p data-guide="receipt">网络面板只能证明浏览器发出了请求。对方后台是否收到、是否归因成功，需要到该平台的事件管理或实时报告里确认。</p>
+        <h3 data-guide="results">4. 如何判断结果</h3>
         <div class="table-wrap"><table>
-          <thead><tr><th>看到的现象</th><th>含义</th><th>建议</th></tr></thead>
+          <thead><tr><th data-guide="symptom">看到的现象</th><th data-guide="meaning">含义</th><th data-guide="next">建议</th></tr></thead>
           <tbody>
-            <tr><td>控制台打出事件名和 <code>event.data</code></td><td>已订阅到 BestCheckout 事件, 回调已执行</td><td>可以开始映射到对方 SDK</td></tr>
-            <tr><td>控制台有报错, 网络没有对方请求</td><td>代码执行失败, 或 SDK 未加载</td><td>先修报错, 再检查脚本地址</td></tr>
-            <tr><td>控制台正常, 网络有对方请求</td><td>浏览器侧上报已发出</td><td>再去对方后台确认收数</td></tr>
-            <tr><td>控制台正常, 网络没有对方请求</td><td>事件已触发, 但尚未调用对方上报, 或被浏览器拦截</td><td>检查回调里是否调用了对方方法, 以及广告拦截插件</td></tr>
-            <tr><td>对方后台没有数据</td><td>请求可能被拒, 或字段不符合对方要求</td><td>对照服务商文档检查 Pixel ID、事件名和必填参数</td></tr>
+            <tr><td data-guide="output">控制台打出事件名和 <code>event.data</code></td><td data-guide="ran">已订阅到 BestCheckout 事件，回调已执行</td><td data-guide="match">可以开始映射到对方 SDK</td></tr>
+            <tr><td data-guide="red">控制台有报错，网络没有对方请求</td><td data-guide="failed">代码执行失败，或 SDK 未加载</td><td data-guide="fix">先修报错，再检查脚本地址</td></tr>
+            <tr><td data-guide="sent">控制台正常，网络有对方请求</td><td data-guide="browser">浏览器侧上报已发出</td><td data-guide="confirm">再去对方后台确认收数</td></tr>
+            <tr><td data-guide="absent">控制台已输出事件，网络没有对方请求</td><td data-guide="blocked">事件已触发，但尚未调用对方上报，或被浏览器拦截</td><td data-guide="blocker">检查回调里是否调用了对方方法，以及广告拦截插件</td></tr>
+            <tr><td data-guide="missing">对方后台没有数据</td><td data-guide="reject">请求可能被拒，或字段不符合对方要求</td><td data-guide="compare">对照服务商文档检查 Pixel ID、事件名和必填参数</td></tr>
           </tbody>
         </table></div>
       </section>
 
       <section id="limits">
-        <h2>常见限制</h2>
+        <h2 data-guide="limits">常见限制</h2>
         <ul>
-          <li>自定义像素是浏览器代码. 仅使用服务商允许公开的标识, 不要粘贴私有 API 密钥或服务端令牌. 通过 <code>event.data</code> 取数, 不要从结账表单读取或发送支付卡信息.</li>
-          <li>只粘贴 JavaScript. HTML、图片像素、<code>&lt;noscript&gt;</code> 不能使用.</li>
-          <li>自定义像素运行在结账和购后页面, 不能读取店铺其他页面的 DOM, 也不能改结账表单.</li>
-          <li>加载第三方 SDK 前, 确认对方允许在结账页运行, 并遵守隐私与同意要求.</li>
-          <li>同一购买不要同时用广告数据渠道和自定义像素发给同一个 Pixel / 容器.</li>
-          <li>保存会替换当前版本. 如果不想发布修改, 请点击「取消」.</li>
-          <li>BestCheckout 不提供测试插件. 请用控制台、网络面板, 以及对方平台的实时事件报告做验收.</li>
+          <li data-guide="privacy">自定义像素是浏览器代码。仅使用服务商允许公开的标识，不要粘贴私有 API 密钥或服务端令牌。通过 <code>event.data</code> 取数，不要从结账表单读取或发送支付卡信息。</li>
+          <li data-guide="onlyJs">只粘贴 JavaScript。HTML、图片像素、<code>&lt;noscript&gt;</code> 不能使用。</li>
+          <li data-guide="dom">自定义像素运行在结账和购后页面，不能读取店铺其他页面的 DOM，也不能改结账表单。</li>
+          <li data-guide="consent">加载第三方 SDK 前，确认对方允许在结账页运行，并遵守隐私与同意要求。</li>
+          <li data-guide="twice">同一购买不要同时用广告数据渠道和自定义像素发给同一个 Pixel / 容器。</li>
+          <li data-guide="cancel">保存会替换当前版本。如果不想发布修改，请点击「取消」。</li>
+          <li data-guide="verify">BestCheckout 不提供测试插件。请用控制台、网络面板，以及对方平台的实时事件报告做验收。</li>
         </ul>
       </section>
     </article>
     <nav class="toc" aria-label="本页目录">
-      <strong>在本页</strong>
-      <a href="#add">添加自定义像素</a>
-      <a href="#events">可订阅的事件</a>
-      <a href="#one">订阅一个事件</a>
-      <a href="#many">同一目的地用一段代码</a>
-      <a href="#enable">保存即发布</a>
-      <a href="#test">测试</a>
-      <a href="#limits">常见限制</a>
+      <strong data-guide="toc">在本页</strong>
+      <a href="#add" data-guide="add">添加自定义像素</a>
+      <a href="#events" data-guide="events">可订阅的事件</a>
+      <a href="#one" data-guide="one">订阅一个事件</a>
+      <a href="#many" data-guide="many">同一目的地用一段代码</a>
+      <a href="#enable" data-guide="enable">保存即发布</a>
+      <a href="#test" data-guide="test">测试</a>
+      <a href="#limits" data-guide="limits">常见限制</a>
     </nav>
   </div>
-  <footer>BestCheckout 帮助中心. 截图来自当前本地原型 (Customer events / Add custom pixel).</footer>
+  <footer data-guide="footer">BestCheckout 帮助中心。配图为客户事件列表和添加自定义像素弹窗的示意图。</footer>
 </body>
 </html>

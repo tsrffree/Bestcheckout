@@ -309,7 +309,6 @@
         show_breakdown: true,
         show_extra: false,
         show_free_shipping: true,
-        alignment: 'stack_right',
       }),
       productBlock(prefix, 'accept', !!opts.hide_accept, {
         accept_text: acceptText,
@@ -831,7 +830,9 @@
       {
         id: prefix + '-hero', kind: 'checkout-offer-image', zone: 'progress',
         settings: {
-          image: '', desktop_width: 'fit', mobile_width: 'fit', align: 'center',
+          image: '', image_ratio: 'auto', image_height: 'fit', align: 'center',
+          desktop_width: 'custom', desktop_width_percent: 36,
+          mobile_width: 'custom', mobile_width_percent: 68,
           padding_more: true, padding_top: 16, padding_right: 24, padding_bottom: 16, padding_left: 24,
         },
       },
@@ -851,23 +852,34 @@
           : '<p>Don\'t miss this exclusive one-time offer to add <strong>{title}</strong> to your order at <mark>a special checkout price</mark>.</p>',
       }),
       mediaText(prefix, 'mid-copy', {
-        image_width: 30, content_position: 'center-center',
+        image_width: 30, content_position: 'middle-center',
         image_position: 'left',
         heading: downsell ? 'Why this smaller upgrade' : '',
         content: downsell ? '<p>Pair it with your order for <mark>premium quality and lasting results</mark>.</p>' :
           '<p><strong>{title}</strong> is designed to deliver <mark>premium quality and lasting results</mark>. Pair it with your order for the best experience.</p>',
         button_text: '',
       }),
-      staticSec(prefix, 'checklist', {
-        content_style: 'plainText',
-        icon: 'none',
-        text_alignment: 'left',
-        text_color: '#111827',
-        font_size: 15,
-        font_weight: '400',
-        heading: '',
-        content: '<ul><li><strong>Premium Quality</strong> Materials &amp; Ingredients</li><li><strong>Fast Results</strong> Noticeable Improvement</li><li><strong>Satisfaction</strong> Guaranteed or Money Back</li><li><strong>Free Shipping</strong> Included With Your Order</li><li><strong>Limited Time</strong> Special Offer Price</li><li><strong>Recommended</strong> By Our Customers</li></ul>',
-      }),
+      {
+        id: prefix + '-checklist', kind: 'checkout-trust-badges', zone: 'progress',
+        settings: {
+          content_mode: 'structured', heading: '', layout: 'vertical', per_row_mobile: 1,
+          icon_size: 24, background_color: 'transparent', border_color: 'transparent', text_color: '#111827',
+        },
+        blocks: [
+          '<b>Premium Quality</b> Materials &amp; Ingredients',
+          '<b>Fast Results</b> Noticeable Improvement',
+          '<b>Satisfaction</b> Guaranteed or Money Back',
+          '<b>Free Shipping</b> Included With Your Order',
+          '<b>Limited Time</b> Special Offer Price',
+          '<b>Recommended</b> By Our Customers',
+        ].map((html, i) => ({
+          id: prefix + '-benefit-' + i, kind: 'badge', hidden: false,
+          settings: {
+            icon_source: 'customImage', custom_image: 'online-store/assets/benefit-check.svg',
+            title: { html }, description: '',
+          },
+        })),
+      },
       {
         id: prefix + '-closing-divider', kind: 'checkout-offer-divider', zone: 'progress',
         settings: { color: '#72CDAA', thickness: 2, padding_top: 24, padding_bottom: 8 },
@@ -931,7 +943,11 @@
       },
       policyLinks(prefix),
     ];
-    sections.forEach(s=>{s.settings.tsl_one_role=s.id.slice(prefix.length+1);});
+    sections.forEach(s => {
+      const role = s.id.slice(prefix.length + 1);
+      // Only older saved sections need the legacy hero and checklist styling.
+      if (role !== 'hero' && role !== 'checklist') s.settings.tsl_one_role = role;
+    });
     sections.find(s=>s.kind==='media-with-text').blocks[0].settings.image='';
     return sections;
   }
