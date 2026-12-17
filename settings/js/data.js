@@ -47,8 +47,8 @@ window.DATA_SETTINGS = {
             headline: 'Thank you for your order!', copy: 'We’ve received your payment and your order is being prepared. We’ll send tracking details when it ships.', updatedAt: '2026-07-28' } },
         { code: 'checkout_refunded', name: 'Order refund', cls: 'Transactional', priority: 'P1',
           desc: 'Sent when a refund is approved for the customer.',
-          config: { enabled: false, subject: 'Refund notification', preheader: 'Total amount refunded: {{refund.amount}}. It may take up to 10 days for this refund to appear in your account.',
-            headline: 'Your order has been refunded', copy: 'Total amount refunded: {{refund.amount}}. It may take up to 10 days for this refund to appear in your account.', updatedAt: '' } },
+          config: { enabled: false, subject: 'Refund notification', preheader: 'Refund amount: {{refund.amount}}. It may take up to 10 days for this refund to appear in your account.',
+            headline: 'Your order has been refunded', copy: 'Refund amount: {{refund.amount}}. It may take up to 10 days for this refund to appear in your account.', updatedAt: '' } },
       ] },
       { key: 'marketing', label: 'Marketing emails', events: [
         { code: 'abandoned_checkout', name: 'Abandoned checkout', cls: 'Marketing', priority: 'P2',

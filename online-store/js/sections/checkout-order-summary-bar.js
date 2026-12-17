@@ -47,9 +47,10 @@
       const dShip = appliedList.reduce((t, c) => t + discountPart(c, 'shipping'), 0);
       const dProduct = appliedList.reduce((t, c) => t + discountPart(c, 'product'), 0);
       const discount = dProduct + dOrder + dShip;
-      const tax = snap ? (snap.tax || 0) : (mock.tax || 0);
+      const tax = snap ? (snap.tax || 0) : (OS.ckState.tipCheckout ? OS.ckState.tipCheckout.tax / 100 : mock.tax || 0);
       const addonTotal = (add.rows || []).reduce((t, r) => t + (+r.amount || 0), 0);
       const total = snap ? (snap.total != null ? snap.total : subtotal - discount + shipPrice + tax) : subtotal - discount + shipPrice + tax + addonTotal;
+      const totalText = (add.tipMoney || money)(total);
       const compareTotal = cart.reduce((t, l) => t + ((l.compareAt && l.compareAt > l.price ? l.compareAt : l.price) * l.qty), 0) + addonTotal;
 
       const collapsed = (s.mobile_default || 'collapsed') === 'collapsed';
@@ -83,7 +84,7 @@
           }).join('');
       }
       const trow = (lbl, val) => '<div class="ck-trow"><span class="lbl">' + esc(lbl) + '</span><span class="amt">' + val + '</span></div>';
-      const addonRows = (add.rows || []).map((r) => trow(r.label, money(r.amount))).join('');
+      const addonRows = (add.rows || []).map((r) => trow(r.label, r.tipPending ? '<span class="tip-skeleton" role="status" aria-label="Calculating tip"></span>' : money(r.amount))).join('');
       const productDiscountRow = dProduct > 0 ? trow('Product Discount', '−' + money(dProduct)) : '';
       const orderDiscountItems = appliedList.filter((item) => discountPart(item, 'order') > 0);
       const orderDiscountRows = orderDiscountItems.length
@@ -107,9 +108,9 @@
         productDiscountRow + orderDiscountRows +
         '<div class="ck-trow ck-shipping-main"><span class="lbl">Shipping</span><span class="amt">' + shippingAmount + '</span></div>' +
         shippingCodeRows +
-        trow('Taxes', money(tax)) +
+        (tax ? trow('Taxes', money(tax)) : '') +
         addonRows +
-        '<div class="ck-trow grand" style="color:' + totalColor + '"><span class="lbl">Total</span><span class="amt">' + money(total) + '</span></div>' +
+        '<div class="ck-trow grand" style="color:' + totalColor + '"><span class="lbl">Total</span><span class="amt">' + totalText + '</span></div>' +
       '</div>';
 
       const cmpTop = compareTotal > total ? '<s class="ck-sumbar-cmp">' + money(compareTotal) + '</s>' : '';
@@ -117,7 +118,7 @@
         '<button class="ck-sumbar-head" type="button" data-ck-sum-toggle>' +
           '<span class="ck-sumbar-title">' + esc(head) + '<span class="ck-sumbar-chev">▾</span></span>' +
           '<span class="ck-sumbar-amt">' + cmpTop +
-            '<span class="ck-sumbar-total" style="color:' + totalColor + '">' + money(total) + '</span>' +
+            '<span class="ck-sumbar-total" style="color:' + totalColor + '">' + totalText + '</span>' +
           '</span>' +
         '</button>' +
         '<div class="ck-sumbar-body"><div class="ck-lines">' + lines + '</div>' + couponHtml + totals + '</div>' +

@@ -3,6 +3,10 @@ window.I18N.extend({
   // ===================== ORDERS =====================
   // ---- page title ----
   "Orders": "订单",
+  "Simulation": "模拟订单",
+  "Tip": "小费",
+  "Simulate refund": "模拟退款",
+  "Available to refund": "剩余可退",
   "Abandoned checkouts": "未完成结账",
   "Abandoned checkout": "未完成结账",
   "Open": "未完成",

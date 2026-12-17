@@ -362,6 +362,23 @@
       '$ off': '金额折扣',
       'Manage the transactional messages your store sends automatically.': '管理店铺自动发送的事务邮件。',
       'Sender identity': '发件身份',
+      'Checkout settings': '结账设置',
+      'Tipping': '小费',
+      'Customers can choose between 3 presets or enter a custom amount': '顾客可以从 3 个预设比例中选择，或输入自定义金额',
+      'Show tipping options at checkout': '在结账时显示小费选项',
+      'Preset 1': '预设比例 1',
+      'Preset 2': '预设比例 2',
+      'Preset 3': '预设比例 3',
+      'Hide tipping options until customers choose to add a tip': '在顾客选择添加小费之前隐藏小费选项',
+      'Tips are a percentage of merchandise after product and order discounts, excluding shipping, tax, shipping insurance, and VIP.': '小费按折后商品金额计算，不含运费、税费、运费险和 VIP。',
+      'Enter at least one percentage.': '请至少输入一个预设比例。',
+      'Enter a percentage greater than 0 and up to 100.': '请输入大于 0 且不超过 100 的百分比。',
+      'Use at most 2 decimal places.': '预设比例最多保留两位小数。',
+      'Enter different percentages.': '请勿填写重复的预设比例。',
+      'Tipping turned on': '小费已开启',
+      'Tipping turned off': '小费已关闭',
+      'Tipping settings updated': '小费设置已更新',
+      'Could not save tipping settings.': '无法保存小费设置。',
       'Manage sender identity': '管理发件身份',
       'Verified': '已验证',
       'Reply-to': '回复地址',
@@ -4540,7 +4557,7 @@
     { title: 'Bundles', children: ['Bundle list', 'Create bundle', 'Edit bundle'] },
     { title: 'Subscriptions', children: ['Subscription list', 'Create subscription', 'Edit subscription', 'Contract list', 'Contract detail', 'Cancel contract', 'Retry payment'] },
     { title: 'Orders', children: ['Order list', 'Order detail', 'Refund', 'Note'] },
-    { title: 'Settings', children: ['Shopify connection', 'Checkout domain', 'Payment services', 'Ad data', 'Email notifications', 'Roles', 'Staff'] },
+    { title: 'Settings', children: ['Shopify connection', 'Checkout domain', 'Payment services', 'Ad data', 'Checkout settings', 'Roles', 'Staff'] },
   ];
   const ALL_LEAVES = PERM_TREE.reduce((a, p) => a.concat(p.children), []);
   let rolesData = [
@@ -5860,6 +5877,8 @@
     'checkout.recovery_url': '../hosted-checkout/index.html?token=rcv_1042_demo',
   };
   let nfPreviewEvent = '';
+  let previewReceipt = null;
+  const receiptMoney = cents => 'US$ ' + (cents / 100).toFixed(2);
   const NF_ITEMS = [
     {
       kind: 'bundle', name: 'Coffee Office Pack', qty: 1, originalPrice: 'US$ 69.97', price: 'US$ 55.98',
@@ -5970,6 +5989,17 @@
 
   // resolve a scalar merge tag against brand + sample data
   function nfResolve(key, b) {
+    if (previewReceipt) {
+      if (key === 'order.number') return previewReceipt.number;
+      if (key === 'customer.first_name') return 'Alanna';
+      if (key === 'customer.name') return 'Alanna Bogan';
+      if (key === 'refund.amount') {
+        // The local preview represents the latest refund, not the cumulative total.
+        const refund = previewReceipt.refunds.at(-1);
+        return receiptMoney(refund ? BCTips.refundCents(refund) : 0);
+      }
+      if (key === 'order.total') return receiptMoney(previewReceipt.total);
+    }
     if (key === 'store.name') return b.storeName;
     if (key === 'store.url') return 'lavender-labs.myshopify.com';
     if (key === 'store.contact_email') return b.contactEmail;
@@ -6059,6 +6089,24 @@
       return panel('Tracking number · ' + NF_SAMPLE['shipment.carrier'],
         '<div style="font-size:18px;font-weight:700;color:#1f2430;letter-spacing:.02em;margin-bottom:16px">' + NF_SAMPLE['shipment.tracking_number'] + '</div>' +
         '<a href="#" style="display:inline-block;background:' + color + ';color:#fff;font-size:14px;font-weight:600;text-decoration:none;padding:11px 22px;border-radius:8px">Track package</a>');
+    if (previewReceipt && tag === 'block.refund_summary') {
+      const order = previewReceipt;
+      const { net, refunded } = BCTips.amounts(order);
+      const items = order.lines.map(l => ({name:l.title, variant:l.variant, qty:l.qty, price:receiptMoney(BCTips.cents(l.price)*l.qty)}));
+      const shippingDiscount = order.discounts.reduce((n,d) => n + BCTips.cents(d.shipping || 0), 0);
+      const row = (name, amount, strong) => shopifyTotalRow(esc(name),receiptMoney(amount),strong);
+      return '<section class="nf-email-section nf-email-summary"><div class="nf-email-section-inner">' +
+        '<h3>Order summary</h3><div class="nf-email-product-list">' + shopifyItemsRows(items) + '</div>' +
+        '<div class="nf-email-totals">' + row('Subtotal',order.subtotal) +
+        (order.discount > shippingDiscount ? row('Discount',shippingDiscount-order.discount) : '') +
+        row('Shipping',order.shipping-shippingDiscount) + row('Taxes',order.tax) +
+        order.rows.map(r => row(r.label,BCTips.cents(r.amount))).join('') +
+        (order.tip ? row('Tip',order.tip) : '') + '</div><div class="nf-email-total-divider">' +
+        row('Total',order.total,true) +
+        order.refunds.map((r,i) => row('Refund #' + (i+1), -BCTips.refundCents(r))).join('') +
+          row('Total refunded',refunded) +
+        row('Total paid',net,true) + '</div></div></section>';
+    }
     if (tag === 'block.refund_summary')
       return '<section class="nf-email-section nf-email-summary nf-email-refund-summary"><div class="nf-email-section-inner">' +
         '<h3>Order summary</h3><div class="nf-email-product-list">' + shopifyItemsRows(NF_ITEMS) + '</div>' +
@@ -6109,7 +6157,7 @@
     const color = b.primaryColor || '#0066e6';
     const mobile = st.device === 'mobile';
     const width = mobile ? 360 : 600;
-    const orderNumber = st.eventCode === 'abandoned_checkout' ? '' : '<div class="nf-email-order-number">Order #' + esc(NF_SAMPLE['order.number']) + '</div>';
+    const orderNumber = st.eventCode === 'abandoned_checkout' ? '' : '<div class="nf-email-order-number">Order #' + esc(nfResolve('order.number',b)) + '</div>';
     return '<div class="email-card' + (mobile ? ' is-mobile' : '') + (st.eventCode === 'checkout_refunded' ? ' is-refund' : '') + '" style="width:' + width + 'px">' +
       '<div class="nf-email-header"><div class="nf-email-inner"><a href="#" class="nf-email-shop-name">' + esc(b.storeName || 'Your store') + '</a>' + orderNumber + '</div></div>' +
       '<div class="nf-email-body">' + nfExpand(st.body, b) + '</div>' +
@@ -6131,12 +6179,18 @@
     };
   }
   function nfUpdatePreview(ev) {
+    previewReceipt = window.BCTips && ev.code === 'checkout_refunded' ? BCTips.latest() : null;
     const b = D.notifications.brand;
     const st = nfReadForm(ev);
     const inbox = root.querySelector('#nf-inbox');
     if (inbox) inbox.innerHTML = '<span class="l">Subject:</span><span class="v">' + esc(nfText(st.subject, b)) + '</span>';
     const stage = root.querySelector('#nf-stage');
-    if (stage) { stage.innerHTML = nfCardHtml(b, st); nfFit(); }
+    if (stage) {
+      stage.innerHTML = previewReceipt && ev.code === 'checkout_refunded' && !previewReceipt.refunds.length
+        ? '<div class="muted">' + (window.I18N?.lang === 'zh' ? '此订单暂无退款。模拟退款后即可预览邮件。' : 'Simulate a refund on this order to preview the email.') + '</div>'
+        : nfCardHtml(b, st);
+      nfFit();
+    }
   }
   // scale the email card to fit the preview stage width (keeps a faithful layout)
   function nfFit() {
@@ -6156,6 +6210,113 @@
     if (notifSub === 'sender') return renderNotifSender();
     if (notifSub) { const f = nfFindEvent(notifSub); if (f && !f.group.locked) return renderNotifEditor(f.ev); notifSub = null; }
     return renderNotifList();
+  }
+
+  function tippingForm() {
+    const fields = [1, 2, 3].map(i => `
+      <label><span>Preset ${i}</span>
+        <span class="tip-input"><input type="text" inputmode="decimal" maxlength="5" aria-describedby="tip-error">
+          <span aria-hidden="true">%</span><span class="tip-count" aria-hidden="true"></span>
+        </span>
+      </label>`).join('');
+    return `<form class="tip-settings">
+      <div class="nf-name">Tipping</div>
+      <div class="nf-desc"><span>Tips are a percentage of merchandise after product and order discounts, excluding shipping, tax, shipping insurance, and VIP.</span> <span>Customers can choose between 3 presets or enter a custom amount</span></div>
+      <div class="tip-card">
+        <label class="tip-toggle"><span class="nf-main">Show tipping options at checkout</span>
+          <span class="nf-right">
+            <span class="tip-status" aria-hidden="true"></span>
+            <span class="set-switch"><input name="enabled" type="checkbox" role="switch"><span class="set-knob"></span></span>
+            <span class="nf-chev" aria-hidden="true" style="visibility:hidden">${I.chevR}</span>
+          </span>
+        </label>
+        <div class="tip-options" hidden>
+          <div class="tip-presets">${fields}</div>
+          <div role="alert" id="tip-error" hidden></div>
+          <label><input name="collapsed" type="checkbox"><span>Hide tipping options until customers choose to add a tip</span></label>
+        </div>
+      </div>
+    </form>`;
+  }
+
+  function bindTipping(form) {
+    const key = 'bc.tipping:' + currentShopifyStore().url;
+    const enabled = form.elements.enabled, collapsed = form.elements.collapsed;
+    const inputs = Array.from(form.querySelectorAll('.tip-input input'));
+    const error = form.querySelector('#tip-error');
+    const translate = text => window.I18N ? window.I18N.t(text) : text;
+    let saved = { enabled: !!window.BCTips?.demo, presets: ['10', '15', '20'], collapsed: true };
+    try {
+      const stored = JSON.parse(localStorage.getItem(key));
+      if (Array.isArray(stored?.presets) && stored.presets.length === 3) saved = stored;
+    } catch (_) { /* Local storage may be unavailable in private browsing. */ }
+
+    const toggle = enabled.closest('.set-switch');
+    const status = form.querySelector('.tip-status');
+    function refresh() {
+      if (!status.firstChild || toggle.classList.contains('on') !== enabled.checked) {
+        toggle.classList.toggle('on', enabled.checked);
+        status.innerHTML = nfStatusPill({ enabled: enabled.checked });
+        if (window.I18N) window.I18N.apply(status);
+      }
+      form.querySelector('.tip-options').hidden = !enabled.checked;
+      const presets = inputs.map(input => input.value.trim());
+      const seen = new Set();
+      let message = '';
+      inputs.forEach((input, i) => {
+        input.parentElement.querySelector('.tip-count').textContent = input.value.length + '/5';
+        const value = presets[i], amount = Number(value);
+        let problem = '';
+        if (enabled.checked && value) {
+          if (!/^\d+(\.\d+)?$/.test(value) || amount <= 0 || amount > 100) problem = 'Enter a percentage greater than 0 and up to 100.';
+          else if (/\.\d{3,}$/.test(value)) problem = 'Use at most 2 decimal places.';
+          else if (seen.has(amount)) problem = 'Enter different percentages.';
+          seen.add(amount);
+        }
+        if (enabled.checked && i === 0 && !presets.some(Boolean)) problem = 'Enter at least one percentage.';
+        input.setAttribute('aria-invalid', String(!!problem));
+        if (!message) message = problem;
+      });
+      error.hidden = !message;
+      error.textContent = message ? translate(message) : '';
+      return message || !enabled.checked ? saved.presets : presets;
+    }
+    function restore() {
+      enabled.checked = saved.enabled;
+      collapsed.checked = saved.collapsed;
+      inputs.forEach((input, i) => { input.value = saved.presets[i]; });
+      refresh();
+    }
+    let timer;
+    function applyTipping() {
+      clearTimeout(timer);
+      if (!form.isConnected) return;
+      const next = { enabled: enabled.checked, presets: refresh(), collapsed: collapsed.checked };
+      const toggled = next.enabled !== saved.enabled;
+      if (!toggled && next.collapsed === saved.collapsed && next.presets.every((v, i) => v === saved.presets[i])) return;
+      try { localStorage.setItem(key, JSON.stringify(next)); }
+      catch (_) {
+        restore();
+        return toast(translate('Could not save tipping settings.'), 'error');
+      }
+      saved = next;
+      if (!next.enabled) restore();
+      toast(translate(toggled ? (next.enabled ? 'Tipping turned on' : 'Tipping turned off') : 'Tipping settings updated'));
+    }
+    form.onchange = applyTipping;
+    form.oninput = event => {
+      if (event.target.type !== 'text') return;
+      refresh();
+      clearTimeout(timer);
+      if (error.hidden) timer = setTimeout(applyTipping, 500);
+    };
+    form.onkeydown = event => {
+      if (event.key !== 'Enter') return;
+      event.preventDefault();
+      if (event.target === enabled) return enabled.click();
+      applyTipping();
+    };
+    restore();
   }
 
   function renderNotifList() {
@@ -6195,7 +6356,8 @@
 
     paint(
       '<style>' + NOTIF_STYLES + '</style>' +
-      pageHead('Notifications', 'Manage the transactional messages your store sends automatically.') +
+      pageHead('Checkout settings') +
+      '<div class="nf-name">Notifications</div><div class="nf-desc mb-4">Manage the transactional messages your store sends automatically.</div>' +
       '<div class="nf-sender-card mb-4">' +
         '<div class="nf-sender-ico">' + I.globe + '</div>' +
         '<div class="nf-main"><div class="nf-name">Sender identity ' + senderStatus + '</div>' +
@@ -6203,10 +6365,11 @@
           '<div class="nf-desc">' + senderDescription + '</div></div>' +
         '<button class="btn btn-default" data-sender-open>Manage sender identity</button>' +
       '</div>' +
-      groupsHtml,
+      groupsHtml + tippingForm(),
       false
     );
 
+    bindTipping(root.querySelector('.tip-settings'));
     root.querySelectorAll('[data-nf-toggle]').forEach((el) => el.onclick = (e) => {
       e.stopPropagation();
       const f = nfFindEvent(el.getAttribute('data-nf-toggle')); if (!f) return;
@@ -6215,7 +6378,10 @@
       c.enabled = !c.enabled;
       if (f.ev.delivery) f.ev.delivery.autoSend = c.enabled;
       toast(c.enabled ? f.ev.name + ' turned on' : f.ev.name + ' turned off');
-      renderNotifList();
+      const row = el.closest('.nf-right');
+      row.querySelector('.pill').outerHTML = nfStatusPill(c);
+      el.classList.toggle('on', c.enabled);
+      if (window.I18N) window.I18N.apply(row);
     });
     root.querySelectorAll('[data-edit]').forEach((el) => el.onclick = () => { notifEditorMode = 'preview'; location.hash = '#/settings/notifications/' + encodeURIComponent(el.getAttribute('data-edit')); });
     const senderOpen = root.querySelector('[data-sender-open]');
@@ -6628,6 +6794,24 @@
   }
 
   const NOTIF_STYLES = `
+  .tip-settings { border-top: 1px solid var(--hair); padding-top: 20px; font-size: 13px; }
+  .tip-settings [hidden] { display: none; }
+  .tip-card { background: white; border: 1px solid var(--hair); border-radius: 12px; margin-top: 12px; padding: 16px; }
+  .tip-card label { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+  .tip-options input[type=checkbox] { width: 16px; height: 16px; flex: none; margin: 0; accent-color: var(--ink); }
+  .tip-status { display: inline-flex; }
+  .tip-toggle .set-switch { position: relative; }
+  .tip-toggle input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; z-index: 1; }
+  .tip-toggle .set-switch:focus-within { outline: 2px solid var(--brand); outline-offset: 2px; }
+  .tip-options { background: var(--panel); padding: 14px; margin-top: 12px; border-radius: 9px; }
+  .tip-presets { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px; margin-bottom: 16px; }
+  .tip-presets label { display: grid; gap: 6px; min-width: 0; cursor: text; }
+  .tip-input { display: flex; align-items: center; gap: 6px; background: white; border: 1px solid var(--hair); border-radius: 8px; padding: 0 10px; color: var(--ink-muted); }
+  .tip-input:focus-within { border-color: var(--brand); }
+  .tip-input input { width: 0; flex: 1; min-width: 0; height: 34px; padding: 0; font: inherit; color: var(--ink); border: none; outline: none; }
+  .tip-input:has([aria-invalid=true]) { border-color: #b42318; }
+  #tip-error { color: #b42318; margin-bottom: 12px; }
+  @media(max-width: 600px) { .tip-presets { grid-template-columns: 1fr; } }
   .nf-group { margin-bottom: 22px; }
   .nf-group:last-child { margin-bottom: 0; }
   .nf-group-h { display: flex; align-items: center; gap: 8px; font-size: 11.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--ink-muted); margin: 0 2px 8px; }

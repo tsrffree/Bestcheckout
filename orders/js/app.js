@@ -33,6 +33,7 @@
   // outcome the merchant needs to act on, rather than the implementation detail
   // of the write-back job.
   const SHOPIFY_SYNC_STATUS = {
+    simulation: { text: 'Simulation', cls: 'pill-gray' },
     in_shopify:    { text: 'In Shopify',          cls: 'pill-green' },
     sending:       { text: 'Sending to Shopify',  cls: 'pill-orange' },
     attention:     { text: 'Needs attention',     cls: 'pill-red' },
@@ -76,10 +77,12 @@
   // Paid BestCheckout orders appear here. Unpaid Hosted Checkout orders are
   // Abandoned checkouts in this workspace. Shopify native abandoned checkouts stay in Shopify.
   function paidBestCheckoutOrders() {
-    return (D.ORDERS || []).filter((o) => isBestCheckoutOrder(o) && o.payment_status === 'paid');
+    const previews = window.BCTips ? BCTips.orders().map(tipDetail) : [];
+    return previews.concat(D.ORDERS || []).filter((o) => isBestCheckoutOrder(o) && o.payment_status === 'paid');
   }
 
   function shopifySyncState(o) {
+    if (o?.preview) return { key: 'simulation', detail: 'Local preview only' };
     if (o && o.order_origin === 'subscription_renewal') {
       return { key: 'subscription_history', detail: 'This recurring charge is managed by its subscription contract. Shopify fulfillment is not recorded on this billing history entry.' };
     }
@@ -361,7 +364,7 @@
   // shipping-address popover (table.tsx renderShippingAddressDetail)
   function openShipPopover(anchor, id) {
     closePops();
-    const o = D.ORDERS.find((r) => String(r.order_id) === String(id));
+    const o = paidBestCheckoutOrders().find((r) => String(r.order_id) === String(id));
     if (!o) return;
     const s = o.shipping || {};
     const lines = [];
@@ -503,12 +506,36 @@
     };
   }
 
+  function tipDetail(order) {
+    const snap = BCTips.snapshot(order);
+    const status = snap.totalPaid ? 'to_ship' : 'refund';
+    const method = 'Visa ···· 4242';
+    return {
+      preview: order, order_id: order.number, order_sn: order.number, order_status: status, status,
+      source: 'BestCheckout', order_type: 0, payment_status: 'paid', paid: 1, payment_method: method,
+      payment: { method, processor: 'Simulation', refund: snap.refunded ? (snap.totalPaid ? 'Partially refunded' : 'Fully refunded') : '' },
+      user: { nickname: 'Alanna Bogan' }, create_time: order.time, pay_time: order.time,
+      shipping: { first_name: 'Alanna', last_name: 'Bogan', name: 'Alanna Bogan', email: 'alanna.bogan@example.com',
+        country: 'United States', city: 'Washington', detail: '1600 Pennsylvania Avenue NW', province: 'DC', post_code: '20500' },
+      total: snap.total, paid_amount: snap.totalPaid, refunded_amount: snap.refunded,
+      subtotal: snap.subtotal, shipping_fee: snap.shipping, tip_amount: snap.tip,
+      order_discounts: snap.discounts.filter(d => d.order || d.product).map(d => ({name:d.code, amount:(d.order || 0) + (d.product || 0)})),
+      shipping_discounts: snap.discounts.filter(d => d.shipping).map(d => ({name:d.code, amount:d.shipping})),
+      total_num: snap.lines.reduce((n,l) => n + (l.bundleItems || [l]).reduce((sum,i) => sum + i.qty, 0), 0),
+      items: snap.lines.map(l => ({ title:l.title, sku:l.variant, qty:l.qty, image:l.image || 'assets/brand-mark.svg',
+        unit_price:l.price, line_total:l.price*l.qty, product_price:l.price*l.qty, discounts:[] })),
+      timeline: [{ label:'Simulated payment · ' + money(snap.total), time:order.time }].concat(order.refunds.map(r => ({
+        label:'Refund ' + money(BCTips.refundCents(r)/100) + ' · ' + r.reason, time:r.time
+      })))
+    };
+  }
   function renderDetail(id) {
     const listOrder = (D.ORDERS || []).find((row) => String(row.order_id) === String(id) || String(row.order_sn) === String(id));
     if (listOrder && !isBestCheckoutOrder(listOrder)) { renderMissing(id); return; }
     const stored = D.DETAILS[id] || D.DETAILS[Number(id)];
     const byOrderNumber = stored ? null : Object.keys(D.DETAILS).map((key) => D.DETAILS[key]).find((row) => String(row.order_sn) === String(id));
-    const o = stored || byOrderNumber || subscriptionOrderDetail(id);
+    const preview = window.BCTips && (id === 'tipping' ? BCTips.latest() : /^TIP\d+$/.test(id) && BCTips.latest(id));
+    const o = preview ? tipDetail(preview) : stored || byOrderNumber || subscriptionOrderDetail(id);
     if (!o) { renderMissing(id); return; }
 
     // Action visibility mirrors BestShopio: refund stays on paid orders until
@@ -770,6 +797,9 @@
     } else {
       body += row('Shipping', shipFee > 0 ? money(shipFee) : 'FREE');
     }
+    if (o.preview?.tax) body += row('Taxes', money(o.preview.tax / 100));
+    for (const extra of o.preview?.rows || []) body += row(esc(extra.label), money(extra.amount));
+    if (o.tip_amount) body += row('Tip', money(o.tip_amount));
     body += row('Total', money(o.total), { border: true, bold: true });
     if ((o.total_savings || 0) > 0) body += row('TOTAL SAVINGS ' + money(o.total_savings), '', { sub: true });
     if ((o.refunded_amount || 0) > 0) body += row('Refunded', '-' + money(o.refunded_amount), { sub: true });
@@ -945,6 +975,12 @@
   }
 
   function integrationCard(o) {
+    if (o.preview) {
+      const link = (path, label) => '<a class="btn btn-default" target="_blank" rel="noopener" href="' + esc(BCTips.link(path, o.order_sn)) + '">' + label + '</a>';
+      return cardOpen('Simulation') + '<div style="display:flex;flex-wrap:wrap;gap:8px">' +
+        link('online-store/edit/aura/thankyou?from=bestcheckout', 'Order status') +
+        (o.refunded_amount ? link('settings/notifications/checkout_refunded', 'Order refund') : '') + '</div></div>';
+    }
     const state = shopifySyncState(o);
     const shopifyId = o.shopify_order_id ? esc(o.shopify_order_id) : '--';
     const shopifyUrl = state.key === 'in_shopify' ? shopifyAdminOrderUrl(o) : '';
@@ -1139,21 +1175,36 @@
 
   // Refund modal (RefundOrderModal.tsx): Refund amount + Reason for refund, ok=Save
   function openRefundModal(o) {
+    const balance = o.preview && BCTips.amounts(o.preview);
     const body =
       '<div class="mb-3"><label class="ctrl-label" style="text-transform:none">Refund amount <span style="color:var(--err)">*</span></label>' +
         '<div style="position:relative;margin-top:4px"><span class="muted" style="position:absolute;left:12px;top:8px">$</span>' +
-        '<input class="input" id="rf-amt" type="number" step="0.01" min="0" placeholder="0.00" style="padding-left:24px" /></div></div>' +
+        '<input class="input" id="rf-amt" type="number" step="0.01" min="0" placeholder="0.00" style="padding-left:24px" /></div>' +
+        (balance ? '<small class="muted"><span>Available to refund</span>: ' + money(balance.net/100) + '</small>' : '') + '</div>' +
       '<div><label class="ctrl-label" style="text-transform:none">Reason for refund <span style="color:var(--err)">*</span></label>' +
         '<input class="input" id="rf-reason" placeholder="Please enter Refund reason" style="margin-top:4px" />' +
         '<div class="muted" style="font-size:12px;margin-top:6px">Only you and other staff can see this reason</div></div>' +
       '<div id="rf-err" style="color:var(--err);font-size:12px;margin-top:8px;display:none"></div>';
-    modal({
-      title: 'Refund', width: 520, okText: 'Save',
+    const { m } = modal({
+      title: 'Refund', width: 520, okText: balance ? 'Simulate refund' : 'Save',
       body,
       onOk: (m, close) => {
         const amt = Number(m.querySelector('#rf-amt').value);
         const reason = m.querySelector('#rf-reason').value.trim();
         const e = m.querySelector('#rf-err');
+        if (balance) {
+          const parts = validate();
+          if (!parts) return;
+          if (!reason || !BCTips.refund(o.preview, parts.amount, reason, mockTimestamp())) {
+            e.textContent = window.I18N?.lang === 'zh' ? '请填写原因并核对剩余可退金额。' : 'Enter a reason and check the available balance.';
+            e.style.display = 'block';
+            return;
+          }
+          close();
+          renderDetail(o.order_id);
+          toast('Refund issued');
+          return;
+        }
         if (!amt || amt <= 0) { e.textContent = 'Please enter Refund amount'; e.style.display = 'block'; return; }
         if (amt > o.paid_amount + 0.001) { e.textContent = 'Refund cannot exceed the paid amount (' + money(o.paid_amount) + ').'; e.style.display = 'block'; return; }
         if (!reason) { e.textContent = 'Please enter Refund reason'; e.style.display = 'block'; return; }
@@ -1174,6 +1225,23 @@
         toast('Refund issued');
       },
     });
+    if (!balance) return;
+    function validate() {
+      const amount = m.querySelector('#rf-amt');
+      const total = BCTips.cents(amount.value);
+      const zh = window.I18N?.lang === 'zh';
+      const message = (!amount.validity.valid || !total || total > balance.net)
+        ? (zh ? '请输入可退范围内的有效金额。' : 'Enter an amount within the available balance.')
+        : '';
+      const error = m.querySelector('#rf-err');
+      error.textContent = message;
+      error.style.display = message ? 'block' : 'none';
+      m.querySelector('[data-ok]').disabled = !!message;
+      return message ? null : { amount: total };
+    }
+    m.oninput = validate;
+    m.querySelector('[data-ok]').disabled = true;
+    if (window.I18N) window.I18N.apply(m);
   }
 
   // Verify order modal (VerifyOrderButton.tsx): Order/Code header + product table + qty, ok=Verify

@@ -301,6 +301,7 @@
     'Payment services': '支付服务',
     'Checkout preferences': '结账偏好设置',
     'Checkout domain': '结账域名',
+    'Checkout settings': '结账设置',
     'Email notifications': '邮件通知',
     'AI and MCP': 'AI 与 MCP',
     'AI & MCP': 'AI & MCP',

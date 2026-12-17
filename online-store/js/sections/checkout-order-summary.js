@@ -239,6 +239,7 @@
       const tax = snap ? (snap.tax || 0) : (taxBlock ? (mock.tax || 0) : 0);
       const addonTotal = (add.rows || []).reduce((t, r) => t + (+r.amount || 0), 0);
       const total = snap ? (snap.total != null ? snap.total : subtotal - discount + shipPrice + tax) : subtotal - discount + shipPrice + tax + addonTotal;
+      const totalText = (add.tipMoney || money)(total);
       const itemCount = cart.reduce((t, l) => {
         if (l.bundle && l.bundleItems && l.bundleItems.length) {
           return t + l.bundleItems.reduce((sum, item) => sum + (+item.qty || 1), 0);
@@ -322,7 +323,9 @@
       };
       const sub = find('subtotal'), dis = find('discount'), shp = find('shipping'), tx = find('tax'), tot = find('total');
       const savingsLine = savings > 0 ? '<div class="ck-savings">' + TAG + '<span>Total savings ' + money(savings) + '</span></div>' : '';
-      const addonRows = (add.rows || []).map((r) => '<div class="ck-trow ck-addon"><span class="lbl">' + esc(r.label) + '</span><span class="amt">' + money(r.amount) + '</span></div>').join('');
+      const summaryRows = snap ? (snap.extraRows || []).slice() : (add.rows || []);
+      if (snap?.tip) summaryRows.push({label: 'Tip', amount: snap.tip});
+      const addonRows = summaryRows.map((r) => '<div class="ck-trow ck-addon"><span class="lbl">' + esc(r.label) + '</span><span class="amt">' + (r.tipPending ? '<span class="tip-skeleton" role="status" aria-label="Calculating tip"></span>' : money(r.amount)) + '</span></div>').join('');
       // Shopify-style grouping: Order Discount is a heading followed by each code and
       // its amount; Shipping shows gross → net, followed by each shipping code.
       const productDiscountRow = dProduct > 0
@@ -359,9 +362,11 @@
         row(sub, money(subtotal), { suffix: ' <span class="ck-itemc">· ' + itemCount + ' items</span>' }) +
         discountHtml +
         shippingHtml +
-        (taxBlock && !snap ? row(tx, money(tax)) : '') +
+        (taxBlock && !snap ? row(tx, money(tax)) : snap?.extraRows && tax ? '<div class="ck-trow"><span>Taxes</span><span>' + money(tax) + '</span></div>' : '') +
         addonRows +
-        blk(tot.id, '<div class="ck-trow grand" style="color:' + totalColor + '"><span class="lbl">' + esc(blockLabel(tot.settings || {}, 'Total')) + '</span><span class="amt"><span class="cur">' + esc(cur) + '</span>' + money(total) + '</span></div>', sel === tot.id) +
+        blk(tot.id, '<div class="ck-trow grand" style="color:' + totalColor + '"><span class="lbl">' + esc(blockLabel(tot.settings || {}, 'Total')) + '</span><span class="amt"><span class="cur">' + esc(cur) + '</span>' + totalText + '</span></div>', sel === tot.id) +
+        (snap?.refunded ? '<div class="ck-trow"><span>Refunded</span><span>−' + money(snap.refunded) + '</span></div>' +
+          '<div class="ck-trow"><strong>Net paid</strong><strong>' + money(snap.totalPaid) + '</strong></div>' : '') +
         savingsLine +
       '</div>';
 
@@ -394,7 +399,7 @@
               '<span class="ck-msum-items ck-when-collapsed">' + itemCount + ' items</span>' +
             '</div>' +
             '<div class="ck-msum-amt">' +
-              '<span class="amt" style="color:' + totalColor + '"><span class="cur">' + esc(cur) + '</span>' + money(total) + ' <span class="ck-chev">▾</span></span>' +
+              '<span class="amt" style="color:' + totalColor + '"><span class="cur">' + esc(cur) + '</span>' + totalText + ' <span class="ck-chev">▾</span></span>' +
               savLine +
             '</div>' +
             '<span class="ck-chev-exp ck-when-expanded">▾</span>' +

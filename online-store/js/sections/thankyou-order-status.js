@@ -36,9 +36,9 @@
         : (snap.confirmationNumber ? '#' + snap.confirmationNumber : '');
       const conf = (s.show_confirmation_number !== false && confirmationValue)
         ? '<div class="tyos-conf">Confirmation ' + esc(confirmationValue) + '</div>' : '';
-      const successText = orderCount > 1 && s.success_message === 'Your order is confirmed'
+      const successText = snap.refunded ? (snap.totalPaid ? 'Your order was partially refunded' : 'Your order was refunded') : orderCount > 1 && s.success_message === 'Your order is confirmed'
         ? 'Your orders are confirmed' : s.success_message;
-      const emailText = orderCount > 1 && s.email_message === "You'll receive a confirmation email soon"
+      const emailText = snap.refunded ? 'Refunded: ' + OS.money(snap.refunded) : orderCount > 1 && s.email_message === "You'll receive a confirmation email soon"
         ? "You'll receive " + orderCount + ' confirmation emails soon' : s.email_message;
       const card = successText
         ? '<div class="tyos-card">' +

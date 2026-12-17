@@ -838,7 +838,7 @@
         const img = ((D.SAMPLE || {}).IMG) || {};
         const image = cfg.image || (isVip ? img.svcVip : img.svcShip) || '';
         const key = isVip ? 'vip' : 'insurance';
-        lines.push({ id: key + ':' + s.id, title: title, variant: '', qty: 1, price: price, compareAt: 0, image: image, addon: true });
+        lines.push({ id: key + ':' + s.id, title: title, variant: '', qty: 1, price: price, compareAt: 0, image: image, addon: true, excludeFromTipBase: true });
       } else if (s.kind === 'checkout-product-upsell') {
         const explicit = st.items || {};
         const vmap = st.variants || {};
@@ -1850,6 +1850,10 @@
   }
   function thankyouSnapshot() {
     const snap = clone(D.THANKYOU_SNAPSHOT || {});
+    if (window.BCTips && (BCTips.demo || OS.ckState.tipReceipt)) {
+      const receipt = BCTips.latest(OS.ckState.tipReceipt);
+      if (receipt) return Object.assign(snap, BCTips.snapshot(receipt));
+    }
     const accepted = Array.isArray(OS.ckState['post-purchase-accepted-lines'])
       ? clone(OS.ckState['post-purchase-accepted-lines']) : [];
     const offerFlow = (OS.ckState || {})['post-purchase-offer-flow'] || {};
@@ -1909,11 +1913,175 @@
   // Fixed two-column layout on PC (form + summary); single column on mobile with a
   // collapsed Order Summary on top (PRD §7). Each component is still a selectable
   // `.os-sec`, so the shared wireCanvas()/hydrate() pipeline works unchanged.
+  function parseCustomTip(text) {
+    const value = text.trim();
+    return /^(?:\d+(?:\.\d{0,2})?|\.\d{1,2})$/.test(value) ? BCTips.cents(value) : NaN;
+  }
+  function tippingMarkup(secs) {
+    const api = window.BCTips;
+    if (!api) return '';
+    const settings = api.settings();
+    const mock = D.CHECKOUT_MOCK;
+    const state = OS.ckState;
+    const lines = mock.cart.concat(CK_ADDONS.lines);
+    const discounts = state['ck-coupons'] || [];
+    const sum = field => discounts.reduce((n, d) => n + api.cents(d[field] || 0), 0);
+    const subtotal = lines.reduce((n, l) => n + api.cents(l.price) * l.qty, 0);
+    // Percent base is merchandise after product and order discounts.
+    // Shipping, tax, shipping insurance, and VIP stay in the payable total.
+    const merchandise = lines.reduce((n, l) => n + (l.excludeFromTipBase ? 0 : api.cents(l.price) * l.qty), 0);
+    const base = Math.max(0, merchandise - sum('product') - sum('order'));
+    const ship = mock.shippingMethods.find(s => s.id === (state['ck-shipping']?.id || mock.selectedShipping)) || mock.shippingMethods[0];
+    const shipping = api.cents(ship.price);
+    const discount = merchandise - base + sum('shipping');
+    const tax = secs.find(s => s.kind === 'checkout-order-summary')?.blocks?.some(b => b.kind === 'tax') ? api.cents(mock.tax) : 0;
+    const rows = CK_ADDONS.rows.slice();
+    const active = settings.enabled && base > 0 && !lines.some(l => l.subscription);
+    const limit = Math.min(base, 100000);
+    const amount = p => Math.min(limit, Math.round(base * Math.round(Number(p) * 1000) / 100000));
+    const presets = settings.presets.filter(Boolean);
+    if (!active || (state.tipChoice?.percent && !presets.includes(state.tipChoice.percent))) {
+      state.tipChoice = {};
+      state.tipPending = null;
+    }
+    const choice = state.tipChoice || (state.tipChoice = {});
+    if (choice.custom > limit) { choice.custom = 0; choice.error = true; }
+    // Pending changes keep the last payable total visible, never payable, until
+    // both summary surfaces can commit the same new amount.
+    const pending = state.tipPending;
+    const tip = pending ? pending.previous : choice.percent ? amount(choice.percent) : choice.custom || 0;
+    const tipMoney = n => '$' + n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+    CK_ADDONS.tipMoney = active ? tipMoney : null;
+    const total = subtotal - discount + shipping + tax + tip + rows.reduce((n,r) => n + api.cents(r.amount), 0);
+    state.tipLimit = limit;
+    state.tipCheckout = { lines, discounts, subtotal, shipping, method: ship.name, discount, tax, rows, tip, total };
+    if (!active) return '';
+    if (tip || pending) CK_ADDONS.rows.push({ label: 'Tip', amount: tip / 100, tipPending: !!pending });
+    const busy = !!pending?.submit;
+    const draft = choice.text || '';
+    const disabled = busy || !draft.trim() || parseCustomTip(draft) === choice.custom;
+    const action = choice.custom ? 'Update' : 'Add';
+    const option = (id, label, selected) => `<button type="button" data-tip-option="${esc(id)}" aria-pressed="${!!selected}">${label}</button>`;
+    const buttons = presets.map(p => option(p, `${esc(p)}%<small>${tipMoney(amount(p)/100)}</small>`, choice.percent === p)).join('') +
+      option('other', 'Other', choice.other) + (settings.collapsed ? '' : option('none', 'None', !choice.open));
+    return `<section class="cksec ck-tipping">
+      <h2 class="ck-h">Add tip</h2>
+      <div class="tip-box">
+        <label>${settings.collapsed ? `<input type="checkbox" data-tip-expand ${choice.open ? 'checked' : ''}>` : ''}Show your support for the team at ${esc(api.store().name)}</label>
+        ${settings.collapsed && !choice.open ? '' : `<div class="tip-body"><div class="tip-buttons">${buttons}</div>
+          ${choice.other ? `<div class="tip-custom">
+            <label class="tip-field"><span class="tip-label">Custom tip</span><span class="tip-currency">$</span>
+              <input inputmode="decimal" aria-label="Custom tip" aria-describedby="ck-tip-error" aria-invalid="${!!choice.error}" placeholder=" " value="${esc(draft)}" ${busy ? 'readonly' : ''}></label>
+            <button type="button" data-tip-apply aria-busy="${busy}" aria-label="${busy ? action === 'Add' ? 'Adding…' : 'Updating…' : action}" ${disabled ? 'disabled' : ''}>${action}</button></div>
+          <div role="alert" id="ck-tip-error" ${choice.error ? '' : 'hidden'}>Enter a tip of ${tipMoney(limit/100)} or less.</div>` : ''}
+          ${tip && (choice.percent || choice.custom) ? '<div class="tip-thanks">Thank you, we appreciate it.</div>' : ''}</div>`}
+      </div></section>`;
+  }
+
+  function wireTipping(frame) {
+    const box = frame.querySelector('.ck-tipping');
+    const cta = frame.querySelector('[data-ck-cta]');
+    const state = OS.ckState;
+    if (state.tipPending && cta) {
+      cta.disabled = true;
+      cta.classList.add('loading');
+      cta.setAttribute('aria-busy', 'true');
+    }
+    if (box) {
+      const refreshTip = () => {
+        const summaries = () => document.querySelectorAll('#os-frame [data-ck-summary]');
+        const collapsed = Array.from(summaries(), node => node.classList.contains('collapsed'));
+        refreshCanvas();
+        summaries().forEach((node,i) => {
+          if (i < collapsed.length) node.classList.toggle('collapsed', collapsed[i]);
+        });
+      };
+      const choose = (next, submit = false) => {
+        const previous = state.tipCheckout.tip;
+        state.tipChoice = next;
+        if (!submit && !next.percent && !previous) {
+          state.tipPending = null;
+          refreshTip();
+          return;
+        }
+        const request = state.tipPending = { previous, submit };
+        refreshTip();
+        setTimeout(() => {
+          // An insurance or coupon change replaces the DOM, not this request.
+          // A new selection, however, must supersede the old request.
+          if (OS.ckState !== state || state.tipPending !== request) return;
+          state.tipPending = null;
+          if (submit) {
+            const value = next.text.trim();
+            const custom = parseCustomTip(value);
+            if (!Number.isFinite(custom) || custom < 1 || custom > state.tipLimit) {
+              state.tipChoice = { open:true, other:true, error:true };
+            } else {
+              state.tipChoice = { open:true, other:true, text:value, custom };
+            }
+          }
+          if (!ED || !isCheckout() || ED.checkoutPage !== 'checkout') return;
+          const focused = document.activeElement?.matches('.tip-custom input');
+          const caret = focused && document.activeElement.selectionStart;
+          refreshTip();
+          const field = document.querySelector('#os-frame .tip-custom input');
+          if (field && (focused || state.tipChoice.error)) {
+            field.focus({preventScroll:true});
+            if (focused) field.setSelectionRange(caret,caret);
+          }
+        }, 600);
+      };
+      const expand = box.querySelector('[data-tip-expand]');
+      if (expand) expand.onchange = () => choose({ open: expand.checked });
+      box.querySelectorAll('[data-tip-option]').forEach(button => button.onclick = () => {
+        const value = button.dataset.tipOption;
+        if (value === 'other') {
+          if (!state.tipChoice.other) choose({ open: true, other: true });
+        } else choose(value === 'none' ? {} : { open: true, percent: value });
+      });
+      const input = box.querySelector('.tip-custom input');
+      if (input) {
+        const button = box.querySelector('[data-tip-apply]');
+        input.oninput = () => {
+          state.tipChoice.text = input.value;
+          state.tipChoice.error = false;
+          input.removeAttribute('aria-invalid');
+          box.querySelector('[role=alert]').hidden = true;
+          button.disabled = !input.value.trim() || parseCustomTip(input.value) === state.tipChoice.custom;
+        };
+        const apply = () => {
+          if (!button.disabled) choose({ ...state.tipChoice, text:input.value, error:false }, true);
+        };
+        button.onclick = apply;
+        input.onkeydown = event => { if (event.key === 'Enter') { event.preventDefault(); apply(); } };
+      }
+    }
+    if (!cta || !window.BCTips || (!box && !BCTips.demo)) return;
+    cta.addEventListener('click', event => {
+      event.preventDefault();
+      event.stopPropagation();
+      const input = box?.querySelector('.tip-custom input');
+      if (state.tipPending) return;
+      if (input && ((input.value.trim() ? parseCustomTip(input.value) : 0) !== (state.tipChoice.custom || 0) || state.tipChoice.error)) {
+        input.focus();
+        return toast('Apply a valid tip or remove it before continuing.');
+      }
+      const order = BCTips.checkout(OS.ckState.tipCheckout);
+      OS.ckState.tipReceipt = order.number;
+      toast('Simulated payment only. No charge was made.');
+      goCheckoutPage('thankyou');
+      if (BCTips.demo && !ED.previewOnly) history.replaceState(null, '', BCTips.link(location.hash.slice(2), order.number));
+      const scroll = document.getElementById('os-cscroll');
+      if (scroll) scroll.scrollTop = 0;
+    });
+  }
+
   function checkoutCanvasHtml() {
     const tk = ED.theme.checkout.settings; const mob = ED.device === 'mobile';
     const secs = pageSections();
     // Live add-on contributions, shared by every Order Summary surface this render.
     CK_ADDONS = computeCheckoutAddons(secs);
+    const tipArea = tippingMarkup(secs);
     const byKind = (k) => secs.find((s) => s.kind === k);
     const wrap = (s, first) => (s && !s.hidden) ? wrapSection(s, !!first) : '';
     const header = wrap(byKind('checkout-header'), true);
@@ -1947,7 +2115,7 @@
     const announceHtml = announceZone.map((s) => wrap(s)).join('');
     const bottomInner = bottomZone.map((s) => wrap(s)).join('');
     const bottomHtml = bottomInner ? '<div class="ckbottom">' + bottomInner + '</div>' : '';
-    const leftCol = mainSecs.map((s) => wrap(s)).join(''); // desktop: single column in order
+    const leftCol = mainSecs.map((s) => (s.kind === 'checkout-cta' ? tipArea : '') + wrap(s)).join('');
     const vars = checkoutVars(tk);
     // Component-level summary background overrides the Order Summary theme setting, so the
     // full-bleed right band (driven by --ck-sum-bg) follows it too (last inline decl wins).
@@ -1961,7 +2129,7 @@
     const mobAfter = (ctaIdx < 0 ? [] : mainSecs.slice(ctaIdx)).map((s) => wrap(s)).join('');
     const inner = mob
       ? ('<div class="ckwrap mob" style="padding:' + (L.section_spacing || 24) + 'px ' + (L.mobile_page_padding || 18) + 'px">' +
-          mobBefore + summary + summaryZoneHtml + mobAfter + '</div>')
+          mobBefore + tipArea + summary + summaryZoneHtml + mobAfter + '</div>')
       : '<div class="ckwrap" style="max-width:' + (L.page_max_width_pc || 980) + 'px;gap:' + (L.column_gap || 40) + 'px">' +
           '<div class="ckcol main" style="flex:0 0 calc(' + (L.main_column_width || 58) + '% - ' + ((L.column_gap || 40) / 2) + 'px)">' + leftCol + '</div>' +
           '<div class="ckcol side" style="flex:0 0 calc(' + (L.summary_column_width || 42) + '% - ' + ((L.column_gap || 40) / 2) + 'px)">' + summary + summaryZoneHtml + '</div>' +
@@ -2205,7 +2373,7 @@
     frame.addEventListener('click', (event) => {
       const target = event.target;
       const cta = target.closest('[data-ck-cta]');
-      if (cta) {
+      if (cta && !frame.querySelector('.ck-tipping') && !window.BCTips?.demo) {
         event.preventDefault(); event.stopImmediatePropagation();
         if (cta.classList.contains('loading')) return;
         cta.classList.add('loading');
@@ -2256,6 +2424,7 @@
   function wireCanvas() {
     const frame = document.getElementById('os-frame'); if (!frame) return;
     wireFloatFields(frame);
+    wireTipping(frame);
     if (ED.previewOnly) wirePreviewBoundaries(frame);
     if (ED.previewOnly || ED.fullPreview) {
       frame.addEventListener('click', (event) => {
@@ -2266,7 +2435,7 @@
     }
     if (!ED.fullPreview && !ED.previewOnly) {
       frame.addEventListener('click', (e) => {
-        if (!ED.previewControls) return;
+        if (!ED.previewControls || (e.target.closest('[data-ck-cta]') && (frame.querySelector('.ck-tipping') || window.BCTips?.demo))) return;
         if (e.target.closest('[data-product-image-zoom]:has(.cko-media-slide.on.is-loaded)')) return;
         const el = e.target.closest('[data-csel],[data-csel-global]');
         if (!el) return;
@@ -6131,6 +6300,40 @@
   .ck-cta-btn{height:var(--ck-btn-h);border:0;text-transform:var(--ck-btn-tt);font-weight:700;font-size:15px;letter-spacing:.02em;cursor:pointer;font-family:inherit;background:var(--cta-bg,var(--ck-btn-bg));color:var(--cta-text,var(--ck-btn-text));border-radius:var(--cta-radius,var(--ck-btn-radius))}
   .ck-cta-btn:hover{background:var(--ck-btn-hover)}
   .ck-cta-btn.loading{opacity:.7;cursor:default}
+  .ck-tipping{padding:0;margin:0 0 20px;color:var(--ck-text);font-size:14px}
+  .ck-tipping .ck-h{font-size:16px;margin:0 0 12px}
+  .ck-tipping .tip-box{border:1px solid var(--ck-divider);border-radius:12px;overflow:hidden}
+  .ck-tipping .tip-box>label{display:flex;gap:9px;align-items:center;padding:14px 15px;line-height:19px}
+  .ck-tipping input[type=checkbox]{accent-color:var(--ck-accent);width:18px;height:18px;flex:none;margin:0}
+  .ck-tipping .tip-body{padding:14px;background:#f6f6f6;border-top:1px solid var(--ck-divider);color:#222}
+  .ck-tipping .tip-buttons{display:flex;background:white;border-radius:16px;overflow:hidden}
+  .ck-tipping button{cursor:pointer;font:inherit}
+  .ck-tipping .tip-buttons button{flex:1;min-width:0;min-height:53px;padding:7px 0;line-height:17px;border:1px solid #dedede;background:white;color:#222;overflow-wrap:anywhere}
+  .ck-tipping .tip-buttons button+button{margin-left:-1px}
+  .ck-tipping .tip-buttons button:first-child{border-radius:16px 0 0 16px}
+  .ck-tipping .tip-buttons button:last-child{border-radius:0 16px 16px 0}
+  .ck-tipping button[aria-pressed=true]{position:relative;background:color-mix(in srgb,var(--ck-accent) 5%,white);border-color:var(--ck-accent)}
+  .ck-tipping small{display:block;font-size:12px;line-height:15px;color:#666;margin-top:2px}
+  .ck-tipping .tip-custom{display:flex;align-items:center;gap:6px;padding:6px 6px 6px 10px;background:white;color:#222;border-radius:12px;border:1px solid #dedede;margin-top:10px;height:49px}
+  .ck-tipping .tip-field{position:relative;flex:1;min-width:0;display:flex;align-items:center;gap:10px;height:100%;cursor:text}
+  .ck-tipping .tip-label{position:absolute;left:0;top:50%;transform:translateY(-50%);line-height:16px;color:#707070;transition:all .14s;pointer-events:none}
+  .ck-tipping .tip-currency{display:none}
+  .ck-tipping .tip-field:is(:focus-within,:has(input:not(:placeholder-shown))){padding-top:14px}
+  .ck-tipping .tip-field:is(:focus-within,:has(input:not(:placeholder-shown))) .tip-label{top:1px;transform:none;font-size:12px}
+  .ck-tipping .tip-field:is(:focus-within,:has(input:not(:placeholder-shown))) .tip-currency{display:block}
+  .ck-tipping .tip-custom input{flex:1;min-width:0;width:0;padding:0;border:0;outline:none;box-shadow:none;font:inherit}
+  .ck-tipping .tip-custom:focus-within{border-color:var(--ck-input-focus);box-shadow:0 0 0 1px var(--ck-input-focus),0 0 0 4px color-mix(in srgb,var(--ck-input-focus) 16%,transparent)}
+  .ck-tipping .tip-custom:has([aria-invalid=true]){border-color:#c02020;box-shadow:0 0 0 1px #c02020}
+  .ck-tipping .tip-custom button{padding:0 10px;height:35px;background:var(--ck-btn-bg);color:var(--ck-btn-text);border:0;border-radius:8px;font-weight:600;position:relative}
+  .ck-tipping .tip-custom button:disabled{cursor:not-allowed}
+  .ck-tipping .tip-custom button:disabled:not([aria-busy=true]){background:#fafafa;color:#777;box-shadow:inset 0 0 0 1px #eee}
+  .ck-tipping .tip-custom button[aria-busy=true]{color:transparent}
+  .ck-tipping .tip-custom button[aria-busy=true]:after{content:"";position:absolute;inset:0;margin:auto;width:18px;height:18px;border-radius:50%;border:2px solid var(--ck-btn-text);border-right-color:transparent;animation:cktip-spin .65s linear infinite}
+  .ckpage .tip-skeleton{display:inline-block;width:45px;height:11px;background:#eee;border-radius:6px;animation:cktip-pulse .5s alternate infinite}
+  @keyframes cktip-spin{to{transform:rotate(360deg)}}
+  @keyframes cktip-pulse{to{opacity:.45}}
+  .ck-tipping [role=alert]{color:#b42318;margin-top:4px}
+  .ck-tipping .tip-thanks{margin-top:10px}
   /* policy */
   .ck-policy{display:flex;flex-wrap:wrap;gap:8px 18px;padding-top:16px;border-top:1px solid var(--ck-divider)}
   .ck-policy a{color:var(--ck-accent);font-size:var(--ck-small-fs);text-decoration:none;cursor:pointer}

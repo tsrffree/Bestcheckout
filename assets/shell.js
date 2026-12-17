@@ -433,11 +433,11 @@
     chain = chain.then(function () {
       if ((id === 'customers' || id === 'abandoned-checkouts') && !window.DATA_ORDERS) return loadScript('orders/js/data.js?v=832453b');
     });
-    var moduleV = id === 'settings' ? '20261216-ads-main'
-      : id === 'online-store' ? '20261202-pxpair1'
+    var moduleV = id === 'settings' ? '20261217-tips'
+      : id === 'online-store' ? '20261217-tips'
       : id === 'bestcheckout' ? '20261202-pxpair1'
       : id === 'bundles' ? '20261013-pdp1'
-      : id === 'orders' ? '20261016-ac-detail'
+      : id === 'orders' ? '20261217-tips'
       : id === 'abandoned-checkouts' ? '20261022-ac-sent-pair' : V;
     chain = chain.then(function () {
       if (id === 'online-store' && !window.POST_PURCHASE_ORDER_MOCK)

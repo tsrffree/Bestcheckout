@@ -1049,6 +1049,9 @@
   const snapshotLines = snapshotOrders.length
     ? snapshotOrders.reduce((all, order) => all.concat(order.lines), [])
     : CHECKOUT_MOCK.cart.slice(0, 3);
+  // Keep the existing mixed basket for regular editor sessions. The tipping
+  // walkthrough uses only one-time items, without changing subscription fixtures.
+  if (window.BCTips?.demo) CHECKOUT_MOCK.cart = CHECKOUT_MOCK.cart.filter(line => !line.subscription);
   const THANKYOU_SNAPSHOT = {
     storeName: 'AURA',
     currency: 'USD',
