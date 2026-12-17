@@ -165,6 +165,7 @@
     ckState: {},
     ckSet: function (id, patch) { OS.ckState[id] = Object.assign({}, OS.ckState[id], patch); },
     ckRecalc: function () { /* assigned by the editor to re-render the canvas */ },
+    ckApplyCoupon,
     goCheckoutPage: function (page) { goCheckoutPage(page); },
     css: function (id, text) { if (document.getElementById('oscss-' + id)) return; const st = document.createElement('style'); st.id = 'oscss-' + id; st.textContent = text; document.head.appendChild(st); },
     secSpace: (t, mob) => ((t && t.layout) ? (mob ? t.layout.section_spacing_mobile : t.layout.section_spacing_desktop) : (mob ? 40 : 64)),
@@ -1917,13 +1918,47 @@
     const value = text.trim();
     return /^(?:\d+(?:\.\d{0,2})?|\.\d{1,2})$/.test(value) ? BCTips.cents(value) : NaN;
   }
-  function tippingMarkup(secs) {
+  function paymentBusy(state) {
+    return !!(state.tipPending || state.pendingCoupons);
+  }
+  function syncPaymentBusy() {
+    const cta = document.querySelector('#os-frame [data-ck-cta]');
+    if (!cta) return;
+    const busy = paymentBusy(OS.ckState);
+    cta.disabled = busy;
+    cta.classList.toggle('loading', busy);
+    cta.setAttribute('aria-busy', String(busy));
+  }
+  // Both mobile summaries can apply codes concurrently. Keep the lock on the
+  // checkout state so replacing the canvas cannot release it prematurely.
+  function ckApplyCoupon(code, onError) {
+    const state = OS.ckState;
+    state.pendingCoupons = (state.pendingCoupons || 0) + 1;
+    syncPaymentBusy();
+    setTimeout(() => {
+      state.pendingCoupons--;
+      if (state !== OS.ckState || !ED || !isCheckout() || ED.checkoutPage !== 'checkout') return;
+      const key = code.toUpperCase();
+      const entry = D.CHECKOUT_MOCK.coupons?.[key];
+      const list = state['ck-coupons'] || [];
+      if (entry == null || list.some(c => c.code === key)) {
+        syncPaymentBusy();
+        onError(entry == null ? 'Enter a valid discount code' : 'This code is already applied');
+        return;
+      }
+      const norm = typeof entry === 'number' ? { product: entry } : entry;
+      const product = +norm.product || 0, order = +norm.order || 0, shipping = +norm.shipping || 0;
+      state['ck-coupons'] = list.concat({ code: key, product, order, shipping, amount: product + order + shipping });
+      // The click has finished bubbling. Replace totals and the locked CTA together.
+      refreshCanvas();
+    }, 600);
+  }
+  function calculateTipCheckout(secs, addons) {
     const api = window.BCTips;
-    if (!api) return '';
     const settings = api.settings();
     const mock = D.CHECKOUT_MOCK;
     const state = OS.ckState;
-    const lines = mock.cart.concat(CK_ADDONS.lines);
+    const lines = mock.cart.concat(addons.lines);
     const discounts = state['ck-coupons'] || [];
     const sum = field => discounts.reduce((n, d) => n + api.cents(d[field] || 0), 0);
     const subtotal = lines.reduce((n, l) => n + api.cents(l.price) * l.qty, 0);
@@ -1935,26 +1970,35 @@
     const shipping = api.cents(ship.price);
     const discount = merchandise - base + sum('shipping');
     const tax = secs.find(s => s.kind === 'checkout-order-summary')?.blocks?.some(b => b.kind === 'tax') ? api.cents(mock.tax) : 0;
-    const rows = CK_ADDONS.rows.slice();
+    const rows = addons.rows.slice();
     const active = settings.enabled && base > 0 && !lines.some(l => l.subscription);
     const limit = Math.min(base, 100000);
     const amount = p => Math.min(limit, Math.round(base * Math.round(Number(p) * 1000) / 100000));
     const presets = settings.presets.filter(Boolean);
-    if (!active || (state.tipChoice?.percent && !presets.includes(state.tipChoice.percent))) {
-      state.tipChoice = {};
-      state.tipPending = null;
-    }
-    const choice = state.tipChoice || (state.tipChoice = {});
-    if (choice.custom > limit) { choice.custom = 0; choice.error = true; }
+    const reset = !active || (state.tipChoice?.percent && !presets.includes(state.tipChoice.percent));
+    let choice = reset ? {} : state.tipChoice || {};
+    // Editing hides the inline error, but an invalidated tip still needs a
+    // successful Add or explicit cancellation. Clearing it is not a first blank.
+    if (choice.custom > limit) choice = { ...choice, custom: undefined, error: true, needsApply: true };
     // Pending changes keep the last payable total visible, never payable, until
     // both summary surfaces can commit the same new amount.
-    const pending = state.tipPending;
+    const pending = reset ? null : state.tipPending;
     const tip = pending ? pending.previous : choice.percent ? amount(choice.percent) : choice.custom || 0;
+    const total = subtotal - discount + shipping + tax + tip + rows.reduce((n,r) => n + api.cents(r.amount), 0);
+    const checkout = { lines, discounts, subtotal, shipping, method: ship.name, discount, tax, rows, tip, total };
+    return { settings, active, presets, amount, choice, pending, limit, checkout };
+  }
+  function tippingMarkup(secs) {
+    if (!window.BCTips) return '';
+    const state = OS.ckState;
+    const { settings, active, presets, amount, choice, pending, limit, checkout } = calculateTipCheckout(secs, CK_ADDONS);
+    const { tip } = checkout;
     const tipMoney = n => '$' + n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
     CK_ADDONS.tipMoney = active ? tipMoney : null;
-    const total = subtotal - discount + shipping + tax + tip + rows.reduce((n,r) => n + api.cents(r.amount), 0);
+    state.tipChoice = choice;
+    state.tipPending = pending;
     state.tipLimit = limit;
-    state.tipCheckout = { lines, discounts, subtotal, shipping, method: ship.name, discount, tax, rows, tip, total };
+    state.tipCheckout = checkout;
     if (!active) return '';
     if (tip || pending) CK_ADDONS.rows.push({ label: 'Tip', amount: tip / 100, tipPending: !!pending });
     const busy = !!pending?.submit;
@@ -1967,7 +2011,7 @@
     return `<section class="cksec ck-tipping">
       <h2 class="ck-h">Add tip</h2>
       <div class="tip-box">
-        <label>${settings.collapsed ? `<input type="checkbox" data-tip-expand ${choice.open ? 'checked' : ''}>` : ''}Show your support for the team at ${esc(api.store().name)}</label>
+        <label>${settings.collapsed ? `<input type="checkbox" data-tip-expand ${choice.open ? 'checked' : ''}>` : ''}Show your support for the team at ${esc(BCTips.store().name)}</label>
         ${settings.collapsed && !choice.open ? '' : `<div class="tip-body"><div class="tip-buttons">${buttons}</div>
           ${choice.other ? `<div class="tip-custom">
             <label class="tip-field"><span class="tip-label">Custom tip</span><span class="tip-currency">$</span>
@@ -1982,11 +2026,7 @@
     const box = frame.querySelector('.ck-tipping');
     const cta = frame.querySelector('[data-ck-cta]');
     const state = OS.ckState;
-    if (state.tipPending && cta) {
-      cta.disabled = true;
-      cta.classList.add('loading');
-      cta.setAttribute('aria-busy', 'true');
-    }
+    if (cta) syncPaymentBusy();
     if (box) {
       const refreshTip = () => {
         const summaries = () => document.querySelectorAll('#os-frame [data-ck-summary]');
@@ -2015,7 +2055,7 @@
             const value = next.text.trim();
             const custom = parseCustomTip(value);
             if (!Number.isFinite(custom) || custom < 1 || custom > state.tipLimit) {
-              state.tipChoice = { open:true, other:true, error:true };
+              state.tipChoice = { open:true, other:true, error:true, needsApply:true };
             } else {
               state.tipChoice = { open:true, other:true, text:value, custom };
             }
@@ -2059,14 +2099,23 @@
     if (!cta || !window.BCTips || (!box && !BCTips.demo)) return;
     cta.addEventListener('click', event => {
       event.preventDefault();
-      event.stopPropagation();
+      event.stopImmediatePropagation();
+      if (!cta.isConnected || OS.ckState !== state || paymentBusy(state)) return;
+      // Other cart changes can be waiting for the next animation frame. Never
+      // submit an amount the buyer has not seen, or replay a click after refresh.
+      const secs = pageSections();
+      const { active, limit, checkout, choice } = calculateTipCheckout(secs, computeCheckoutAddons(secs));
+      if (active !== !!box || limit !== state.tipLimit || !eq(checkout, state.tipCheckout)) {
+        refreshCanvas();
+        return;
+      }
       const input = box?.querySelector('.tip-custom input');
-      if (state.tipPending) return;
-      if (input && ((input.value.trim() ? parseCustomTip(input.value) : 0) !== (state.tipChoice.custom || 0) || state.tipChoice.error)) {
-        input.focus();
+      const entered = input?.value.trim() ? parseCustomTip(input.value) : undefined;
+      if (choice.error || choice.needsApply || entered !== choice.custom) {
+        input?.focus();
         return toast('Apply a valid tip or remove it before continuing.');
       }
-      const order = BCTips.checkout(OS.ckState.tipCheckout);
+      const order = BCTips.checkout(checkout);
       OS.ckState.tipReceipt = order.number;
       toast('Simulated payment only. No charge was made.');
       goCheckoutPage('thankyou');

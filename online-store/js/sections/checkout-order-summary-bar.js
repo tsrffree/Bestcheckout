@@ -140,27 +140,10 @@
           if (err) err.setAttribute('hidden', '');
           if (!code) { if (input) input.focus(); return; }
           apply.textContent = 'Applying…'; apply.disabled = true;
-          setTimeout(() => {
-            const codes = (OS.data && OS.data.CHECKOUT_MOCK && OS.data.CHECKOUT_MOCK.coupons) || {};
-            const key = code.toUpperCase();
-            const entry = codes[key];
-            if (entry == null) {
-              apply.textContent = 'Apply'; apply.disabled = false;
-              showErr('Enter a valid discount code');
-              return;
-            }
-            const list = ((OS.ckState || {})['ck-coupons'] || []).slice();
-            if (list.some((c) => c.code === key)) {
-              apply.textContent = 'Apply'; apply.disabled = false;
-              showErr('This code is already applied');
-              return;
-            }
-            const norm = (typeof entry === 'number') ? { product: entry } : (entry || {});
-            const product = +norm.product || 0, order = +norm.order || 0, shipping = +norm.shipping || 0;
-            list.push({ code: key, product: product, order: order, shipping: shipping, amount: product + order + shipping });
-            OS.ckState['ck-coupons'] = list;
-            OS.ckRecalc();
-          }, 600);
+          OS.ckApplyCoupon(code, message => {
+            apply.textContent = 'Apply'; apply.disabled = false;
+            showErr(message);
+          });
         });
         input.addEventListener('keydown', (e) => {
           if (e.key === 'Enter') { e.preventDefault(); apply.click(); }
