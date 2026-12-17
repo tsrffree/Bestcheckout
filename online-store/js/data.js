@@ -478,6 +478,7 @@
   const CHECKOUT_COMMERCE = [
     { kind: 'checkout-product-upsell', name: 'Product upsell', desc: 'Recommend extra products with one-tap add' },
     { kind: 'checkout-shipping-insurance', name: 'Shipping Insurance', desc: 'Tickable delivery-protection service' },
+    { kind: 'checkout-add-tip', name: 'Add tip', desc: 'Optional tip customers can add before paying' },
     { kind: 'checkout-vip-club', name: 'VIP Club', desc: 'Tickable membership add-on' },
   ];
 
@@ -523,10 +524,10 @@
   const CHECKOUT_ZONES = [
     { id: 'announce', label: 'Above header', after: null, col: 'announce', allow: ['announcement-bar'] },
     { id: 'header', label: 'Below header', after: 'checkout-header', col: 'main', allow: CK_CONTENT_FLEX.slice() },
-    { id: 'contact', label: 'Below Contact information', after: 'checkout-contact', col: 'main', allow: CK_FLEX.slice() },
-    { id: 'shipping', label: 'Below Shipping method', after: 'checkout-shipping-method', col: 'main', allow: CK_FLEX.slice() },
-    { id: 'payment', label: 'Below Payment method', after: 'checkout-payment', col: 'main', allow: CK_FLEX.slice() },
-    { id: 'cta', label: 'Below CTA', after: 'checkout-cta', col: 'main', allow: CK_FLEX.slice() },
+    { id: 'contact', label: 'Below Contact information', after: 'checkout-contact', col: 'main', allow: CK_FLEX.concat(['checkout-add-tip']) },
+    { id: 'shipping', label: 'Below Shipping method', after: 'checkout-shipping-method', col: 'main', allow: CK_FLEX.concat(['checkout-add-tip']) },
+    { id: 'payment', label: 'Below Payment method', after: 'checkout-payment', col: 'main', allow: CK_FLEX.concat(['checkout-add-tip']) },
+    { id: 'cta', label: 'Below CTA', after: 'checkout-cta', col: 'main', allow: CK_FLEX.concat(['checkout-add-tip']) },
     { id: 'summary', label: 'Below Order Summary', after: 'checkout-order-summary', col: 'summary', allow: CK_FLEX.slice() },
     { id: 'bottom', label: 'Page bottom', after: 'checkout-policy-links', col: 'bottom', allow: ['checkout-testimonials', 'checkout-footer'] },
   ];
@@ -671,6 +672,7 @@
     { label: 'Commerce boosters', entries: [
       { kind: 'checkout-product-upsell', name: 'Product upsell', desc: 'Recommend extra products with one-tap add' },
       { kind: 'checkout-shipping-insurance', name: 'Shipping Insurance', desc: 'Tickable delivery-protection service' },
+      { kind: 'checkout-add-tip', name: 'Add tip', desc: 'Optional tip customers can add before paying' },
       { kind: 'checkout-vip-club', name: 'VIP Club', desc: 'Tickable membership add-on' },
     ] },
     { label: 'Reviews & social proof', entries: [

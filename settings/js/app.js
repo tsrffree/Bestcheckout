@@ -6212,113 +6212,6 @@
     return renderNotifList();
   }
 
-  function tippingForm() {
-    const fields = [1, 2, 3].map(i => `
-      <label><span>Preset ${i}</span>
-        <span class="tip-input"><input type="text" inputmode="decimal" maxlength="5" aria-describedby="tip-error">
-          <span aria-hidden="true">%</span><span class="tip-count" aria-hidden="true"></span>
-        </span>
-      </label>`).join('');
-    return `<form class="tip-settings">
-      <div class="nf-name">Tipping</div>
-      <div class="nf-desc"><span>Tips are a percentage of merchandise after product and order discounts, excluding shipping, tax, shipping insurance, and VIP.</span> <span>Customers can choose between 3 presets or enter a custom amount</span></div>
-      <div class="tip-card">
-        <label class="tip-toggle"><span class="nf-main">Show tipping options at checkout</span>
-          <span class="nf-right">
-            <span class="tip-status" aria-hidden="true"></span>
-            <span class="set-switch"><input name="enabled" type="checkbox" role="switch"><span class="set-knob"></span></span>
-            <span class="nf-chev" aria-hidden="true" style="visibility:hidden">${I.chevR}</span>
-          </span>
-        </label>
-        <div class="tip-options" hidden>
-          <div class="tip-presets">${fields}</div>
-          <div role="alert" id="tip-error" hidden></div>
-          <label><input name="collapsed" type="checkbox"><span>Hide tipping options until customers choose to add a tip</span></label>
-        </div>
-      </div>
-    </form>`;
-  }
-
-  function bindTipping(form) {
-    const key = 'bc.tipping:' + currentShopifyStore().url;
-    const enabled = form.elements.enabled, collapsed = form.elements.collapsed;
-    const inputs = Array.from(form.querySelectorAll('.tip-input input'));
-    const error = form.querySelector('#tip-error');
-    const translate = text => window.I18N ? window.I18N.t(text) : text;
-    let saved = { enabled: !!window.BCTips?.demo, presets: ['10', '15', '20'], collapsed: true };
-    try {
-      const stored = JSON.parse(localStorage.getItem(key));
-      if (Array.isArray(stored?.presets) && stored.presets.length === 3) saved = stored;
-    } catch (_) { /* Local storage may be unavailable in private browsing. */ }
-
-    const toggle = enabled.closest('.set-switch');
-    const status = form.querySelector('.tip-status');
-    function refresh() {
-      if (!status.firstChild || toggle.classList.contains('on') !== enabled.checked) {
-        toggle.classList.toggle('on', enabled.checked);
-        status.innerHTML = nfStatusPill({ enabled: enabled.checked });
-        if (window.I18N) window.I18N.apply(status);
-      }
-      form.querySelector('.tip-options').hidden = !enabled.checked;
-      const presets = inputs.map(input => input.value.trim());
-      const seen = new Set();
-      let message = '';
-      inputs.forEach((input, i) => {
-        input.parentElement.querySelector('.tip-count').textContent = input.value.length + '/5';
-        const value = presets[i], amount = Number(value);
-        let problem = '';
-        if (enabled.checked && value) {
-          if (!/^\d+(\.\d+)?$/.test(value) || amount <= 0 || amount > 100) problem = 'Enter a percentage greater than 0 and up to 100.';
-          else if (/\.\d{3,}$/.test(value)) problem = 'Use at most 2 decimal places.';
-          else if (seen.has(amount)) problem = 'Enter different percentages.';
-          seen.add(amount);
-        }
-        if (enabled.checked && i === 0 && !presets.some(Boolean)) problem = 'Enter at least one percentage.';
-        input.setAttribute('aria-invalid', String(!!problem));
-        if (!message) message = problem;
-      });
-      error.hidden = !message;
-      error.textContent = message ? translate(message) : '';
-      return message || !enabled.checked ? saved.presets : presets;
-    }
-    function restore() {
-      enabled.checked = saved.enabled;
-      collapsed.checked = saved.collapsed;
-      inputs.forEach((input, i) => { input.value = saved.presets[i]; });
-      refresh();
-    }
-    let timer;
-    function applyTipping() {
-      clearTimeout(timer);
-      if (!form.isConnected) return;
-      const next = { enabled: enabled.checked, presets: refresh(), collapsed: collapsed.checked };
-      const toggled = next.enabled !== saved.enabled;
-      if (!toggled && next.collapsed === saved.collapsed && next.presets.every((v, i) => v === saved.presets[i])) return;
-      try { localStorage.setItem(key, JSON.stringify(next)); }
-      catch (_) {
-        restore();
-        return toast(translate('Could not save tipping settings.'), 'error');
-      }
-      saved = next;
-      if (!next.enabled) restore();
-      toast(translate(toggled ? (next.enabled ? 'Tipping turned on' : 'Tipping turned off') : 'Tipping settings updated'));
-    }
-    form.onchange = applyTipping;
-    form.oninput = event => {
-      if (event.target.type !== 'text') return;
-      refresh();
-      clearTimeout(timer);
-      if (error.hidden) timer = setTimeout(applyTipping, 500);
-    };
-    form.onkeydown = event => {
-      if (event.key !== 'Enter') return;
-      event.preventDefault();
-      if (event.target === enabled) return enabled.click();
-      applyTipping();
-    };
-    restore();
-  }
-
   function renderNotifList() {
     const n = D.notifications;
     const sender = n.sender, activeDomain = nfActiveDomain(), senderDomain = nfSenderDomain(), senderAddress = nfSenderAddress();
@@ -6365,11 +6258,10 @@
           '<div class="nf-desc">' + senderDescription + '</div></div>' +
         '<button class="btn btn-default" data-sender-open>Manage sender identity</button>' +
       '</div>' +
-      groupsHtml + tippingForm(),
+      groupsHtml,
       false
     );
 
-    bindTipping(root.querySelector('.tip-settings'));
     root.querySelectorAll('[data-nf-toggle]').forEach((el) => el.onclick = (e) => {
       e.stopPropagation();
       const f = nfFindEvent(el.getAttribute('data-nf-toggle')); if (!f) return;

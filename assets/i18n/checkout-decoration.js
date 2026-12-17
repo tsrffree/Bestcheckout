@@ -933,3 +933,35 @@
     'No visible payment buttons in this Product.': '此商品没有可见的支付按钮.',
   });
 })();
+
+  window.I18N.extend({
+    'Add tip': '添加小费',
+    'Optional tip customers can add before paying': '顾客付款前可自愿添加的小费',
+    'Hide tipping options until customers choose to add a tip': '在顾客选择添加小费之前隐藏小费选项',
+    'When on, tip options stay hidden until the customer chooses to add a tip.': '开启后，买家选择添加小费前，不显示小费选项。',
+    'Preset 1': '预设比例 1',
+    'Preset 2': '预设比例 2',
+    'Preset 3': '预设比例 3',
+    'Heading': '标题',
+    'Content': '内容',
+    'Thank-you message': '感谢语',
+    'Tip limits': '小费限额',
+    'Set tip limits': '设置小费限额',
+    "Tips can't exceed the selected limits. If both are on, the lower limit applies. Off means no cap.": '小费不得超过所选限额。两项都开启时取较低值。关闭后不封顶。',
+    'Product total after discounts': '折后商品金额',
+    'Custom amount': '自定义金额',
+    'Maximum amount': '最高金额',
+    'USD. Converted with the store exchange rate when checkout is not in USD.': '美元。结账币种不是美元时，按店铺汇率换算。',
+    'Selected color': '选中颜色',
+    'Leave empty to use the Theme color.': '留空则使用主题色。',
+    'Checkbox label is required.': '请填写复选框文案。',
+    'Thank-you message is required.': '请填写感谢语。',
+    'Use only the Store name variable.': '只能使用店铺名称变量。',
+    'Select at least one tip limit.': '请至少选择一种小费限额。',
+    'Enter a custom amount greater than 0.': '请输入大于 0 的自定义金额。',
+    'Enter at least one percentage.': '请至少输入一个预设比例。',
+    'Enter a percentage greater than 0 and up to 100.': '请输入大于 0 且不超过 100 的百分比。',
+    'Use at most 2 decimal places.': '最多保留两位小数。',
+    'Enter different percentages.': '请勿填写重复的预设比例。',
+  });
+

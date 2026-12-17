@@ -210,7 +210,7 @@
       'checkout-header', 'checkout-offer-header', 'checkout-offer-progress', 'checkout-offer-video', 'checkout-offer-image', 'checkout-offer-divider', 'checkout-offer-product', 'checkout-multi-offer', 'checkout-offer-actions',
       'checkout-express', 'checkout-contact', 'checkout-shipping-info', 'checkout-shipping-method',
       'checkout-payment', 'checkout-cta', 'checkout-order-summary', 'checkout-order-summary-bar', 'checkout-policy-links',
-      'checkout-product-upsell', 'checkout-shipping-insurance', 'checkout-vip-club',
+      'checkout-product-upsell', 'checkout-shipping-insurance', 'checkout-add-tip', 'checkout-vip-club',
       'checkout-countdown', 'checkout-payment-icons', 'checkout-trust-badges', 'checkout-trustpilot',
       'checkout-review-card', 'checkout-testimonials', 'checkout-fb-comments', 'checkout-static-content', 'media-with-text', 'checkout-dynamic', 'checkout-footer',
       'thankyou-order-status', 'thankyou-order-details', 'thankyou-continue-shopping', 'thankyou-contact-us',
@@ -673,7 +673,8 @@
   const CK_CONTENT = (D.CHECKOUT_CONTENT || []).map((e) => e.kind);
   const isCheckoutContent = (kind) => CK_CONTENT.indexOf(kind) >= 0 ||
     (isOfferPage() && (kind === 'checkout-offer-accept' || kind === 'checkout-offer-decline'));
-  const isCheckoutAddable = (kind) => isCheckoutCommerce(kind) || isCheckoutContent(kind);
+  const isCheckoutAddTip = (kind) => kind === 'checkout-add-tip';
+  const isCheckoutAddable = (kind) => isCheckoutCommerce(kind) || isCheckoutContent(kind) || isCheckoutAddTip(kind);
   const isSingletonKind = (kind) => { const d = SECTIONS[kind]; return !!(d && d.singleton); };
   // Active insertion-zone/catalog set. Offer pages reuse Checkout content/trust components
   // but intentionally exclude the three cart-mutating commerce boosters.
@@ -1953,11 +1954,106 @@
       refreshCanvas();
     }, 600);
   }
+  function tipSection(secs) {
+    return (secs || []).find((s) => s.kind === 'checkout-add-tip' && !s.hidden) || null;
+  }
+  function tipScope() {
+    return (ED && ED.checkoutPage ? ED.checkoutPage : '') + ':' + (ED ? curCkTplId() : '');
+  }
+  function syncTipScope() {
+    const scope = tipScope();
+    if (OS.ckState.tipScope === scope) return;
+    OS.ckState.tipScope = scope;
+    OS.ckState.tipChoice = {};
+    OS.ckState.tipPending = null;
+    OS.ckState.tipSectionId = null;
+    OS.ckState.tipCollapsed = null;
+  }
+  function tipStoreName() {
+    if (window.BCTips && typeof BCTips.store === 'function') {
+      const store = BCTips.store();
+      if (store && store.name) return store.name;
+    }
+    return (window.SITE && SITE.store) || (D.CHECKOUT_MOCK && D.CHECKOUT_MOCK.storeName) || 'Store';
+  }
+  function tipPlainCopy(value, fallback) {
+    let text = '';
+    if (window.BSRichText && typeof BSRichText.titleText === 'function') text = BSRichText.titleText(value);
+    else text = String(value || '');
+    text = String(text || '').replace(/\u00a0/g, ' ').trim();
+    return text || fallback || '';
+  }
+  function tipLabelHtml(settings) {
+    const text = tipPlainCopy(settings && settings.checkbox_label, 'Show your support for the team at {shop_name}');
+    return esc(text.replace(/\{shop_name\}/g, tipStoreName()));
+  }
+  function tipAccentColor() {
+    const accent = ED && ED.theme && ED.theme.checkout && ED.theme.checkout.settings && ED.theme.checkout.settings.accent;
+    return (accent && accent.accent_color) || '#121212';
+  }
+  OS.ckAccentColor = tipAccentColor;
+  const tipPresetLegal = {};
+  function tipPresetFormatOk(value) {
+    return /^\d+(\.\d{1,2})?$/.test(value) && Number(value) > 0;
+  }
+  function tipPreviewPresets(section, settings) {
+    const id = section && section.id ? section.id : 'tip';
+    const slot = tipPresetLegal[id] || (tipPresetLegal[id] = {});
+    const defaults = { preset_1: '10', preset_2: '15', preset_3: '20' };
+    return ['preset_1', 'preset_2', 'preset_3'].map((key) => {
+      const text = String(settings && settings[key] != null ? settings[key] : '').trim();
+      if (!text) return '';
+      if (tipPresetFormatOk(text) && Number(text) <= 100) {
+        slot[key] = text;
+        return text;
+      }
+      if (tipPresetFormatOk(text) && Number(text) > 100) {
+        slot[key] = '100';
+        return '100';
+      }
+      if (!slot[key]) {
+        const fallback = String(defaults[key]);
+        slot[key] = fallback;
+      }
+      return slot[key];
+    }).filter(Boolean);
+  }
+  function tipCustomLimitCents(settings) {
+    const raw = String(settings && settings.custom_limit_amount != null ? settings.custom_limit_amount : '1000').trim();
+    if (!/^\d+(\.\d{1,2})?$/.test(raw) || !(Number(raw) > 0)) return null;
+    const usd = Number(raw);
+    const currency = (D.CHECKOUT_MOCK && D.CHECKOUT_MOCK.currency) || 'USD';
+    if (currency === 'USD') return Math.round(usd * 100);
+    const list = window.DATA_SETTINGS && DATA_SETTINGS.currency && DATA_SETTINGS.currency.list;
+    const row = Array.isArray(list) ? list.find((item) => item.currency_code === currency) : null;
+    const rate = row && Number(row.exchange_rate);
+    if (!rate) return null;
+    const decimals = row.exchange_rate_decimal == null ? 2 : Number(row.exchange_rate_decimal);
+    const factor = Math.pow(10, decimals);
+    return Math.round(usd * rate * factor) * Math.round(100 / factor);
+  }
+  function tipLimitCents(base, settings) {
+    if (!settings || settings.limits_enabled === false) return Infinity;
+    const caps = [];
+    if (settings.limit_subtotal !== false) caps.push(base);
+    if (settings.limit_custom !== false) {
+      const custom = tipCustomLimitCents(settings);
+      if (custom != null) caps.push(custom);
+    }
+    return caps.length ? Math.min.apply(null, caps) : base;
+  }
   function calculateTipCheckout(secs, addons) {
     const api = window.BCTips;
-    const settings = api.settings();
+    const section = tipSection(secs);
+    const settings = section ? (section.settings || {}) : {};
     const mock = D.CHECKOUT_MOCK;
     const state = OS.ckState;
+    syncTipScope();
+    if (section && state.tipSectionId && state.tipSectionId !== section.id) {
+      state.tipChoice = {};
+      state.tipPending = null;
+    }
+    state.tipSectionId = section ? section.id : null;
     const lines = mock.cart.concat(addons.lines);
     const discounts = state['ck-coupons'] || [];
     const sum = field => discounts.reduce((n, d) => n + api.cents(d[field] || 0), 0);
@@ -1971,56 +2067,93 @@
     const discount = merchandise - base + sum('shipping');
     const tax = secs.find(s => s.kind === 'checkout-order-summary')?.blocks?.some(b => b.kind === 'tax') ? api.cents(mock.tax) : 0;
     const rows = addons.rows.slice();
-    const active = settings.enabled && base > 0 && !lines.some(l => l.subscription);
-    const limit = Math.min(base, 100000);
-    const amount = p => Math.min(limit, Math.round(base * Math.round(Number(p) * 1000) / 100000));
-    const presets = settings.presets.filter(Boolean);
+    const active = !!section;
+    const limit = tipLimitCents(base, settings);
+    const capped = (cents) => Number.isFinite(limit) ? Math.min(limit, cents) : cents;
+    const amount = p => capped(Math.round(base * Math.round(Number(p) * 1000) / 100000));
+    const presets = tipPreviewPresets(section, settings);
+    const collapsed = settings.collapsed !== false;
+    // Merchant toggling hide/show must reset the preview choice. A buyer opening
+    // the card does not change this setting, so that open state stays.
+    if (active && state.tipCollapsed != null && state.tipCollapsed !== collapsed) {
+      state.tipChoice = collapsed ? {} : { open: true };
+      state.tipPending = null;
+    }
+    if (active) state.tipCollapsed = collapsed;
     const reset = !active || (state.tipChoice?.percent && !presets.includes(state.tipChoice.percent));
-    let choice = reset ? {} : state.tipChoice || {};
+    let choice = reset ? (collapsed ? {} : { open: true }) : state.tipChoice || {};
+    if (!collapsed && !choice.open && !choice.percent && !choice.other && !choice.custom) choice = { open: true };
     // Editing hides the inline error, but an invalidated tip still needs a
     // successful Add or explicit cancellation. Clearing it is not a first blank.
-    if (choice.custom > limit) choice = { ...choice, custom: undefined, error: true, needsApply: true };
+    if (Number.isFinite(limit) && choice.custom > limit) choice = { ...choice, custom: undefined, error: true, needsApply: true };
     // Pending changes keep the last payable total visible, never payable, until
     // both summary surfaces can commit the same new amount.
     const pending = reset ? null : state.tipPending;
     const tip = pending ? pending.previous : choice.percent ? amount(choice.percent) : choice.custom || 0;
     const total = subtotal - discount + shipping + tax + tip + rows.reduce((n,r) => n + api.cents(r.amount), 0);
     const checkout = { lines, discounts, subtotal, shipping, method: ship.name, discount, tax, rows, tip, total };
-    return { settings, active, presets, amount, choice, pending, limit, checkout };
+    return { section, settings, active, presets, amount, choice, pending, limit, collapsed, checkout };
   }
-  function tippingMarkup(secs) {
-    if (!window.BCTips) return '';
-    const state = OS.ckState;
-    const { settings, active, presets, amount, choice, pending, limit, checkout } = calculateTipCheckout(secs, CK_ADDONS);
-    const { tip } = checkout;
+  function prepareTipCheckout(secs) {
+    if (!window.BCTips || !isCheckout() || ED.checkoutPage !== 'checkout') {
+      OS.ckTip = null;
+      return;
+    }
+    const view = calculateTipCheckout(secs, CK_ADDONS);
     const tipMoney = n => '$' + n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
-    CK_ADDONS.tipMoney = active ? tipMoney : null;
-    state.tipChoice = choice;
-    state.tipPending = pending;
-    state.tipLimit = limit;
-    state.tipCheckout = checkout;
-    if (!active) return '';
-    if (tip || pending) CK_ADDONS.rows.push({ label: 'Tip', amount: tip / 100, tipPending: !!pending });
+    CK_ADDONS.tipMoney = view.active ? tipMoney : null;
+    OS.ckState.tipChoice = view.choice;
+    OS.ckState.tipPending = view.pending;
+    OS.ckState.tipLimit = view.limit;
+    OS.ckState.tipCheckout = view.checkout;
+    OS.ckTip = view;
+    if (!view.active) {
+      OS.ckState.tipChoice = {};
+      OS.ckState.tipPending = null;
+      OS.ckState.tipCollapsed = null;
+      return;
+    }
+    if (view.checkout.tip || view.pending) CK_ADDONS.rows.push({ label: 'Tip', amount: view.checkout.tip / 100, tipPending: !!view.pending });
+  }
+  function tippingMarkup(settings) {
+    const view = OS.ckTip;
+    if (!view || !view.active) return '';
+    const cfg = settings || view.settings || {};
+    const { presets, amount, choice, pending, limit, collapsed, checkout } = view;
+    const tip = checkout.tip;
+    const tipMoney = CK_ADDONS.tipMoney || (n => '$' + Number(n).toFixed(2));
     const busy = !!pending?.submit;
     const draft = choice.text || '';
     const disabled = busy || !draft.trim() || parseCustomTip(draft) === choice.custom;
     const action = choice.custom ? 'Update' : 'Add';
-    const option = (id, label, selected) => `<button type="button" data-tip-option="${esc(id)}" aria-pressed="${!!selected}">${label}</button>`;
+    const selected = cfg.selected_color || 'var(--ck-accent)';
+    const open = collapsed ? !!choice.open : true;
+    const noneSelected = !collapsed && !choice.percent && !choice.other && !choice.custom;
+    const option = (id, label, on) => `<button type="button" data-tip-option="${esc(id)}" aria-pressed="${!!on}">${label}</button>`;
     const buttons = presets.map(p => option(p, `${esc(p)}%<small>${tipMoney(amount(p)/100)}</small>`, choice.percent === p)).join('') +
-      option('other', 'Other', choice.other) + (settings.collapsed ? '' : option('none', 'None', !choice.open));
-    return `<section class="cksec ck-tipping">
-      <h2 class="ck-h">Add tip</h2>
-      <div class="tip-box">
-        <label>${settings.collapsed ? `<input type="checkbox" data-tip-expand ${choice.open ? 'checked' : ''}>` : ''}Show your support for the team at ${esc(BCTips.store().name)}</label>
-        ${settings.collapsed && !choice.open ? '' : `<div class="tip-body"><div class="tip-buttons">${buttons}</div>
+      option('other', 'Other', choice.other) + (collapsed ? '' : option('none', 'None', noneSelected));
+    const heading = String(cfg.heading == null || !String(cfg.heading).trim() ? 'Add tip' : cfg.heading).trim() || 'Add tip';
+    const thanks = tipPlainCopy(cfg.thank_you_message, 'Thank you, we appreciate it.');
+    const over = Number.isFinite(limit)
+      ? 'Enter a tip of ' + tipMoney(limit / 100) + ' or less.'
+      : 'Enter a tip greater than 0, with up to 2 decimal places.';
+    const head = collapsed
+      ? `<label class="tip-toggle"><span class="tip-check${open ? ' on' : ''}" data-tip-expand role="checkbox" aria-checked="${open ? 'true' : 'false'}" tabindex="0"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg></span><span>${tipLabelHtml(cfg)}</span></label>`
+      : `<div class="tip-copy">${tipLabelHtml(cfg)}</div>`;
+    return `<section class="cksec ck-tipping" style="--tip-sel:${esc(selected)}">
+      <h2 class="ck-h">${esc(heading)}</h2>
+      <div class="tip-box${open ? ' open' : ''}">
+        ${head}
+        ${!open ? '' : `<div class="tip-body"><div class="tip-buttons">${buttons}</div>
           ${choice.other ? `<div class="tip-custom">
             <label class="tip-field"><span class="tip-label">Custom tip</span><span class="tip-currency">$</span>
               <input inputmode="decimal" aria-label="Custom tip" aria-describedby="ck-tip-error" aria-invalid="${!!choice.error}" placeholder=" " value="${esc(draft)}" ${busy ? 'readonly' : ''}></label>
             <button type="button" data-tip-apply aria-busy="${busy}" aria-label="${busy ? action === 'Add' ? 'Adding…' : 'Updating…' : action}" ${disabled ? 'disabled' : ''}>${action}</button></div>
-          <div role="alert" id="ck-tip-error" ${choice.error ? '' : 'hidden'}>Enter a tip of ${tipMoney(limit/100)} or less.</div>` : ''}
-          ${tip && (choice.percent || choice.custom) ? '<div class="tip-thanks">Thank you, we appreciate it.</div>' : ''}</div>`}
+          <div role="alert" id="ck-tip-error" ${choice.error ? '' : 'hidden'}>${esc(over)}</div>` : ''}
+          ${tip && (choice.percent || choice.custom) ? '<div class="tip-thanks">' + esc(thanks) + '</div>' : ''}</div>`}
       </div></section>`;
   }
+  OS.ckTipMarkup = function (settings) { return tippingMarkup(settings); };
 
   function wireTipping(frame) {
     const box = frame.querySelector('.ck-tipping');
@@ -2054,8 +2187,9 @@
           if (submit) {
             const value = next.text.trim();
             const custom = parseCustomTip(value);
-            if (!Number.isFinite(custom) || custom < 1 || custom > state.tipLimit) {
-              state.tipChoice = { open:true, other:true, error:true, needsApply:true };
+            const overLimit = Number.isFinite(state.tipLimit) && custom > state.tipLimit;
+            if (!Number.isFinite(custom) || custom < 1 || overLimit) {
+              state.tipChoice = { open:true, other:true, text:value, error:true, needsApply:true };
             } else {
               state.tipChoice = { open:true, other:true, text:value, custom };
             }
@@ -2072,12 +2206,22 @@
         }, 600);
       };
       const expand = box.querySelector('[data-tip-expand]');
-      if (expand) expand.onchange = () => choose({ open: expand.checked });
+      const toggleTip = () => {
+        const open = expand.getAttribute('aria-checked') !== 'true';
+        choose(open ? { open: true } : {});
+      };
+      if (expand) {
+        const row = expand.closest('label') || expand;
+        row.onclick = (event) => { event.preventDefault(); toggleTip(); };
+        expand.onkeydown = (event) => {
+          if (event.key === ' ' || event.key === 'Enter') { event.preventDefault(); toggleTip(); }
+        };
+      }
       box.querySelectorAll('[data-tip-option]').forEach(button => button.onclick = () => {
         const value = button.dataset.tipOption;
         if (value === 'other') {
           if (!state.tipChoice.other) choose({ open: true, other: true });
-        } else choose(value === 'none' ? {} : { open: true, percent: value });
+        } else choose(value === 'none' ? { open: true } : { open: true, percent: value });
       });
       const input = box.querySelector('.tip-custom input');
       if (input) {
@@ -2096,7 +2240,7 @@
         input.onkeydown = event => { if (event.key === 'Enter') { event.preventDefault(); apply(); } };
       }
     }
-    if (!cta || !window.BCTips || (!box && !BCTips.demo)) return;
+    if (!cta || !window.BCTips || !box) return;
     cta.addEventListener('click', event => {
       event.preventDefault();
       event.stopImmediatePropagation();
@@ -2130,7 +2274,7 @@
     const secs = pageSections();
     // Live add-on contributions, shared by every Order Summary surface this render.
     CK_ADDONS = computeCheckoutAddons(secs);
-    const tipArea = tippingMarkup(secs);
+    prepareTipCheckout(secs);
     const byKind = (k) => secs.find((s) => s.kind === k);
     const wrap = (s, first) => (s && !s.hidden) ? wrapSection(s, !!first) : '';
     const header = wrap(byKind('checkout-header'), true);
@@ -2164,7 +2308,7 @@
     const announceHtml = announceZone.map((s) => wrap(s)).join('');
     const bottomInner = bottomZone.map((s) => wrap(s)).join('');
     const bottomHtml = bottomInner ? '<div class="ckbottom">' + bottomInner + '</div>' : '';
-    const leftCol = mainSecs.map((s) => (s.kind === 'checkout-cta' ? tipArea : '') + wrap(s)).join('');
+    const leftCol = mainSecs.map((s) => wrap(s)).join('');
     const vars = checkoutVars(tk);
     // Component-level summary background overrides the Order Summary theme setting, so the
     // full-bleed right band (driven by --ck-sum-bg) follows it too (last inline decl wins).
@@ -2178,7 +2322,7 @@
     const mobAfter = (ctaIdx < 0 ? [] : mainSecs.slice(ctaIdx)).map((s) => wrap(s)).join('');
     const inner = mob
       ? ('<div class="ckwrap mob" style="padding:' + (L.section_spacing || 24) + 'px ' + (L.mobile_page_padding || 18) + 'px">' +
-          mobBefore + tipArea + summary + summaryZoneHtml + mobAfter + '</div>')
+          mobBefore + summary + summaryZoneHtml + mobAfter + '</div>')
       : '<div class="ckwrap" style="max-width:' + (L.page_max_width_pc || 980) + 'px;gap:' + (L.column_gap || 40) + 'px">' +
           '<div class="ckcol main" style="flex:0 0 calc(' + (L.main_column_width || 58) + '% - ' + ((L.column_gap || 40) / 2) + 'px)">' + leftCol + '</div>' +
           '<div class="ckcol side" style="flex:0 0 calc(' + (L.summary_column_width || 42) + '% - ' + ((L.column_gap || 40) / 2) + 'px)">' + summary + summaryZoneHtml + '</div>' +
@@ -2666,6 +2810,11 @@
       try { val = f.coerce(val, values, ctx); } catch (_) {}
     }
     const hint = f.info ? '<div class="os-fhint">' + esc(f.info) + '</div>' : '';
+    let fieldError = '';
+    if (typeof f.error === 'function') {
+      try { fieldError = f.error(values, ctx) || ''; } catch (_) { fieldError = ''; }
+    }
+    const errorHtml = fieldError ? '<div class="os-ferr" data-ferr="' + esc(f.key) + '">' + esc(fieldError) + '</div>' : '';
     const label = fieldLabelText(f, values);
     let inlineNote = '';
     if (typeof f.inlineNote === 'function') {
@@ -2673,12 +2822,12 @@
     }
     const inlineHtml = inlineNote ? '<span class="os-finline">' + esc(inlineNote) + '</span>' : '';
     if (f.control === 'toggle') {
-      return '<div class="os-fld"><label class="os-fld-row"><span class="os-flabel">' + esc(label) + inlineHtml + req(f) + fieldAlignBadge(f) + '</span>' + control(f, val, values, ctx) + '</label>' + hint + '</div>';
+      return '<div class="os-fld"><label class="os-fld-row"><span class="os-flabel">' + esc(label) + inlineHtml + req(f) + fieldAlignBadge(f) + '</span>' + control(f, val, values, ctx) + '</label>' + hint + errorHtml + '</div>';
     }
     if (f.control === 'richtext' || f.control === 'textarea') {
-      return '<div class="os-fld os-fld-stack"><label class="os-flabel">' + esc(label) + req(f) + fieldAlignBadge(f) + '</label>' + control(f, val, values, ctx) + hint + '</div>';
+      return '<div class="os-fld os-fld-stack"><label class="os-flabel">' + esc(label) + req(f) + fieldAlignBadge(f) + '</label>' + control(f, val, values, ctx) + hint + errorHtml + '</div>';
     }
-    return '<div class="os-fld"><label class="os-flabel">' + esc(label) + req(f) + fieldAlignBadge(f) + '</label>' + control(f, val, values, ctx) + hint + '</div>';
+    return '<div class="os-fld"><label class="os-flabel">' + esc(label) + req(f) + fieldAlignBadge(f) + '</label>' + control(f, val, values, ctx) + hint + errorHtml + '</div>';
   }
   function req(f) { return f.required ? '<span class="os-req">*</span>' : ''; }
   function fmtRange(f, v) { v = (v == null ? f.default : v); return v + (f.unit || ''); }
@@ -3415,8 +3564,36 @@
       if (ctl === 'number') {
         wireNumber(el, field, onChange);
       } else if (ctl === 'text' || ctl === 'url') {
-        el.oninput = () => onChange(k, el.value, false);
-        if (field.refreshPanel) el.onchange = () => refreshRight();
+        const input = el.matches('input') ? el : el.querySelector('input');
+        input.oninput = () => {
+          let next = input.value;
+          if (field.clampMax != null && /^\d+(\.\d{1,2})?$/.test(String(next).trim()) && Number(next) > field.clampMax) {
+            next = String(field.clampMax);
+            input.value = next;
+          }
+          onChange(k, next, false);
+          const row = input.closest('.os-fld');
+          const ferr = row && row.querySelector('[data-ferr="' + k + '"]');
+          let message = '';
+          if (typeof field.error === 'function') {
+            try { message = field.error(currentSettings() || {}, null) || ''; } catch (_) { message = ''; }
+          }
+          if (message) {
+            input.setAttribute('aria-invalid', 'true');
+            if (ferr) ferr.textContent = message;
+            else if (row) {
+              const node = document.createElement('div');
+              node.className = 'os-ferr';
+              node.dataset.ferr = k;
+              node.textContent = message;
+              row.appendChild(node);
+            }
+          } else {
+            input.removeAttribute('aria-invalid');
+            if (ferr) ferr.remove();
+          }
+        };
+        if (field.refreshPanel) input.onchange = () => refreshRight();
       } else if (ctl === 'date') {
         el.onchange = () => onChange(k, el.value, true);
       } else if (ctl === 'richtext') {
@@ -5775,7 +5952,7 @@
   .btn-warn{background:#f59e0b;color:#fff}.btn-warn:hover{background:#e08c08}
   .btn-danger{background:var(--err);color:#fff}.btn-danger:hover{background:#b3401f}
   .os-top .btn[disabled]{opacity:.45;cursor:not-allowed}
-  .os-body{flex:1;min-height:0;display:grid;grid-template-columns:300px 1fr 340px;overflow:hidden}
+  .os-body{flex:1;min-height:0;display:grid;grid-template-columns:300px 1fr 300px;overflow:hidden}
   .os-builder.os-full-preview .os-body{grid-template-columns:1fr}
   .os-builder.os-full-preview .os-left,.os-builder.os-full-preview .os-right{display:none}
   .os-builder.os-full-preview .os-canvas-scroll{padding:12px}
@@ -5924,6 +6101,7 @@
   .os-fld-row .os-flabel{margin-bottom:0}
   .os-req{color:var(--err);margin-left:2px}
   .os-fval{margin-left:auto;font-size:11px;color:var(--ink-muted);font-variant-numeric:tabular-nums}
+  .os-ferr{font-size:12px;color:#c02020;margin-top:4px;line-height:1.5}
   .os-fhint{font-size:12px;color:#8a93a1;margin-top:4px;line-height:1.5}
   /* Section dividers — inset hairline between groups (Upsell.com Timer rail).
      Panel head already draws the top rule; do not stack another on the first sub / after tip. */
@@ -6349,19 +6527,23 @@
   .ck-cta-btn{height:var(--ck-btn-h);border:0;text-transform:var(--ck-btn-tt);font-weight:700;font-size:15px;letter-spacing:.02em;cursor:pointer;font-family:inherit;background:var(--cta-bg,var(--ck-btn-bg));color:var(--cta-text,var(--ck-btn-text));border-radius:var(--cta-radius,var(--ck-btn-radius))}
   .ck-cta-btn:hover{background:var(--ck-btn-hover)}
   .ck-cta-btn.loading{opacity:.7;cursor:default}
-  .ck-tipping{padding:0;margin:0 0 20px;color:var(--ck-text);font-size:14px}
+  .ck-tipping{padding:0;margin:0;color:var(--ck-text);font-size:14px}
   .ck-tipping .ck-h{font-size:16px;margin:0 0 12px}
-  .ck-tipping .tip-box{border:1px solid var(--ck-divider);border-radius:12px;overflow:hidden}
-  .ck-tipping .tip-box>label{display:flex;gap:9px;align-items:center;padding:14px 15px;line-height:19px}
-  .ck-tipping input[type=checkbox]{accent-color:var(--ck-accent);width:18px;height:18px;flex:none;margin:0}
-  .ck-tipping .tip-body{padding:14px;background:#f6f6f6;border-top:1px solid var(--ck-divider);color:#222}
+  .ck-tipping .tip-box{border:1px solid #e3e3e3;border-radius:12px;overflow:hidden;background:#fff}
+  .ck-tipping .tip-toggle,.ck-tipping .tip-copy{display:flex;gap:10px;align-items:center;padding:14px 15px;line-height:19px;cursor:pointer}
+  .ck-tipping .tip-copy{cursor:default}
+  .ck-tipping .tip-check{flex:none;width:18px;height:18px;border:1.5px solid #c9c9c9;border-radius:4px;display:inline-flex;align-items:center;justify-content:center;color:#fff;background:#fff}
+  .ck-tipping .tip-check svg{opacity:0}
+  .ck-tipping .tip-check.on{background:var(--tip-sel,var(--ck-accent));border-color:var(--tip-sel,var(--ck-accent))}
+  .ck-tipping .tip-check.on svg{opacity:1}
+  .ck-tipping .tip-body{padding:14px;background:#f6f6f6;border-top:1px solid #ececec;color:#222}
   .ck-tipping .tip-buttons{display:flex;background:white;border-radius:16px;overflow:hidden}
   .ck-tipping button{cursor:pointer;font:inherit}
   .ck-tipping .tip-buttons button{flex:1;min-width:0;min-height:53px;padding:7px 0;line-height:17px;border:1px solid #dedede;background:white;color:#222;overflow-wrap:anywhere}
   .ck-tipping .tip-buttons button+button{margin-left:-1px}
   .ck-tipping .tip-buttons button:first-child{border-radius:16px 0 0 16px}
   .ck-tipping .tip-buttons button:last-child{border-radius:0 16px 16px 0}
-  .ck-tipping button[aria-pressed=true]{position:relative;background:color-mix(in srgb,var(--ck-accent) 5%,white);border-color:var(--ck-accent)}
+  .ck-tipping button[aria-pressed=true]{position:relative;background:color-mix(in srgb,var(--tip-sel,var(--ck-accent)) 8%,white);border-color:var(--tip-sel,var(--ck-accent))}
   .ck-tipping small{display:block;font-size:12px;line-height:15px;color:#666;margin-top:2px}
   .ck-tipping .tip-custom{display:flex;align-items:center;gap:6px;padding:6px 6px 6px 10px;background:white;color:#222;border-radius:12px;border:1px solid #dedede;margin-top:10px;height:49px}
   .ck-tipping .tip-field{position:relative;flex:1;min-width:0;display:flex;align-items:center;gap:10px;height:100%;cursor:text}
