@@ -546,6 +546,7 @@
       { id: 'ck-insurance', kind: 'checkout-shipping-insurance', zone: 'shipping' },
       { id: 'ck-payment', kind: 'checkout-payment' },
       { id: 'ck-vip', kind: 'checkout-vip-club', zone: 'payment' },
+      { id: 'ck-add-tip', kind: 'checkout-add-tip', zone: 'payment' },
       { id: 'ck-cta', kind: 'checkout-cta' },
       { id: 'ck-summary', kind: 'checkout-order-summary', blocks: [
         { id: 'ck-blk-lines', kind: 'cart-lines' },
