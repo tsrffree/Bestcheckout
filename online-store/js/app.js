@@ -6122,7 +6122,7 @@
   .os-num-unit{display:flex;align-items:center;width:100%;height:32px;overflow:hidden;border:1px solid var(--ctl);border-radius:4px;background:#fff;padding:0 0 0 8px;box-sizing:border-box}
   .os-num-arrows{display:grid;align-self:stretch;margin-left:6px}.os-num-arrows button{width:22px;padding:0;border:0;border-left:1px solid var(--ctl);background:#fff;font-size:11px;line-height:1;cursor:pointer}.os-num-arrows button:disabled{opacity:.4;cursor:default}
   .os-num-unit:focus-within{border-color:var(--brand)}
-  .os-num-unit .os-input{flex:1;min-width:0;height:32px;border:0;border-radius:0;padding:0;background:transparent;box-shadow:none}
+  .os-num-unit .os-input{flex:1;width:auto;min-width:0;height:32px;border:0;border-radius:0;padding:0;background:transparent;box-shadow:none}
   .os-num-unit .os-input:focus{outline:none;border:0;box-shadow:none}
   .os-num-unit .os-input::-webkit-outer-spin-button,.os-num-unit .os-input::-webkit-inner-spin-button{margin:0;-webkit-appearance:none}
   .os-num-unit .os-input{-moz-appearance:textfield;appearance:textfield}
