@@ -938,8 +938,9 @@
     'Add tip': '添加小费',
     'Optional tip customers can add before paying': '顾客付款前可自愿添加的小费',
     'Default selected': '默认选中',
-    'Calculated from the product total after discounts. Shipping and taxes are not included.':
-      '计算基数为折后商品金额，不含运费、税费',
+    'Show a checkbox first': '先显示勾选框',
+    'Tips are calculated on the subtotal after discounts.': '小费按折后小计计算.',
+    'Tip choices stay hidden until the customer checks the box.': '顾客勾选后才看到小费选项.',
     'On: stay within the maximum. Off: no cap.':
       '开启后不超过最高金额，关闭后不封顶。',
     'Hide tipping options until customers choose to add a tip': '在顾客选择添加小费之前隐藏小费选项',
