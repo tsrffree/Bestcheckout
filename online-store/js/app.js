@@ -6129,6 +6129,7 @@
   .os-num-unit .os-input::-webkit-outer-spin-button,.os-num-unit .os-input::-webkit-inner-spin-button{margin:0;-webkit-appearance:none}
   .os-num-unit .os-input{-moz-appearance:textfield;appearance:textfield}
   .os-num-unit-s{flex:none;padding-left:8px;font-size:12px;line-height:1;color:#9ca3af;white-space:nowrap}
+  .os-text-unit .os-num-unit-s{padding-right:10px}
   .os-input:focus{outline:none;border-color:var(--brand)}
   .os-ta{height:auto;min-height:72px;padding:8px 10px;line-height:1.5;resize:vertical}.os-ta.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-size:13px}
   os-enum-field{display:block;position:relative;min-width:0;max-width:100%}
