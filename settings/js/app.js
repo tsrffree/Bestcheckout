@@ -362,6 +362,23 @@
       '$ off': '金额折扣',
       'Manage the transactional messages your store sends automatically.': '管理店铺自动发送的事务邮件。',
       'Sender identity': '发件身份',
+      'Checkout settings': '结账设置',
+      'Tipping': '小费',
+      'Customers can choose between 3 presets or enter a custom amount': '顾客可以从 3 个预设比例中选择，或输入自定义金额',
+      'Show tipping options at checkout': '在结账时显示小费选项',
+      'Preset 1': '预设比例 1',
+      'Preset 2': '预设比例 2',
+      'Preset 3': '预设比例 3',
+      'Hide tipping options until customers choose to add a tip': '在顾客选择添加小费之前隐藏小费选项',
+      'Tips are a percentage of merchandise after product and order discounts, excluding shipping, tax, shipping insurance, and VIP.': '小费按折后商品金额计算，不含运费、税费、运费险和 VIP。',
+      'Enter at least one percentage.': '请至少输入一个预设比例。',
+      'Enter a percentage greater than 0 and up to 100.': '请输入大于 0 且不超过 100 的百分比。',
+      'Use at most 2 decimal places.': '预设比例最多保留两位小数。',
+      'Enter different percentages.': '请勿填写重复的预设比例。',
+      'Tipping turned on': '小费已开启',
+      'Tipping turned off': '小费已关闭',
+      'Tipping settings updated': '小费设置已更新',
+      'Could not save tipping settings.': '无法保存小费设置。',
       'Manage sender identity': '管理发件身份',
       'Verified': '已验证',
       'Reply-to': '回复地址',
@@ -4540,7 +4557,7 @@
     { title: 'Bundles', children: ['Bundle list', 'Create bundle', 'Edit bundle'] },
     { title: 'Subscriptions', children: ['Subscription list', 'Create subscription', 'Edit subscription', 'Contract list', 'Contract detail', 'Cancel contract', 'Retry payment'] },
     { title: 'Orders', children: ['Order list', 'Order detail', 'Refund', 'Note'] },
-    { title: 'Settings', children: ['Shopify connection', 'Checkout domain', 'Payment services', 'Ad data', 'Email notifications', 'Roles', 'Staff'] },
+    { title: 'Settings', children: ['Shopify connection', 'Checkout domain', 'Payment services', 'Ad data', 'Checkout settings', 'Roles', 'Staff'] },
   ];
   const ALL_LEAVES = PERM_TREE.reduce((a, p) => a.concat(p.children), []);
   let rolesData = [
@@ -5860,6 +5877,8 @@
     'checkout.recovery_url': '../hosted-checkout/index.html?token=rcv_1042_demo',
   };
   let nfPreviewEvent = '';
+  let previewReceipt = null;
+  const receiptMoney = cents => 'US$ ' + (cents / 100).toFixed(2);
   const NF_ITEMS = [
     {
       kind: 'bundle', name: 'Coffee Office Pack', qty: 1, originalPrice: 'US$ 69.97', price: 'US$ 55.98',
@@ -5970,6 +5989,17 @@
 
   // resolve a scalar merge tag against brand + sample data
   function nfResolve(key, b) {
+    if (previewReceipt) {
+      if (key === 'order.number') return previewReceipt.number;
+      if (key === 'customer.first_name') return 'Alanna';
+      if (key === 'customer.name') return 'Alanna Bogan';
+      if (key === 'refund.amount') {
+        // The local preview represents the latest refund, not the cumulative total.
+        const refund = previewReceipt.refunds.at(-1);
+        return receiptMoney(refund ? BCTips.refundCents(refund) : 0);
+      }
+      if (key === 'order.total') return receiptMoney(previewReceipt.total);
+    }
     if (key === 'store.name') return b.storeName;
     if (key === 'store.url') return 'lavender-labs.myshopify.com';
     if (key === 'store.contact_email') return b.contactEmail;
@@ -6041,16 +6071,20 @@
     };
     const infoBlock = (title, value) =>
       '<div class="nf-email-info-block"><div class="nf-email-info-title">' + title + '</div><div class="nf-email-info-value">' + value + '</div></div>';
+    const previewAddress = previewReceipt ? 'Alanna Bogan, 1600 Pennsylvania Avenue NW, Washington, DC 20500-0005, United States' : '';
     const customerInfo = () =>
       '<section class="nf-email-section nf-email-customer"><div class="nf-email-section-inner">' +
         '<h3>Customer information</h3>' +
         '<div class="nf-email-customer-grid">' +
-          infoBlock('Shipping address', addressLines(NF_SAMPLE['order.shipping_address'])) +
-          infoBlock('Billing address', addressLines(NF_SAMPLE['order.billing_address'])) +
+          infoBlock('Shipping address', addressLines(previewAddress || NF_SAMPLE['order.shipping_address'])) +
+          infoBlock('Billing address', addressLines(previewAddress || NF_SAMPLE['order.billing_address'])) +
           infoBlock('Payment', '<span class="nf-email-payment-brand">' + NF_SAMPLE['order.payment_brand'] + '</span>' + NF_SAMPLE['order.payment_method']) +
-          infoBlock('Shipping method', esc(NF_SAMPLE['order.shipping_method'])) +
+          infoBlock('Shipping method', esc(previewReceipt?.method || NF_SAMPLE['order.shipping_method'])) +
         '</div>' +
       '</div></section>';
+    if (tag === 'block.cta_button' && previewReceipt)
+      return '<div class="nf-email-actions"><a class="nf-email-button" target="_blank" rel="noopener" href="' +
+        esc(BCTips.link('online-store/edit/aura/thankyou?from=bestcheckout',previewReceipt.number)) + '" style="background:' + color + '">View your order</a></div>';
     if (tag === 'block.cta_button')
       return '<div class="nf-email-actions">' +
         '<a href="' + (nfPreviewEvent === 'abandoned_checkout' ? esc(NF_SAMPLE['checkout.recovery_url']) : '#') + '" class="nf-email-button" style="background:' + color + '">' + (nfPreviewEvent === 'abandoned_checkout' ? 'Items in your cart' : 'View your order') + '</a>' +
@@ -6059,6 +6093,25 @@
       return panel('Tracking number · ' + NF_SAMPLE['shipment.carrier'],
         '<div style="font-size:18px;font-weight:700;color:#1f2430;letter-spacing:.02em;margin-bottom:16px">' + NF_SAMPLE['shipment.tracking_number'] + '</div>' +
         '<a href="#" style="display:inline-block;background:' + color + ';color:#fff;font-size:14px;font-weight:600;text-decoration:none;padding:11px 22px;border-radius:8px">Track package</a>');
+    if (previewReceipt && (tag === 'block.refund_summary' || tag === 'block.order_summary')) {
+      const order = previewReceipt;
+      const { net, refunded } = BCTips.amounts(order);
+      const refund = tag === 'block.refund_summary';
+      const items = order.lines.map(l => ({name:l.title, variant:l.variant, qty:l.qty, price:receiptMoney(BCTips.cents(l.price)*l.qty)}));
+      const shippingDiscount = order.discounts.reduce((n,d) => n + BCTips.cents(d.shipping || 0), 0);
+      const row = (name, amount, strong) => shopifyTotalRow(esc(name),receiptMoney(amount),strong);
+      return '<section class="nf-email-section nf-email-summary"><div class="nf-email-section-inner">' +
+        '<h3>Order summary</h3><div class="nf-email-product-list">' + shopifyItemsRows(items) + '</div>' +
+        '<div class="nf-email-totals">' + row('Subtotal',order.subtotal) +
+        (order.discount > shippingDiscount ? row('Discount',shippingDiscount-order.discount) : '') +
+        row('Shipping',order.shipping-shippingDiscount) + row('Taxes',order.tax) +
+        order.rows.map(r => row(r.label,BCTips.cents(r.amount))).join('') +
+        (order.tip ? row('Tip',order.tip) : '') + '</div><div class="nf-email-total-divider">' +
+        row('Total',order.total,true) +
+        (refund ? order.refunds.map((r,i) => row('Refund #' + (i+1), -BCTips.refundCents(r))).join('') +
+          row('Total refunded',refunded) : '') +
+        row('Total paid',refund ? net : order.total,true) + '</div></div></section>';
+    }
     if (tag === 'block.refund_summary')
       return '<section class="nf-email-section nf-email-summary nf-email-refund-summary"><div class="nf-email-section-inner">' +
         '<h3>Order summary</h3><div class="nf-email-product-list">' + shopifyItemsRows(NF_ITEMS) + '</div>' +
@@ -6109,7 +6162,7 @@
     const color = b.primaryColor || '#0066e6';
     const mobile = st.device === 'mobile';
     const width = mobile ? 360 : 600;
-    const orderNumber = st.eventCode === 'abandoned_checkout' ? '' : '<div class="nf-email-order-number">Order #' + esc(NF_SAMPLE['order.number']) + '</div>';
+    const orderNumber = st.eventCode === 'abandoned_checkout' ? '' : '<div class="nf-email-order-number">Order #' + esc(nfResolve('order.number',b)) + '</div>';
     return '<div class="email-card' + (mobile ? ' is-mobile' : '') + (st.eventCode === 'checkout_refunded' ? ' is-refund' : '') + '" style="width:' + width + 'px">' +
       '<div class="nf-email-header"><div class="nf-email-inner"><a href="#" class="nf-email-shop-name">' + esc(b.storeName || 'Your store') + '</a>' + orderNumber + '</div></div>' +
       '<div class="nf-email-body">' + nfExpand(st.body, b) + '</div>' +
@@ -6131,12 +6184,18 @@
     };
   }
   function nfUpdatePreview(ev) {
+    previewReceipt = window.BCTips && ev.code !== 'abandoned_checkout' ? BCTips.latest() : null;
     const b = D.notifications.brand;
     const st = nfReadForm(ev);
     const inbox = root.querySelector('#nf-inbox');
     if (inbox) inbox.innerHTML = '<span class="l">Subject:</span><span class="v">' + esc(nfText(st.subject, b)) + '</span>';
     const stage = root.querySelector('#nf-stage');
-    if (stage) { stage.innerHTML = nfCardHtml(b, st); nfFit(); }
+    if (stage) {
+      stage.innerHTML = previewReceipt && ev.code === 'checkout_refunded' && !previewReceipt.refunds.length
+        ? '<div class="muted">' + (window.I18N?.lang === 'zh' ? '此订单暂无退款。模拟退款后即可预览邮件。' : 'Simulate a refund on this order to preview the email.') + '</div>'
+        : nfCardHtml(b, st);
+      nfFit();
+    }
   }
   // scale the email card to fit the preview stage width (keeps a faithful layout)
   function nfFit() {
@@ -6195,7 +6254,8 @@
 
     paint(
       '<style>' + NOTIF_STYLES + '</style>' +
-      pageHead('Notifications', 'Manage the transactional messages your store sends automatically.') +
+      pageHead('Checkout settings') +
+      '<div class="nf-name">Notifications</div><div class="nf-desc mb-4">Manage the transactional messages your store sends automatically.</div>' +
       '<div class="nf-sender-card mb-4">' +
         '<div class="nf-sender-ico">' + I.globe + '</div>' +
         '<div class="nf-main"><div class="nf-name">Sender identity ' + senderStatus + '</div>' +
@@ -6215,7 +6275,10 @@
       c.enabled = !c.enabled;
       if (f.ev.delivery) f.ev.delivery.autoSend = c.enabled;
       toast(c.enabled ? f.ev.name + ' turned on' : f.ev.name + ' turned off');
-      renderNotifList();
+      const row = el.closest('.nf-right');
+      row.querySelector('.pill').outerHTML = nfStatusPill(c);
+      el.classList.toggle('on', c.enabled);
+      if (window.I18N) window.I18N.apply(row);
     });
     root.querySelectorAll('[data-edit]').forEach((el) => el.onclick = () => { notifEditorMode = 'preview'; location.hash = '#/settings/notifications/' + encodeURIComponent(el.getAttribute('data-edit')); });
     const senderOpen = root.querySelector('[data-sender-open]');
@@ -6628,6 +6691,24 @@
   }
 
   const NOTIF_STYLES = `
+  .tip-settings { border-top: 1px solid var(--hair); padding-top: 20px; font-size: 13px; }
+  .tip-settings [hidden] { display: none; }
+  .tip-card { background: white; border: 1px solid var(--hair); border-radius: 12px; margin-top: 12px; padding: 16px; }
+  .tip-card label { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+  .tip-options input[type=checkbox] { width: 16px; height: 16px; flex: none; margin: 0; accent-color: var(--ink); }
+  .tip-status { display: inline-flex; }
+  .tip-toggle .set-switch { position: relative; }
+  .tip-toggle input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; z-index: 1; }
+  .tip-toggle .set-switch:focus-within { outline: 2px solid var(--brand); outline-offset: 2px; }
+  .tip-options { background: var(--panel); padding: 14px; margin-top: 12px; border-radius: 9px; }
+  .tip-presets { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px; margin-bottom: 16px; }
+  .tip-presets label { display: grid; gap: 6px; min-width: 0; cursor: text; }
+  .tip-input { display: flex; align-items: center; gap: 6px; background: white; border: 1px solid var(--hair); border-radius: 8px; padding: 0 10px; color: var(--ink-muted); }
+  .tip-input:focus-within { border-color: var(--brand); }
+  .tip-input input { width: 0; flex: 1; min-width: 0; height: 34px; padding: 0; font: inherit; color: var(--ink); border: none; outline: none; }
+  .tip-input:has([aria-invalid=true]) { border-color: #b42318; }
+  #tip-error { color: #b42318; margin-bottom: 12px; }
+  @media(max-width: 600px) { .tip-presets { grid-template-columns: 1fr; } }
   .nf-group { margin-bottom: 22px; }
   .nf-group:last-child { margin-bottom: 0; }
   .nf-group-h { display: flex; align-items: center; gap: 8px; font-size: 11.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--ink-muted); margin: 0 2px 8px; }
@@ -7579,11 +7660,280 @@
       '<style>' + styles + '</style>' +
       '<div class="aa-page">' +
         '<div class="aa-page-head"><div class="page-title" style="font-size:20px">' + esc(localize('Advertising & analytics')) + '</div><div class="aa-page-sub muted">' + esc(localize('BestCheckout automatically sends checkout events to tags detected on your Shopify storefront.')) + ' ' + esc(localize('If no tags are detected, go to')) + ' <a href="#/settings/base">' + esc(localize('Settings → Shopify connection')) + '</a> ' + esc(localize('and click Sync now to refresh detection.')) + '</div></div>' +
-        '<div class="aa-config-stack">' + toolCard('meta') + toolCard('ga4') + toolCard('gtm') + toolCard('trybe') + '</div>' +
+        '<div class="aa-config-stack">' + toolCard('meta') + toolCard('ga4') + toolCard('gtm') + '<section class="aa-tool-card" id="ads-review"></section>' + toolCard('trybe') + '</div>' +
         '<section class="aa-event-coverage"><div class="aa-event-coverage-head"><strong>' + esc(localize('What BestCheckout sends')) + '</strong><small>' + esc(localize('Once a tag is detected, BestCheckout automatically sends the checkout events shown below. You never need to configure events one by one.')) + '</small></div><div class="aa-event-note">' + I.info + '<div class="aa-event-note-copy">' + eventNoteCopy + '</div></div><div class="tbl-wrap"><table class="aa-event-table"><thead><tr><th>' + esc(localize('BestCheckout event')) + '</th><th data-i18n-skip>Meta</th><th data-i18n-skip>GA4</th><th data-i18n-skip>GTM</th><th data-i18n-skip>Trybe</th></tr></thead><tbody>' + eventRows + '</tbody></table></div></section>' +
       '</div>',
       false
     );
+
+    const adsRoot = document.getElementById('ads-review');
+    if (adsRoot) {
+      const adsKey = 'bc-ads-review-v3:' + ((window.SITE || {}).store || 'default');
+      const store = (window.SITE || {}).store || 'Lavender Labs';
+      const detectedId = ['Lavender Labs', 'Northline Goods', 'Kiln Coffee'].includes(store) ? 'AW-123456789' : '';
+      const isZh = Boolean(window.I18N && window.I18N.lang === 'zh');
+      const adsTx = (en, zh) => (isZh ? zh : en);
+      const catalog = [
+        { id: 'purchase', en: 'Purchase', zh: '支付成功' },
+        { id: 'begin_checkout', en: 'Begin checkout', zh: '进入结账' },
+        { id: 'add_payment_info', en: 'Add payment info', zh: '选择支付方式' },
+        { id: 'page_view', en: 'Page view', zh: '访问页面' },
+        { id: 'checkout_contact_info', en: 'Contact information', zh: '保存联系信息' },
+        { id: 'add_shipping_info', en: 'Add shipping info', zh: '选择配送方式' },
+        { id: 'post_purchase_offer_view', en: 'Post-purchase offer viewed', zh: '展示购后优惠' },
+        { id: 'post_purchase_offer_accept', en: 'Post-purchase offer accepted', zh: '接受购后优惠' },
+        { id: 'post_purchase_offer_decline', en: 'Post-purchase offer declined', zh: '拒绝购后优惠' },
+      ];
+      const lockedEvents = ['purchase'];
+      const eventName = (id) => {
+        const item = catalog.find((entry) => entry.id === id);
+        return item ? (isZh ? item.zh : item.en) : id;
+      };
+      function readAds() {
+        try {
+          const saved = JSON.parse(localStorage.getItem(adsKey));
+          if (saved && typeof saved.id === 'string' && Array.isArray(saved.visible)) {
+            return { ...saved, enhanced: saved.enhanced === true, source: saved.source || (saved.id === 'AW-123456789' ? 'detected' : 'manual') };
+          }
+        } catch (_) {}
+        return { id: detectedId, source: detectedId ? 'detected' : 'manual', visible: ['purchase'], on: {}, labels: {}, enhanced: false };
+      }
+      let config = readAds();
+      function drawAds() {
+        const enabled = config.visible.filter((id) =>
+          catalog.some((item) => item.id === id) && config.on?.[id] && config.labels?.[id]);
+        const sourceLabel = config.source === 'detected' ? adsTx('Shopify store', 'Shopify 店铺') : adsTx('Manual setup', '手动设置');
+        const eventSummary = enabled.length
+          ? enabled.map((id) => esc(eventName(id)) + ' (' + esc(config.labels[id]) + ')').join(isZh ? '、' : ', ')
+          : '—';
+        adsRoot.innerHTML = '<header><span class="aa-tool-icon gtm">' + I.google + '</span><div><h2>Google Ads</h2><p>' + esc(adsTx('We fill in the Conversion ID if detected. Otherwise, enter it manually. Enter a Label for each event you want to report and save. The browser reports those events when they occur.', '检测到 Conversion ID 后会自动填入，未检测到时可手动输入。为需要上报的事件填写 Label 并保存，浏览器会在事件触发时上报。')) + '</p></div><div class="aa-tool-actions">' + status(detectedId ? 'Detected' : 'Not detected', detectedId ? 'detected' : 'neutral') + '<button type="button" class="btn btn-default" data-ads-edit>' + esc(adsTx('Configure events', '配置事件')) + '</button></div></header>' +
+          (config.id ? '<div class="tbl-wrap aa-pixel-table-wrap"><table class="tbl aa-pixel-table"><thead><tr>' +
+            '<th>Conversion ID</th><th>' + esc(adsTx('Source', '来源')) + '</th><th>' + esc(adsTx('Enabled events', '已启用事件')) + '</th><th class="aa-action-cell">' + esc(adsTx('Action', '操作')) + '</th>' +
+          '</tr></thead><tbody><tr>' +
+            '<td>' + esc(config.id || detectedId) + '</td><td><span data-i18n-skip>' + esc(sourceLabel) + '</span></td>' +
+            '<td style="font-weight:500;color:var(--ink);white-space:normal;overflow-wrap:anywhere">' + eventSummary + '</td>' +
+            '<td class="aa-action-cell"><div class="flex" style="gap:2px"><button class="sp-icon-btn" type="button" data-ads-edit title="' + esc(adsTx('Edit', '编辑')) + '">' + I.pencil + '</button></div></td>' +
+          '</tr></tbody></table></div>' : '');
+        adsRoot.querySelectorAll('[data-ads-edit]').forEach((btn) => { btn.onclick = editAds; });
+      }
+      function editAds() {
+        let manual = config.source === 'manual';
+        const labelPattern = /^[A-Za-z0-9_-]+$/;
+        const duplicateMessage = adsTx('This Label is also used by another event. Conversion counts and values may be combined.', '该 Label 已被其他事件使用，转化次数和价值可能合并统计。');
+        const optional = [...new Set(config.visible)].filter((id) =>
+          !lockedEvents.includes(id) && catalog.some((item) => item.id === id) &&
+          (config.on?.[id] || (config.labelMode && !config.labels?.[id])));
+        const entries = [...lockedEvents, ...optional].map((id) => ({
+          id, label: config.on?.[id] ? config.labels?.[id] || '' : '',
+        }));
+        const draft = { id: config.id || detectedId, enhanced: config.enhanced === true };
+        const dlg = document.createElement('dialog');
+        dlg.className = 'ads-direct';
+        dlg.lang = isZh ? 'zh' : 'en';
+        dlg.style.cssText = 'width:min(600px,94vw);max-height:88vh;border:1px solid var(--hair);border-radius:12px;padding:18px 0 0;overflow:auto';
+        const paintDialog = () => {
+          const addText = adsTx('Add conversion event', '添加转化事件');
+          const selectText = adsTx('Select event', '选择事件');
+          dlg.innerHTML = '<form><div class="modal-body"><div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 4px"><h2 style="margin:0">' + esc(adsTx('Google Ads direct integration', 'Google Ads 直连')) + '</h2><button type="button" class="drawer-x" data-x aria-label="' + esc(adsTx('Close', '关闭')) + '" style="border:0;background:transparent;padding:0">' + I.x + '</button></div>' +
+            field('Conversion ID', 'name="aw" aria-required="true"', draft.id, 'AW-123456789', { required: true }) +
+            '<p class="muted" data-id-hint style="margin:6px 0 0;font-size:12px;font-weight:400' + (detectedId && !manual && draft.id === detectedId ? '' : ';display:none') + '">' + esc(adsTx('We detected and filled in the ID from your connected store. To use a different ID, clear this field and enter the new one.', '已检测到连接店铺的 ID 并自动填入，若需更换，请清除后再输入')) + '</p>' +
+            '<p class="muted" data-label-hint hidden style="margin:6px 0 0;font-size:12px">' + esc(adsTx('Check that the existing Labels belong to the new Conversion ID.', '请确认现有 Label 属于新的 Conversion ID。')) + '</p>' +
+            `<style>
+              .ads-direct{font-family:system-ui,sans-serif}
+              .ads-direct .modal-body{padding-top:0}
+              .ads-direct .modal-foot{padding-top:12px}
+              .ads-direct [data-save-error]{margin:8px 0 0;color:var(--err);font-size:12.5px;line-height:1.55}
+              .ads-direct [data-save-error]:empty{display:none}
+              .ads-direct input.input.err{border-color:var(--err);box-shadow:none}
+              .ads-direct .ads-line :is(.aa-field-err,.ads-label-warning){grid-row:2;min-width:0;white-space:normal;overflow-wrap:anywhere}
+              .ads-direct .ads-line .aa-field-err{grid-column:2}
+              .ads-direct .ads-label-warning{grid-column:1/-1;background:#fff4e0;color:#805300;border-left:3px solid var(--warn);border-radius:4px;padding:5px 8px;font-size:12px;line-height:1.5}
+              .ads-direct .ads-enhanced{grid-column:1/-1;display:grid;gap:4px;margin:0;padding:2px 2px 0;border:0;background:transparent}
+              .ads-direct .ads-enhanced label{display:flex;align-items:center;gap:8px;margin:0;color:var(--ink);font-size:14px;font-weight:500;line-height:1.4;cursor:pointer}
+              .ads-direct .ads-enhanced input{appearance:none;-webkit-appearance:none;width:16px;height:16px;margin:0;flex:none;border:1px solid #d9d9d9;border-radius:4px;background:#fff;cursor:pointer;position:relative;box-sizing:border-box}
+              .ads-direct .ads-enhanced input:checked{background:var(--brand);border-color:var(--brand)}
+              .ads-direct .ads-enhanced input:checked::after{content:"";position:absolute;left:4.5px;top:1px;width:4px;height:8px;border:solid #fff;border-width:0 1.6px 1.6px 0;transform:rotate(45deg)}
+              .ads-direct .ads-enhanced label:has(input:checked){color:var(--brand);font-weight:650}
+              .ads-direct .ads-enhanced small{margin:2px 0 0 24px;color:var(--ink-muted);font-size:12px;font-weight:400;line-height:1.45}
+              .ads-direct [data-rows]{display:grid;gap:10px;padding:12px;background:var(--panel,#f6f7fa);border-radius:8px}
+              .ads-direct .ads-line{display:grid;align-items:center;grid-template-columns:repeat(2,minmax(0,1fr)) 36px;gap:8px}
+              .ads-direct .ads-line .input{min-width:0;width:100%;height:36px;margin:0;font-size:13px;box-sizing:border-box}
+              .ads-direct .ads-line span.input{display:flex;align-items:center;background:white;color:var(--ink)}
+              .ads-direct .ads-line select{cursor:pointer;text-overflow:ellipsis}
+              .ads-direct .ads-line select[data-event=""]{color:var(--ink-muted)}
+              .ads-direct .ads-line button{padding:0;width:36px;height:36px;font-size:20px;font-weight:400;justify-content:center}
+              .ads-direct .ads-line button:disabled{opacity:.45;cursor:not-allowed}
+            </style>` +
+            '<p class="muted" style="margin:16px 0 10px;font-size:12px;line-height:1.5">' +
+            esc(adsTx('Enter a Label and save to enable reporting. Leave it blank to skip that event.', '填写 Label 并保存即可启用上报，留空则不上报。')) +
+            '</p><div data-rows></div><p role="alert" data-save-error></p></div><div class="modal-foot"><button type="button" class="btn btn-default" data-cancel>' + esc(adsTx('Cancel', '取消')) + '</button><button class="btn btn-primary">' + esc(adsTx('Save', '保存')) + '</button></div></form>';
+          const form = dlg.querySelector('form');
+          const rows = dlg.querySelector('[data-rows]');
+          const err = form.querySelector('[data-save-error]');
+          const fieldError = document.createElement('span');
+          fieldError.id = 'ads-field-error';
+          fieldError.className = 'aa-field-err';
+          fieldError.setAttribute('role', 'alert');
+          function clearFieldError(input) {
+            if (!input || fieldError.previousElementSibling !== input) return;
+            input.classList.remove('err');
+            input.removeAttribute('aria-invalid');
+            input.removeAttribute('aria-describedby');
+            fieldError.remove();
+          }
+          function showFieldError(input, message) {
+            clearFieldError(fieldError.previousElementSibling);
+            input.classList.add('err');
+            input.setAttribute('aria-invalid', 'true');
+            input.setAttribute('aria-describedby', fieldError.id);
+            fieldError.textContent = message;
+            input.after(fieldError);
+            input.focus();
+          }
+          function updateDuplicateWarnings() {
+            const counts = new Map();
+            for (const entry of entries) {
+              const label = entry.label.trim();
+              if (entry.id && labelPattern.test(label)) counts.set(label, (counts.get(label) || 0) + 1);
+            }
+            entries.forEach((entry, index) => {
+              const line = rows.children[index];
+              if (!line) return;
+              const input = line.querySelector('input[data-label]');
+              const warning = line.querySelector('.ads-label-warning');
+              if (!input || !warning) return;
+              const duplicate = entry.id && counts.get(entry.label.trim()) > 1;
+              warning.hidden = !duplicate;
+              if (duplicate) input.setAttribute('aria-describedby', warning.id);
+              else if (input.getAttribute('aria-describedby') === warning.id) input.removeAttribute('aria-describedby');
+            });
+          }
+          function drawRows() {
+            rows.replaceChildren();
+            entries.forEach((entry, index) => {
+              const line = document.createElement('div');
+              line.className = 'ads-line';
+              const fixed = lockedEvents.includes(entry.id);
+              const nameField = document.createElement(fixed ? 'span' : 'select');
+              nameField.className = 'input';
+              if (fixed) {
+                nameField.textContent = eventName(entry.id);
+              } else {
+                nameField.setAttribute('data-no-ui', '');
+                nameField.setAttribute('aria-label', selectText + ' ' + (index + 1));
+                nameField.add(new Option(selectText, ''));
+                catalog.forEach(({ id }) => {
+                  if (entry.id === id || !entries.some((other) => other.id === id)) nameField.add(new Option(eventName(id), id));
+                });
+                nameField.value = entry.id;
+                nameField.onchange = () => {
+                  entry.id = nameField.value;
+                  entry.label = '';
+                  err.textContent = '';
+                  drawRows();
+                };
+              }
+              nameField.dataset.event = entry.id;
+              const input = document.createElement('input');
+              input.className = 'input';
+              input.placeholder = 'Conversion Label';
+              input.autocomplete = 'off';
+              input.spellcheck = false;
+              input.dataset.label = entry.id;
+              input.setAttribute('aria-label', (entry.id ? eventName(entry.id) : selectText) + ' Label');
+              input.disabled = !entry.id;
+              input.value = entry.label;
+              input.oninput = () => { entry.label = input.value; clearFieldError(input); err.textContent = ''; updateDuplicateWarnings(); };
+              const warning = document.createElement('span');
+              warning.className = 'ads-label-warning';
+              warning.id = 'ads-label-warning-' + index;
+              warning.hidden = true;
+              warning.textContent = duplicateMessage;
+              line.append(nameField, input, warning);
+              const action = document.createElement('button');
+              action.type = 'button';
+              action.className = 'btn btn-default';
+              if (index === 0) {
+                action.textContent = '+';
+                action.title = addText;
+                action.disabled = entries.length >= catalog.length;
+                action.onclick = () => { entries.push({ id: '', label: '' }); err.textContent = ''; drawRows(); };
+              } else if (!fixed) {
+                action.textContent = '−';
+                action.title = adsTx('Remove ', '移除') + (entry.id ? eventName(entry.id) : adsTx('row', '此行'));
+                action.onclick = () => { entries.splice(index, 1); err.textContent = ''; drawRows(); };
+              }
+              if (action.onclick) {
+                action.setAttribute('aria-label', action.title);
+                line.append(action);
+              }
+              if (entry.id === 'purchase') {
+                const box = document.createElement('div');
+                box.className = 'ads-enhanced';
+                const label = document.createElement('label');
+                const check = document.createElement('input');
+                check.type = 'checkbox';
+                check.dataset.enhanced = '';
+                check.checked = draft.enhanced === true;
+                check.onchange = () => { draft.enhanced = check.checked; };
+                const title = document.createElement('span');
+                title.textContent = adsTx('Turn on enhanced reporting', '开启增强上报');
+                label.append(check, title);
+                const note = document.createElement('small');
+                note.textContent = adsTx(
+                  'Purchase can include hashed email, phone, or address when the shopper allows it. Also turn this on in Google Ads. Basic Purchase still sends if this is off.',
+                  '购买转化可附带经过处理的邮箱、电话或地址，需买家允许。请同时在 Google Ads 中开启。关闭后基础购买仍会上报。'
+                );
+                box.append(label, note);
+                line.append(box);
+              }
+              rows.append(line);
+            });
+            updateDuplicateWarnings();
+          }
+          drawRows();
+          form.elements.aw.oninput = () => {
+            draft.id = form.elements.aw.value;
+            clearFieldError(form.elements.aw);
+            err.textContent = '';
+            manual = config.source === 'manual' || draft.id.trim() !== config.id;
+            dlg.querySelector('[data-id-hint]').style.display = detectedId && !manual && draft.id.trim() === detectedId ? '' : 'none';
+            dlg.querySelector('[data-label-hint]').hidden = !(draft.id.trim() && draft.id.trim() !== config.id && entries.some((entry) => entry.label.trim()));
+          };
+          dlg.querySelector('[data-cancel]').onclick = () => dlg.close();
+          dlg.querySelector('[data-x]').onclick = () => dlg.close();
+          form.onsubmit = (event) => {
+            event.preventDefault();
+            err.textContent = '';
+            const id = draft.id.trim();
+            if (!/^AW-\d+$/.test(id)) return showFieldError(form.elements.aw, adsTx('Enter a valid AW- numeric Conversion ID.', '请输入 AW- 开头的数字 ID.'));
+            const labels = {};
+            const on = {};
+            const visible = [];
+            for (const { id: eventId, label: raw } of entries) {
+              if (!eventId) continue;
+              visible.push(eventId);
+              const label = raw.trim();
+              if (!label) continue;
+              if (!labelPattern.test(label)) {
+                return showFieldError(rows.querySelector('[data-label="' + eventId + '"]'), adsTx('Check the Conversion Label for ' + eventName(eventId) + '.', '请检查 ' + eventName(eventId) + ' 的 Conversion Label.'));
+              }
+              labels[eventId] = label;
+              on[eventId] = true;
+            }
+            const next = { id, source: manual || !detectedId ? 'manual' : 'detected', visible, on, labels, labelMode: true, enhanced: draft.enhanced === true };
+            try { localStorage.setItem(adsKey, JSON.stringify(next)); } catch (_) { err.textContent = adsTx('Failed to save locally. Please try again.', '本地保存失败, 请重试.'); return; }
+            config = next;
+            dlg.close();
+          };
+        };
+        document.body.append(dlg);
+        dlg.onclose = () => { dlg.remove(); config = readAds(); drawAds(); };
+        paintDialog();
+        dlg.showModal();
+      }
+      drawAds();
+    }
 
     const findItem = (channel, id) => (ensureChannel(channel).items || []).find((item) => String(item.id) === String(id));
     const findPrimary = (channel, credentialKey) => (ensureChannel(channel).items || []).find((item) => credentialKey && String(item[credentialKey] || '').trim());
