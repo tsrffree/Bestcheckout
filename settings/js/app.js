@@ -7749,15 +7749,15 @@
     };
     mountTrackingCode(root.querySelector('[data-custom-code]'));
     const adsRoot = document.getElementById('ads-review');
-    const adsKey = 'bc-ads-review-v2:' + ((window.SITE || {}).store || 'default');
+    const adsKey = 'bc-ads-review-v3:' + ((window.SITE || {}).store || 'default');
     // Ads detection fixtures are independent of other channels and saved targets.
     const store = (window.SITE || {}).store || 'Lavender Labs';
     const detectedId = ['Lavender Labs', 'Northline Goods', 'Kiln Coffee'].includes(store) ? 'AW-123456789' : '';
     const isZh = Boolean(window.I18N && window.I18N.lang === 'zh');
     const adsTx = (en, zh) => (isZh ? zh : en);
     const catalog = [
-      { id: 'begin_checkout', en: 'Begin checkout', zh: '进入结账' },
       { id: 'purchase', en: 'Purchase', zh: '支付成功' },
+      { id: 'begin_checkout', en: 'Begin checkout', zh: '进入结账' },
       { id: 'add_payment_info', en: 'Add payment info', zh: '选择支付方式' },
       { id: 'page_view', en: 'Page view', zh: '访问页面' },
       { id: 'checkout_contact_info', en: 'Contact information', zh: '保存联系信息' },
@@ -7766,7 +7766,7 @@
       { id: 'post_purchase_offer_accept', en: 'Post-purchase offer accepted', zh: '接受购后优惠' },
       { id: 'post_purchase_offer_decline', en: 'Post-purchase offer declined', zh: '拒绝购后优惠' },
     ];
-    const lockedEvents = ['begin_checkout', 'purchase'];
+    const lockedEvents = ['purchase'];
     const eventName = (id) => {
       const item = catalog.find((entry) => entry.id === id);
       return item ? (isZh ? item.zh : item.en) : id;
@@ -7774,9 +7774,9 @@
     function readAds() {
       try {
         const saved = JSON.parse(localStorage.getItem(adsKey));
-        if (saved && typeof saved.id === 'string' && Array.isArray(saved.visible)) return { ...saved, source: saved.source || (saved.id === 'AW-123456789' ? 'detected' : 'manual') };
+        if (saved && typeof saved.id === 'string' && Array.isArray(saved.visible)) return { ...saved, enhanced: saved.enhanced === true, source: saved.source || (saved.id === 'AW-123456789' ? 'detected' : 'manual') };
       } catch (_) {}
-      return { id: detectedId, source: 'detected', visible: lockedEvents.slice(), on: {}, labels: {} };
+      return { id: detectedId, source: detectedId ? 'detected' : 'manual', visible: ['purchase'], on: {}, labels: {}, enhanced: false };
     }
     let config = readAds();
     function drawAds() {
@@ -7812,7 +7812,7 @@
       const entries = [...lockedEvents, ...optional].map(id => ({
         id, label: config.on?.[id] ? config.labels?.[id] || '' : ''
       }));
-      const draft = { id: config.id || detectedId };
+      const draft = { id: config.id || detectedId, enhanced: config.enhanced === true };
       const dlg = document.createElement('dialog');
       dlg.className = 'ads-direct';
       dlg.lang = isZh ? 'zh' : 'en';
@@ -7868,6 +7868,13 @@
               .ads-direct .ads-line{grid-template-columns:minmax(0,1fr) 30px}
               .ads-direct .ads-line input{grid-row:2;grid-column:1}
             }
+            .ads-direct .ads-enhanced{grid-column:1/-1;display:grid;gap:4px;margin:0;padding:2px 2px 0;border:0;background:transparent}
+            .ads-direct .ads-enhanced label{display:flex;align-items:center;gap:8px;margin:0;color:var(--ink);font-size:14px;font-weight:500;line-height:1.4;cursor:pointer}
+            .ads-direct .ads-enhanced input{appearance:none;-webkit-appearance:none;width:16px;height:16px;margin:0;flex:none;grid-row:auto;grid-column:auto;border:1px solid #d9d9d9;border-radius:4px;background:#fff;cursor:pointer;position:relative;box-sizing:border-box}
+            .ads-direct .ads-enhanced input:checked{background:var(--brand);border-color:var(--brand)}
+            .ads-direct .ads-enhanced input:checked::after{content:"";position:absolute;left:4.5px;top:1px;width:4px;height:8px;border:solid #fff;border-width:0 1.6px 1.6px 0;transform:rotate(45deg)}
+            .ads-direct .ads-enhanced label:has(input:checked){color:var(--brand);font-weight:650}
+            .ads-direct .ads-enhanced small{margin:2px 0 0 24px;color:var(--ink-muted);font-size:12px;font-weight:400;line-height:1.45}
           </style>` +
           '<p class="muted" style="margin:16px 0 10px;font-size:12px;line-height:1.5">' +
           esc(adsTx('Enter a Label and save to enable reporting. Leave it blank to skip that event.', '填写 Label 并保存即可启用上报，留空则不上报。')) +
@@ -7909,8 +7916,9 @@
           }
           entries.forEach((entry, index) => {
             const line = rows.children[index];
-            const input = line.querySelector('input');
-            const warning = line.querySelector('.ads-label-warning');
+            const input = line && line.querySelector('input[data-label]');
+            const warning = line && line.querySelector('.ads-label-warning');
+            if (!input || !warning) return;
             const duplicate = entry.id && counts.get(entry.label.trim()) > 1;
             warning.hidden = !duplicate;
             if (duplicate) input.setAttribute('aria-describedby', warning.id);
@@ -7994,6 +8002,26 @@
               };
               line.append(action);
             }
+            if (entry.id === 'purchase') {
+              const box = document.createElement('div');
+              box.className = 'ads-enhanced';
+              const toggle = document.createElement('label');
+              const check = document.createElement('input');
+              check.type = 'checkbox';
+              check.dataset.enhanced = '';
+              check.checked = draft.enhanced === true;
+              check.onchange = () => { draft.enhanced = check.checked; };
+              const title = document.createElement('span');
+              title.textContent = adsTx('Turn on enhanced reporting', '开启增强上报');
+              toggle.append(check, title);
+              const note = document.createElement('small');
+              note.textContent = adsTx(
+                'Purchase can include hashed email, phone, or address when the shopper allows it. Also turn this on in Google Ads. Basic Purchase still sends if this is off.',
+                '购买转化可附带经过处理的邮箱、电话或地址，需买家允许。请同时在 Google Ads 中开启。关闭后基础购买仍会上报。'
+              );
+              box.append(toggle, note);
+              line.append(box);
+            }
             rows.append(line);
           });
           updateDuplicateWarnings();
@@ -8031,7 +8059,7 @@
             labels[eventId] = label;
             on[eventId] = true;
           }
-          const next = { id, source: manual || !detectedId ? 'manual' : 'detected', visible, on, labels, labelMode: true };
+          const next = { id, source: manual || !detectedId ? 'manual' : 'detected', visible, on, labels, labelMode: true, enhanced: draft.enhanced === true };
           try { localStorage.setItem(adsKey, JSON.stringify(next)); } catch (_) { err.textContent = adsTx('Failed to save locally. Please try again.', '本地保存失败, 请重试.'); return; }
           config = next;
           dlg.close();
