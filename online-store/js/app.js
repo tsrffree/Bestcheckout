@@ -2033,14 +2033,9 @@
     return Math.round(usd * rate * factor) * Math.round(100 / factor);
   }
   function tipLimitCents(base, settings) {
-    if (!settings || settings.limits_enabled === false) return Infinity;
-    const caps = [];
-    if (settings.limit_subtotal !== false) caps.push(base);
-    if (settings.limit_custom !== false) {
-      const custom = tipCustomLimitCents(settings);
-      if (custom != null) caps.push(custom);
-    }
-    return caps.length ? Math.min.apply(null, caps) : base;
+    if (!settings || settings.limit_custom === false) return Infinity;
+    const custom = tipCustomLimitCents(settings);
+    return custom == null ? Infinity : custom;
   }
   function calculateTipCheckout(secs, addons) {
     const api = window.BCTips;

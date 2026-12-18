@@ -4,7 +4,7 @@
 (function () {
   if (!window.OS) return;
 
-  const LIMIT_HELP = 'Tips can\'t exceed the selected limits. If both are on, the lower limit applies. Off means no cap.';
+  const LIMIT_HELP = 'On: stay within the maximum. Off: no cap.';
 
   function plainCopy(value) {
     if (window.BSRichText && typeof window.BSRichText.titleText === 'function') {
@@ -58,8 +58,9 @@
     defaultZone: 'payment',
     schema: [
       { sub: 'Settings' },
-      { key: 'collapsed', label: 'Hide tipping options until customers choose to add a tip', control: 'toggle', default: true, refreshPanel: false,
-        info: 'When on, tip options stay hidden until the customer chooses to add a tip.' },
+      { key: 'collapsed', label: 'Default selected', control: 'toggle', default: true, refreshPanel: false,
+        info: 'Hide tipping options until customers choose to add a tip' },
+      { render: () => '<div class="os-fhint" style="margin:0 0 12px">Calculated from the product total after discounts. Shipping and taxes are not included.</div>' },
       { key: 'preset_1', label: 'Preset 1', control: 'text', default: '10', unit: '%', placeholder: '10',
         clampMax: 100, coerce: clampPresetOverMax,
         error: (values) => presetFieldIssue(values && values.preset_1) },
@@ -78,14 +79,10 @@
       { key: 'thank_you_message', label: 'Thank-you message', control: 'text', default: 'Thank you, we appreciate it.', placeholder: 'Thank you, we appreciate it.' },
       { sub: 'Tip limits' },
       { render: () => '<div class="os-fhint" style="margin:0 0 12px">' + LIMIT_HELP + '</div>' },
-      { key: 'limits_enabled', label: 'Set tip limits', control: 'toggle', default: true, refreshPanel: true },
-      { key: 'limit_subtotal', label: 'Product total after discounts', control: 'toggle', default: true, refreshPanel: true,
-        visibleWhen: (values) => values.limits_enabled !== false },
-      { key: 'limit_custom', label: 'Custom amount', control: 'toggle', default: true, refreshPanel: true,
-        visibleWhen: (values) => values.limits_enabled !== false },
+      { key: 'limit_custom', label: 'Set tip limits', control: 'toggle', default: true, refreshPanel: true },
       { key: 'custom_limit_amount', label: 'Maximum amount', control: 'text', default: '1000', placeholder: '1000',
         info: 'USD. Converted with the store exchange rate when checkout is not in USD.',
-        visibleWhen: (values) => values.limits_enabled !== false && values.limit_custom !== false },
+        visibleWhen: (values) => values.limit_custom !== false },
       { sub: 'Style' },
       { key: 'selected_color', label: 'Selected color', control: 'color', default: '',
         blankValue: () => ((window.OS && OS.ckAccentColor) ? OS.ckAccentColor() : '#121212'),
@@ -100,13 +97,10 @@
       const thanks = String((settings && settings.thank_you_message) || '').trim();
       const thanksIssue = copyIssue(thanks, 'Thank-you message is required.');
       if (thanksIssue) issues.push(thanksIssue);
-      if (settings && settings.limits_enabled !== false) {
-        if (settings.limit_subtotal === false && settings.limit_custom === false) issues.push('Select at least one tip limit.');
-        if (settings.limit_custom !== false) {
-          const amount = String(settings.custom_limit_amount == null ? '' : settings.custom_limit_amount).trim();
-          if (!/^\d+(\.\d{1,2})?$/.test(amount) || !(Number(amount) > 0)) issues.push('Enter a custom amount greater than 0.');
-          else if (/\.\d{3,}$/.test(amount)) issues.push('Use at most 2 decimal places.');
-        }
+      if (settings && settings.limit_custom !== false) {
+        const amount = String(settings.custom_limit_amount == null ? '' : settings.custom_limit_amount).trim();
+        if (!/^\d+(\.\d{1,2})?$/.test(amount) || !(Number(amount) > 0)) issues.push('Enter a custom amount greater than 0.');
+        else if (/\.\d{3,}$/.test(amount)) issues.push('Use at most 2 decimal places.');
       }
       return issues;
     },
