@@ -2123,10 +2123,9 @@
     const action = choice.custom ? 'Update' : 'Add';
     const selected = cfg.selected_color || 'var(--ck-accent)';
     const open = collapsed ? !!choice.open : true;
-    const noneSelected = !collapsed && !choice.percent && !choice.other && !choice.custom;
     const option = (id, label, on) => `<button type="button" data-tip-option="${esc(id)}" aria-pressed="${!!on}">${label}</button>`;
     const buttons = presets.map(p => option(p, `${esc(p)}%<small>${tipMoney(amount(p)/100)}</small>`, choice.percent === p)).join('') +
-      option('other', 'Other', choice.other) + (collapsed ? '' : option('none', 'None', noneSelected));
+      option('other', 'Other', choice.other);
     const heading = String(cfg.heading == null || !String(cfg.heading).trim() ? 'Add tip' : cfg.heading).trim() || 'Add tip';
     const thanks = tipPlainCopy(cfg.thank_you_message, 'Thank you, we appreciate it.');
     const over = Number.isFinite(limit)
@@ -2216,7 +2215,7 @@
         const value = button.dataset.tipOption;
         if (value === 'other') {
           if (!state.tipChoice.other) choose({ open: true, other: true });
-        } else choose(value === 'none' ? { open: true } : { open: true, percent: value });
+        } else choose({ open: true, percent: value });
       });
       const input = box.querySelector('.tip-custom input');
       if (input) {
