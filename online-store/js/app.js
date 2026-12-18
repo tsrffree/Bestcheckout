@@ -2989,8 +2989,10 @@
     const dk = 'data-fkey="' + esc(f.key) + '" data-control="' + f.control + '"';
     const opts = typeof f.options === 'function' ? (f.options(values, ctx) || []) : (f.options || []);
     switch (f.control) {
-      case 'text': case 'url':
-        return '<input class="os-input" ' + dk + (f.maxlength ? ' maxlength="' + f.maxlength + '"' : '') + ' type="text" value="' + esc(val) + '" placeholder="' + esc((typeof f.hidePlaceholder === 'function' ? f.hidePlaceholder(values, ctx) : f.hidePlaceholder) ? '' : (f.placeholder || 'Please enter')) + '">';
+      case 'text': case 'url': {
+        const input = '<input class="os-input" ' + dk + (f.maxlength ? ' maxlength="' + f.maxlength + '"' : '') + ' type="text" value="' + esc(val) + '" placeholder="' + esc((typeof f.hidePlaceholder === 'function' ? f.hidePlaceholder(values, ctx) : f.hidePlaceholder) ? '' : (f.placeholder || 'Please enter')) + '">';
+        return f.unit ? '<div class="os-num-unit os-text-unit">' + input + '<span class="os-num-unit-s">' + esc(f.unit) + '</span></div>' : input;
+      }
       case 'textarea': case 'custom_css':
         return '<textarea class="os-input os-ta' + (f.control === 'custom_css' ? ' mono' : '') + '" ' + dk + (f.maxlength ? ' maxlength="' + f.maxlength + '"' : '') + ' rows="' + (f.control === 'custom_css' ? 4 : 3) + '" placeholder="' + esc(f.placeholder || '') + '">' + esc(val) + '</textarea>' + (f.maxlength ? '<div class="os-fhint">Max ' + f.maxlength + ' characters.</div>' : '');
       case 'richtext':
